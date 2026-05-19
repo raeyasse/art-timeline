@@ -1,5 +1,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Jost:wght@300;400;500&display=swap');
 
+@font-face {
+  font-family: 'Tomarik';
+  src: url('../fonts/tomarik-introvert.ttf') format('truetype');
+  font-display: swap;
+}
+
 *, *::before, *::after {
   box-sizing: border-box;
   margin: 0;
@@ -33,6 +39,184 @@ body {
   color: var(--text);
   font-family: 'Jost', sans-serif;
   font-weight: 300;
+}
+
+body.landing-active {
+  overflow: hidden;
+}
+
+body.landing-active > header,
+body.landing-active > main,
+body.landing-active > footer {
+  visibility: hidden;
+}
+
+#landing-page {
+  position: fixed;
+  inset: 0;
+  z-index: 600;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  padding: 32px;
+  background:
+    radial-gradient(circle at 20% 12%, rgba(201, 169, 110, 0.08), transparent 26rem),
+    radial-gradient(circle at 78% 78%, rgba(75, 106, 122, 0.13), transparent 28rem),
+    var(--bg);
+  color: var(--text);
+  transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+
+#landing-page.is-hidden {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.landing-about-btn {
+  position: fixed;
+  top: 30px;
+  left: 50%;
+  z-index: 2;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #FAF0CA;
+  cursor: pointer;
+  font-family: 'Jost', sans-serif;
+  font-size: 0.75rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transform: translateX(-50%);
+  transition: color 0.2s ease, opacity 0.2s ease;
+}
+
+.landing-about-btn:hover,
+.landing-about-btn:focus-visible {
+  color: var(--text);
+  outline: none;
+  opacity: 0.86;
+}
+
+.landing-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(760px, 100%);
+  text-align: center;
+}
+
+.landing-text {
+  max-width: 760px;
+  color: #FAF0CA;
+  font-family: 'Tomarik', 'Cormorant Garamond', serif;
+  font-size: clamp(2rem, 5vw, 4rem);
+  font-weight: 300;
+  line-height: 1.12;
+}
+
+.landing-enter-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 34px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font-family: 'Jost', sans-serif;
+  font-size: 0.78rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.landing-enter-btn img {
+  width: clamp(84px, 13vw, 130px);
+  height: auto;
+  filter: invert(92%) sepia(19%) saturate(489%) hue-rotate(349deg) brightness(103%) contrast(96%) drop-shadow(0 0 18px rgba(201, 169, 110, 0.42));
+  transform: rotate(90deg);
+  transition: filter 0.25s ease, transform 0.25s ease;
+}
+
+.landing-enter-btn:hover img,
+.landing-enter-btn:focus-visible img {
+  filter: invert(92%) sepia(19%) saturate(489%) hue-rotate(349deg) brightness(108%) contrast(100%) drop-shadow(0 0 26px rgba(201, 169, 110, 0.78));
+  transform: rotate(90deg) translateY(-4px);
+}
+
+.landing-enter-btn:focus-visible {
+  outline: none;
+}
+
+.landing-enter-btn span {
+  color: #FAF0CA;
+}
+
+.landing-about-panel {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: none;
+  place-items: center;
+  padding: 28px;
+  background:
+    radial-gradient(circle at 20% 12%, rgba(201, 169, 110, 0.08), transparent 26rem),
+    radial-gradient(circle at 78% 78%, rgba(75, 106, 122, 0.13), transparent 28rem),
+    rgba(14, 14, 14, 0.78);
+  backdrop-filter: blur(18px);
+}
+
+.landing-about-panel.is-open {
+  display: grid;
+}
+
+.landing-about-content {
+  position: relative;
+  width: min(560px, 100%);
+  padding: 38px 40px;
+  border: 1px solid rgba(250, 240, 202, 0.22);
+  border-radius: 8px;
+  background: rgba(9, 42, 72, 0.58);
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42);
+}
+
+.landing-about-content h2 {
+  margin-bottom: 16px;
+  color: #FAF0CA;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 2.4rem;
+  font-weight: 300;
+}
+
+.landing-about-content p {
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.8;
+}
+
+.landing-about-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 1px solid rgba(250, 240, 202, 0.24);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.18);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 1.1rem;
+}
+
+.landing-about-close:hover,
+.landing-about-close:focus-visible {
+  border-color: rgba(250, 240, 202, 0.82);
+  outline: none;
 }
 
 header {
@@ -627,6 +811,23 @@ footer {
 }
 
 @media (max-width: 900px) {
+  #landing-page {
+    padding: 24px;
+  }
+
+  .landing-about-btn {
+    top: 20px;
+  }
+
+  .landing-text {
+    font-size: 2rem;
+    line-height: 1.18;
+  }
+
+  .landing-about-content {
+    padding: 34px 26px;
+  }
+
   header { padding: 22px 20px; }
 
   #artwork-container {

@@ -50,6 +50,11 @@ let lastDetailId = null;
 
 // ELEMENTS
 
+const landingPage = document.getElementById("landing-page");
+const landingAboutBtn = document.getElementById("landing-about-btn");
+const landingEnterBtn = document.getElementById("landing-enter-btn");
+const landingAboutPanel = document.getElementById("landing-about-panel");
+const landingAboutClose = document.getElementById("landing-about-close");
 const container = document.getElementById("artwork-container");
 const galleryOverlay = document.getElementById("gallery-overlay");
 const galleryGrid = document.getElementById("gallery-grid");
@@ -80,6 +85,30 @@ function escapeHTML(value = "") {
     "'": "&#039;"
   }[char]));
 }
+
+function openLandingAbout() {
+  landingAboutPanel.classList.add("is-open");
+  landingAboutPanel.setAttribute("aria-hidden", "false");
+}
+
+function closeLandingAbout() {
+  landingAboutPanel.classList.remove("is-open");
+  landingAboutPanel.setAttribute("aria-hidden", "true");
+}
+
+function enterTimeline() {
+  landingPage.classList.add("is-hidden");
+  document.body.classList.remove("landing-active");
+}
+
+document.body.classList.add("landing-active");
+landingAboutBtn.addEventListener("click", openLandingAbout);
+landingAboutClose.addEventListener("click", closeLandingAbout);
+landingEnterBtn.addEventListener("click", enterTimeline);
+
+landingAboutPanel.addEventListener("click", e => {
+  if (e.target === landingAboutPanel) closeLandingAbout();
+});
 
 // BUILD TIMELINE CARDS
 
@@ -344,7 +373,9 @@ function showArtist(artistId) {
 document.addEventListener("keydown", e => {
   if (e.key !== "Escape") return;
 
-  if (artistView.style.display !== "none" && artistView.style.display !== "") {
+  if (landingAboutPanel.classList.contains("is-open")) {
+    closeLandingAbout();
+  } else if (artistView.style.display !== "none" && artistView.style.display !== "") {
     hide(artistView);
     if (lastDetailId) showDetail(lastDetailId);
   } else if (detailView.style.display !== "none" && detailView.style.display !== "") {

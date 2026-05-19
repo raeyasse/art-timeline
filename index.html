@@ -8,6 +8,28 @@
   <link rel="icon" href="images/favicon.png">
 </head>
 <body>
+  <section id="landing-page" aria-labelledby="landing-text">
+    <button class="landing-about-btn" id="landing-about-btn" type="button">About</button>
+    <div class="landing-center">
+      <p id="landing-text" class="landing-text">
+        A year ago, an art appreciation class changed the way I see the world. This timeline is a small tribute to that shift and to Professor Jennifer Butterworth, whose incredible passion made the entire class unforgettable.
+      </p>
+      <button class="landing-enter-btn" id="landing-enter-btn" type="button" aria-label="Enter the timeline">
+        <img src="images/paper-clip.svg" alt="" />
+        <span>Enter the timeline</span>
+      </button>
+    </div>
+
+    <div class="landing-about-panel" id="landing-about-panel" aria-hidden="true">
+      <div class="landing-about-content" role="dialog" aria-modal="true" aria-labelledby="landing-about-title">
+        <button class="landing-about-close" id="landing-about-close" type="button" aria-label="Close about">&times;</button>
+        <h2 id="landing-about-title">About</h2>
+        <p>
+          This website is a personal art timeline built as a tribute to the class that made art history feel newly alive. It gathers major eras, artworks, and artist details into a quiet path for looking closer, lingering longer, and remembering how much a passionate teacher can change what we notice.
+        </p>
+      </div>
+    </div>
+  </section>
 
   <header>
     <h1>Art Timeline</h1>
