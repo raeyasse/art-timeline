@@ -154,7 +154,7 @@ body.landing-active > footer {
 
 .landing-clip-progress {
   fill: none;
-  stroke: #FAF0CA;
+  stroke: #d63c77;
   stroke-width: 16;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -168,6 +168,10 @@ body.landing-active > footer {
 
 .landing-enter-btn span {
   color: #FAF0CA;
+}
+.landing-enter-btn {
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .landing-about-panel {
