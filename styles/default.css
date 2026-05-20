@@ -905,11 +905,11 @@ footer {
   #timeline-view::before {
     top: 0;
     bottom: 0;
-    left: 50%;
+    left: 28px;
     right: auto;
     width: 1px;
     height: auto;
-    transform: translateX(-50%);
+    transform: none;
     background: linear-gradient(to bottom, transparent 0%, #f5efe0 10%, #f5efe0 90%, transparent 100%);
   }
 
