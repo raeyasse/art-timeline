@@ -56,6 +56,7 @@ const landingEnterBtn = document.getElementById("landing-enter-btn");
 const landingClipProgress = document.getElementById("landing-clip-progress");
 const landingAboutPanel = document.getElementById("landing-about-panel");
 const landingAboutClose = document.getElementById("landing-about-close");
+const landingAboutText = document.querySelector(".landing-about-content p");
 const container = document.getElementById("artwork-container");
 const galleryOverlay = document.getElementById("gallery-overlay");
 const galleryGrid = document.getElementById("gallery-grid");
@@ -88,6 +89,7 @@ function escapeHTML(value = "") {
 }
 
 function openLandingAbout() {
+  resetLandingAboutWords();
   landingAboutPanel.classList.add("is-open");
   landingAboutPanel.setAttribute("aria-hidden", "false");
 }
@@ -95,6 +97,19 @@ function openLandingAbout() {
 function closeLandingAbout() {
   landingAboutPanel.classList.remove("is-open");
   landingAboutPanel.setAttribute("aria-hidden", "true");
+}
+
+function resetLandingAboutWords() {
+  if (!landingAboutText) return;
+
+  if (!landingAboutText.dataset.plainText) {
+    landingAboutText.dataset.plainText = landingAboutText.textContent.trim();
+  }
+
+  const words = landingAboutText.dataset.plainText.split(/\s+/);
+  landingAboutText.innerHTML = words.map((word, index) =>
+    `<span class="landing-about-word" style="--word-index:${index}">${escapeHTML(word)}&nbsp;</span>`
+  ).join("");
 }
 
 function enterTimeline() {

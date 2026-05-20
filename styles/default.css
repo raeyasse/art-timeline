@@ -13,7 +13,7 @@
 }
 
 :root {
-  --bg: #0e0e0e;
+  --bg: #000000;
   --surface: #161616;
   --surface-2: #1e1e1e;
   --border: rgba(255, 255, 255, 0.07);
@@ -59,12 +59,24 @@ body.landing-active > footer {
   place-items: center;
   overflow: hidden;
   padding: 32px;
-  background:
-    radial-gradient(circle at 20% 12%, rgba(201, 169, 110, 0.08), transparent 26rem),
-    radial-gradient(circle at 78% 78%, rgba(75, 106, 122, 0.13), transparent 28rem),
-    var(--bg);
+  background: url("../images/hero.jpg") center / cover no-repeat;
   color: var(--text);
   transition: opacity 0.35s ease, visibility 0.35s ease;
+}
+
+#landing-page::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.40)),
+    radial-gradient(circle, rgba(255, 255, 255, 0.24) 0 1px, transparent 1.2px),
+    radial-gradient(circle, rgba(0, 0, 0, 0.22) 0 1px, transparent 1.3px);
+  background-position: 0 0, 0 0, 1px 2px;
+  background-size: auto, 4px 4px, 5px 5px;
+  opacity: 1;
 }
 
 #landing-page.is-hidden {
@@ -100,6 +112,8 @@ body.landing-active > footer {
 }
 
 .landing-center {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -154,7 +168,7 @@ body.landing-active > footer {
 
 .landing-clip-progress {
   fill: none;
-  stroke: #d63c77;
+  stroke: #CF1259;
   stroke-width: 16;
   stroke-linecap: round;
   stroke-linejoin: round;
@@ -195,11 +209,11 @@ body.landing-active > footer {
 .landing-about-content {
   position: relative;
   width: min(560px, 100%);
-  padding: 38px 40px;
-  border: 1px solid rgba(250, 240, 202, 0.22);
-  border-radius: 8px;
-  background: rgba(9, 42, 72, 0.58);
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.42);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  text-align: center;
 }
 
 .landing-about-content h2 {
@@ -216,20 +230,38 @@ body.landing-active > footer {
   line-height: 1.8;
 }
 
+.landing-about-word {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(18px);
+}
+
+.landing-about-panel.is-open .landing-about-word {
+  animation: aboutWordSlideUp 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  animation-delay: calc(var(--word-index) * 45ms);
+}
+
+@keyframes aboutWordSlideUp {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .landing-about-close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
+  position: fixed;
+  top: 28px;
+  right: 32px;
   display: grid;
-  width: 36px;
-  height: 36px;
+  width: 42px;
+  height: 42px;
   place-items: center;
-  border: 1px solid rgba(250, 240, 202, 0.24);
+  border: 1px solid rgba(250, 240, 202, 0.42);
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.18);
+  background: rgba(0, 0, 0, 0.24);
   color: var(--text);
   cursor: pointer;
-  font-size: 1.1rem;
+  font-size: 1.25rem;
 }
 
 .landing-about-close:hover,
@@ -338,9 +370,7 @@ header h1 {
   width: var(--card-w);
   overflow: visible;
   padding: 24px;
-  border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: #092A48;
   transition: transform 0.4s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.4s ease, border-color 0.3s;
 }
 
@@ -412,7 +442,7 @@ header h1 {
 
 .card-cta {
   margin-top: 56px;
-  color: #FAF0CA;
+  color: #000000;
   font-size: 0.7rem;
   letter-spacing: 0.18em;
   text-align: center;
@@ -929,4 +959,30 @@ footer {
 
 .artist-desc a:hover {
   color: #FF2070;
+}
+
+.century-card::after {
+  background: linear-gradient(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.20));
+  opacity: 0.72;
+}
+
+.century-card {
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 0% 0%, #0ED2F7, transparent 95%),
+    radial-gradient(circle at 100% 0%, rgb(255, 255, 255), transparent 65%),
+    radial-gradient(circle at 0% 100%, rgb(255, 255, 255), transparent 48%),
+    radial-gradient(circle at 100% 100%, #B2FEFA, transparent 95%),
+    rgb(0, 191, 255);
+}
+
+.century-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(rgba(0, 0, 0, 0.12), rgba(0, 0, 0, 0.20));
+  opacity: 2.5;
 }
