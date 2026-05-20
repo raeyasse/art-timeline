@@ -538,8 +538,8 @@ header h1 {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: min(82vw, 860px);
-  height: min(82vw, 860px);
+  width: min(66vw, 688px);
+  height: min(66vw, 688px);
   transform: translate(-50%, -50%);
   animation: gallerySpin 70s linear infinite;
 }
@@ -561,7 +561,7 @@ header h1 {
   left: 50%;
   top: 50%;
   z-index: var(--z);
-  width: clamp(128px, 15vw, 205px);
+  width: clamp(102px, 12vw, 164px);
   transform: translate(-50%, -50%) translate(var(--x), var(--y));
   animation: tileRise 0.5s ease backwards;
 }
@@ -860,6 +860,12 @@ footer {
 }
 
 @media (max-width: 900px) {
+  #gallery-overlay {
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
   #landing-page {
     padding: 24px;
   }
@@ -899,13 +905,18 @@ footer {
 
   .gallery-header { padding: 24px 20px; }
 
+  .gallery-blob {
+    display: none;
+    pointer-events: none;
+  }
+
   .gallery-grid {
     position: relative;
     inset: auto;
     z-index: 0;
     height: auto;
     min-height: calc(100vh - 110px);
-    overflow-y: auto;
+    overflow: visible;
     padding: 20px 20px 80px;
   }
 
@@ -933,10 +944,13 @@ footer {
     top: auto;
     width: 100%;
     transform: none;
+    animation: none;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, filter 0.25s ease;
   }
 
   .gallery-item-shell {
     animation: none;
+    transform: none;
   }
 
   .gallery-item-info {

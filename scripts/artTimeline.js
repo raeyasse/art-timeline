@@ -276,7 +276,7 @@ function openGallery(century) {
   carousel.style.setProperty("--total", Math.max(artworks.length, 1));
 
   artworks.forEach((artwork, i) => {
-    const angle = (Math.PI * 2 * i) / Math.max(artworks.length, 1);
+    const angle = (Math.PI * 2 * (i + 0.5)) / Math.max(artworks.length, 1);
     const radius = 31;
     const x = Math.cos(angle) * radius;
     const y = Math.sin(angle) * radius;
@@ -503,6 +503,7 @@ buildTimeline().catch(err => {
 
 
 const blobSVG = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+blobSVG.classList.add('gallery-blob');
 blobSVG.style.cssText = `
   position: absolute;
   top: 50%; left: 50%;
