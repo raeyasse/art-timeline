@@ -931,6 +931,11 @@ footer {
     --card-w: 100%;
   }
 
+  .card-cta {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
   .gallery-header { padding: 24px 20px; }
 
   .gallery-blob {
