@@ -78,6 +78,17 @@ function show(el, display = "block") {
   el.style.display = display;
 }
 
+function returnToGallery() {
+  galleryOverlay.classList.add("is-instant");
+  show(galleryOverlay);
+  hide(detailView, artistView);
+  document.body.style.overflow = "hidden";
+
+  requestAnimationFrame(() => {
+    galleryOverlay.classList.remove("is-instant");
+  });
+}
+
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, char => ({
     "&": "&amp;",
@@ -366,7 +377,7 @@ function showDetail(id) {
               <div class="detail-meta-row">
                 <span class="detail-meta-label">Artist</span>
                 <span class="detail-meta-value" id="artist-trigger"
-                  style="${a.artist_id ? "color:var(--accent);cursor:pointer;" : ""}">
+                  style="${a.artist_id ? "color:#CF1259;cursor:pointer;" : ""}">
                   ${escapeHTML(a.artist_title || "Unknown")}
                 </span>
               </div>
@@ -392,15 +403,11 @@ function showDetail(id) {
       `;
 
       document.getElementById("detail-close").addEventListener("click", () => {
-        hide(detailView);
-        show(galleryOverlay);
-        document.body.style.overflow = "hidden";
+        returnToGallery();
       });
 
       document.getElementById("detail-back").addEventListener("click", () => {
-        hide(detailView);
-        show(galleryOverlay);
-        document.body.style.overflow = "hidden";
+        returnToGallery();
       });
 
       if (a.artist_id) {
@@ -418,8 +425,7 @@ function showDetail(id) {
         ${COPYRIGHT_HTML}
       `;
       document.getElementById("detail-close").addEventListener("click", () => {
-        hide(detailView);
-        show(galleryOverlay);
+        returnToGallery();
       });
     });
 }
@@ -429,7 +435,6 @@ function showDetail(id) {
 function showArtist(artistId) {
   artistView.innerHTML = `<div class="artist-inner"><p style="color:var(--text-muted)">Loading...</p></div>${COPYRIGHT_HTML}`;
   show(artistView, "flex");
-  hide(detailView);
 
   fetch(`https://api.artic.edu/api/v1/agents/${artistId}?fields=title,birth_date,death_date,description`)
     .then(r => r.json())
@@ -451,14 +456,12 @@ function showArtist(artistId) {
       
 
       document.getElementById("artist-close").addEventListener("click", () => {
-        hide(artistView);
-        show(galleryOverlay);
-        document.body.style.overflow = "hidden";
+        returnToGallery();
       });
 
       document.getElementById("artist-back").addEventListener("click", () => {
         hide(artistView);
-        if (lastDetailId) showDetail(lastDetailId);
+        show(detailView, "flex");
       });
     })
     .catch(() => {
@@ -470,8 +473,7 @@ function showArtist(artistId) {
         ${COPYRIGHT_HTML}
       `;
       document.getElementById("artist-close").addEventListener("click", () => {
-        hide(artistView);
-        show(galleryOverlay);
+        returnToGallery();
       });
     });
 }
@@ -485,10 +487,9 @@ document.addEventListener("keydown", e => {
     closeLandingAbout();
   } else if (artistView.style.display !== "none" && artistView.style.display !== "") {
     hide(artistView);
-    if (lastDetailId) showDetail(lastDetailId);
+    show(detailView, "flex");
   } else if (detailView.style.display !== "none" && detailView.style.display !== "") {
-    hide(detailView);
-    show(galleryOverlay);
+    returnToGallery();
   } else if (galleryOverlay.style.display !== "none" && galleryOverlay.style.display !== "") {
     closeGallery();
   }
