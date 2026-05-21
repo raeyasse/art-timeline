@@ -567,3 +567,24 @@ path.addEventListener('mouseenter', () => { targetIntensity = 55; targetOpacity 
 path.addEventListener('mouseleave', () => { targetIntensity = 22; targetOpacity = 0; });
 
 animate();
+
+
+
+// Audio: autoplay on first user interaction
+const landingAudio = document.getElementById('landing-audio');
+const landingMuteBtn = document.getElementById('landing-mute-btn');
+let audioStarted = false;
+
+document.addEventListener('click', () => {
+  if (!audioStarted) {
+    landingAudio.play().catch(() => {});
+    audioStarted = true;
+  }
+});
+
+landingMuteBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  landingAudio.muted = !landingAudio.muted;
+  landingMuteBtn.classList.toggle('muted', landingAudio.muted);
+  landingMuteBtn.textContent = landingAudio.muted ? '♪̶' : '♪';
+});
