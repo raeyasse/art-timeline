@@ -71,7 +71,7 @@ body.landing-active > footer {
   height: 100%;
   object-fit: cover;
   z-index: 0;
-  opacity: 0.65;
+  opacity: 0.85;
 }
 
 .landing-mute-btn {
@@ -145,6 +145,7 @@ body.landing-active > footer {
   align-items: center;
   width: min(760px, 100%);
   text-align: center;
+  
 }
 
 .landing-text {
