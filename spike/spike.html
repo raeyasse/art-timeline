@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SPEC-00 spike — AIC texture / CORS</title>
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #111;
+      color: #eee;
+      font-family: monospace;
+    }
+
+    #log {
+      position: absolute;
+      top: 0;
+      left: 0;
+      max-width: 100%;
+      padding: 8px 12px;
+      white-space: pre-wrap;
+      font-size: 13px;
+      background: rgba(0, 0, 0, 0.6);
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+    }
+  </style>
+  <!-- Pinned to the same version/URLs as index.html (ADR-001, ADR-003). -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+
+<body>
+  <pre id="log">Loading…</pre>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    const logEl = document.getElementById("log");
+
+    function log(message) {
+      console.log(message);
+      logEl.textContent += `\n${message}`;
+    }
+
+    // Copied verbatim from v1.0-2d-timeline:scripts/artTimeline.js CENTURIES[0].url
+    const RENAISSANCE_SEARCH_URL =
+      "https://api.artic.edu/api/v1/artworks/search?params=%7B%22query%22%3A%7B%22range%22%3A%7B%22date_start%22%3A%7B%22gte%22%3A1400%2C%22lte%22%3A1499%7D%7D%7D%7D&fields=id,title,date_start,artist_title,image_id&limit=20";
+
+    // Copied verbatim from v1.0-2d-timeline:scripts/artTimeline.js IIIF helper
+    const IIIF = (imageId, size = "400,") =>
+      `https://www.artic.edu/iiif/2/${imageId}/full/${size}/0/default.jpg`;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x222222);
+
+    const camera = new THREE.PerspectiveCamera(
+      50,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      100
+    );
+    camera.position.set(0, 0, 3);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    let plane = null;
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    async function run() {
+      logEl.textContent = "";
+      log(`Fetching: ${RENAISSANCE_SEARCH_URL}`);
+
+      let data;
+      try {
+        const response = await fetch(RENAISSANCE_SEARCH_URL);
+        data = await response.json();
+      } catch (err) {
+        log(`FETCH ERROR: ${err.message}`);
+        return;
+      }
+
+      const artwork = (data.data || []).find(item => item.image_id);
+      if (!artwork) {
+        log("No artwork with image_id found in search results.");
+        return;
+      }
+
+      const iiifUrl = IIIF(artwork.image_id, "400,");
+      log(`Artwork: "${artwork.title}" (id ${artwork.id})`);
+      log(`IIIF URL: ${iiifUrl}`);
+
+      const loader = new THREE.TextureLoader();
+      loader.crossOrigin = "anonymous";
+
+      loader.load(
+        iiifUrl,
+        texture => {
+          const width = texture.image.width;
+          const height = texture.image.height;
+          const aspect = width / height;
+          log(`Texture loaded. image.width=${width} image.height=${height} aspect=${aspect.toFixed(4)}`);
+
+          const geometry = new THREE.PlaneGeometry(aspect, 1);
+          const material = new THREE.MeshBasicMaterial({ map: texture });
+          plane = new THREE.Mesh(geometry, material);
+          scene.add(plane);
+
+          log("SUCCESS: texture rendered on plane, no CORS/tainted error.");
+        },
+        undefined,
+        err => {
+          log(`TEXTURE LOAD ERROR: ${err.message || err}`);
+        }
+      );
+    }
+
+    run();
+  </script>
+</body>
+
+</html>
