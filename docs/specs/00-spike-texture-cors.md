@@ -1,19 +1,19 @@
 # SPEC-00 — Spike: AIC images as Three.js textures
 
 - **Branch:** `spike/texture-cors` (throwaway — findings are kept, code may not be)
-- **Requirements:** risk R1, assumption A3, ADR-001
+- **Requirements:** risk R1, assumption A3, ADR-001, ADR-007
 - **Approval:** not required
 - **Status:** approved
 
 ## Goal
-Prove (or disprove) that an AIC IIIF image can be used as a WebGL texture from GitHub Pages / localhost, and that `thumbnail.width/height` gives the right aspect ratio.
+Prove (or disprove) that an AIC IIIF image, requested exactly the way v1 does, can be used as a WebGL texture from localhost / GitHub Pages, and that the loaded image's size gives the correct aspect ratio.
 
 ## Behavior
-1. `spike.html` with an import map pinning Three.js; one plane, one camera, OrbitControls.
-2. Fetch one known artwork (e.g. id 27992, *A Sunday on La Grande Jatte*) with `fields=id,title,image_id,thumbnail`.
-3. Load `https://www.artic.edu/iiif/2/{image_id}/full/400,/0/default.jpg` with `TextureLoader` and `crossOrigin = "anonymous"`.
-4. Size the plane from `thumbnail.width / thumbnail.height`.
-5. Log success / error to the console; show it on the page.
+1. `spike/spike.html` with an import map pinning Three.js; one plane, one camera, OrbitControls.
+2. Call v1's Renaissance URL (copied from `CENTURIES[0].url`) and take the first result with an `image_id`.
+3. Load v1's `IIIF(image_id, "400,")` URL with `TextureLoader` and `crossOrigin = "anonymous"`.
+4. When loaded, size the plane from `texture.image.width / texture.image.height`.
+5. Log success / error to the console and on the page.
 
 ## Acceptance criteria
 - AC1 — Texture renders on the plane with no CORS / "tainted" error (manual, Chrome + Firefox).

@@ -3,7 +3,7 @@
 Read this file fully before any change. It applies to Claude and to any other agent working in this repo.
 
 ## Project in one paragraph
-Static website showing Art Institute of Chicago (AIC) artworks. `index.html` + `scripts/artTimeline.js` is the original 2D timeline (do not refactor it). `gallery.html` + `scripts/gallery/` is the new walkable 3D gallery: five rooms, one per era, built with Three.js. No build step, no backend, hosted on GitHub Pages.
+Static single-page website showing Art Institute of Chicago (AIC) artworks. `index.html` opens on the v1 landing page (keep its design and behavior). Completing hold-to-enter starts the walkable 3D gallery in `scripts/gallery/`: five rooms, one per era, built with Three.js. The old 2D timeline was removed; it is preserved in the `v1.0-2d-timeline` tag/release. No build step, no backend, hosted on GitHub Pages.
 
 ## Source of truth
 - What to build: the spec you were given in `docs/specs/`. If a spec and this file disagree, stop and ask.
@@ -12,14 +12,14 @@ Static website showing Art Institute of Chicago (AIC) artworks. `index.html` + `
 
 ## Stack & constraints
 - Plain ES modules (ES2022). No bundler, no TypeScript, no npm runtime dependencies.
-- Three.js and stats.js come **only** from the import map in `gallery.html` (pinned version). Use APIs from that exact version. If unsure an API exists in that version, say so — do not guess.
+- Three.js and stats.js come **only** from the import map in `index.html` (pinned version). Three.js is dynamically imported after the visitor enters — never on landing. Use APIs from that exact version. If unsure an API exists in that version, say so — do not guess.
 - Addons import path: `three/addons/...`.
 - Tests: Node built-in runner. `node --test tests/` must pass. Use `node:test` and `node:assert/strict`. Mock `fetch` — tests never call the real API.
 
 ## Architecture rules
 1. `scripts/gallery/core/*` is **pure**: no `document`, no `window`, no `three` imports. Numbers/objects in, numbers/objects out. Every exported function has tests.
 2. `scripts/gallery/shell/*` creates Three.js objects and DOM. Keep logic out of it; call core functions.
-3. All network access goes through `core/aic-api.js`.
+3. All network access goes through `core/aic-api.js`. Its URLs and fields are v1's, unchanged — don't alter queries unless a spec says so.
 4. Units are meters. +Y is up. Rooms run along −Z.
 5. Dispose geometries, materials and textures you remove.
 
@@ -61,5 +61,5 @@ For each spec, follow this loop exactly:
 
 ## Don'ts
 - Don't change scope. If something in the spec seems wrong, say so instead of "fixing" it silently.
-- Don't touch `scripts/artTimeline.js` except where a spec says so.
-- Don't invent AIC API fields; the allowed fields are listed in `docs/architecture.md` §4.
+- Don't change the landing page's look or behavior (`scripts/landing.js`, landing CSS) except where a spec says so.
+- Don't invent AIC API fields; the fields in use are listed in `docs/architecture.md` §4.

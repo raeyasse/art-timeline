@@ -9,28 +9,32 @@
 
 ## 1. Purpose
 
-The existing site lets visitors browse Art Institute of Chicago (AIC) artworks on a 2D vertical timeline grouped by art era. This project adds a **walkable 3D gallery**: one room per era, paintings hung on the walls, and a "zoom" interaction to inspect a painting and read its details. The goal is to make browsing art feel like visiting a museum, not scrolling a list.
+The existing site lets visitors browse Art Institute of Chicago (AIC) artworks on a 2D vertical timeline grouped by art era. This project **replaces the 2D timeline with a walkable 3D gallery**: one room per era, paintings hung on the walls, and a "zoom" interaction to inspect a painting and read its details. The landing page stays. The goal is to make browsing art feel like visiting a museum, not scrolling a list.
+
+The 2D version is preserved as the `v1.0-2d-timeline` tag and GitHub release rather than as live code (ADR-007).
 
 ## 2. Scope
 
 ### In scope
 | # | Item |
 |---|---|
-| S1 | New `gallery.html` page reachable from the existing landing page |
+| S1 | The existing landing page's hold-to-enter leads into the 3D gallery (same page, `index.html`) instead of the 2D timeline |
 | S2 | 5 rooms, one per existing era: Renaissance, Baroque, Rococo, Romanticism, Impressionism |
 | S3 | First-person movement on **desktop**: mouse look + WASD/arrow keys, with wall collision |
-| S4 | Paintings fetched live from the AIC API, hung on walls at correct aspect ratio |
+| S4 | Paintings fetched live from the AIC API using v1's existing era queries, hung on walls at correct aspect ratio |
 | S5 | Click a painting → camera zooms to face it, HTML info panel shows title / artist / date / medium |
 | S6 | Room labels so the visitor knows which era they are in |
-| S7 | Loading, error and "no WebGL" states; link back to the 2D timeline |
+| S7 | Loading, error and "desktop/WebGL required" states |
+| S7b | Remove the 2D timeline code and styles (kept in the v1 tag) |
 | S8 | Automated unit tests for all pure logic; manual test plan for 3D behavior |
 | S9 | Full SDLC documentation + AI workflow evidence; deployed to GitHub Pages |
 
 ### Out of scope (explicitly)
-- Mobile / touch controls (phones are sent to the 2D timeline instead)
+- Mobile / touch controls (phones see a "desktop required" notice)
 - VR, multiplayer, user accounts, saving favorites
 - Sculptures / 3D models of artworks (paintings as flat textured planes only)
-- Rewriting the existing 2D timeline (only a security fix + a link to the gallery)
+- Changing the landing page's design or behavior (only its "enter" target changes)
+- Redesigning the API queries: v1's fixed era queries are reused as-is and revisited only if needed
 - A build step / bundler (see ADR-003 in `architecture.md`)
 
 ## 3. Constraints
@@ -48,7 +52,8 @@ The existing site lets visitors browse Art Institute of Chicago (AIC) artworks o
 ## 4. Assumptions
 - A1: Visitors use a desktop/laptop browser with WebGL 2 (Chrome, Edge, Firefox, Safari current versions).
 - A2: AIC's API and IIIF image server stay available and unchanged during development and grading.
-- A3: The AIC `thumbnail.width/height` fields give a usable aspect ratio before the image loads. *(To verify in Spike 00.)*
+- A3: A painting's aspect ratio can be read from the loaded image's pixel size (v1's queries don't request size fields). *(Verify in Spike 00.)*
+- A6: The 2D timeline doesn't need to stay live; the v1 tag/release is sufficient evidence of the starting point.
 - A4: Three.js loaded from a pinned CDN version is acceptable for a course project.
 - A5: The grader evaluates on desktop.
 
@@ -74,7 +79,7 @@ The existing site lets visitors browse Art Institute of Chicago (AIC) artworks o
 | M3 | One walkable room | `feature/gallery-room` | Walk around, collide with walls, see 12 paintings |
 | M4 | All 5 rooms + doorways + labels | `feature/gallery-rooms` | Walk Renaissance → Impressionism |
 | M5 | Zoom + info panel | `feature/gallery-zoom` | Click → zoom → info → Esc back |
-| M6 | States, landing link, security fix | `feature/gallery-polish` | Loading/error/no-WebGL work; XSS fix merged |
+| M6 | Landing → gallery, remove timeline code, states | `feature/gallery-polish` | Hold-to-enter opens gallery; timeline code gone; loading/error/no-WebGL work |
 | M7 | Test pass, README, screenshots, deploy | `docs/final` | Repo public, Pages live, README complete |
 
 ## 7. Team & roles

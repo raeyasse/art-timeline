@@ -1,31 +1,32 @@
-# SPEC-04 — Integration, fallbacks and security fix
+# SPEC-04 — Landing → gallery integration, remove the timeline, fallbacks
 
 - **Branch:** `feature/gallery-polish`
-- **Requirements:** FR-1, FR-11, FR-12, FR-14, NFR-5, NFR-8, NFR-10
+- **Requirements:** FR-1, FR-11, FR-12, FR-14, NFR-5, NFR-8, NFR-10, NFR-12
 - **Depends on:** SPEC-02 (SPEC-03 optional)
 - **Approval:** required
 - **Status:** draft
 
 ## Goal
-The gallery is reachable from the landing page, fails gracefully, and the v1 XSS issue is fixed.
+Hold-to-enter on the landing page opens the 3D gallery, the old timeline code is gone, and the gallery fails gracefully.
 
 ## Behavior
-1. Landing page: add a "Walk the gallery" button next to the existing hold-to-enter control, styled with existing CSS variables; links to `gallery.html`. Existing hold-to-enter behavior unchanged.
-2. `gallery.html` start: if `!WebGL2` or `matchMedia('(pointer: coarse)')` with no fine pointer → show card "The 3D gallery needs a desktop browser" + button to the 2D timeline. Do not initialize Three.js.
-3. API error for a room → HUD error with "Retry" (calls fetch again, bypassing the failed cache entry) and "Open 2D timeline" link. Other rooms unaffected.
-4. Persistent small "← Timeline" link in the HUD corner.
-5. **Security fix** in `scripts/artTimeline.js`: `artist.description` rendered via `escapeHTML(htmlToPlainText(...))` (copy the two small functions into the classic script; it is not a module). No other changes to that file.
-6. CSP `<meta>` from `security.md` §3 on `gallery.html`; verify nothing breaks.
+1. **Extract the landing code:** move the landing parts of `scripts/artTimeline.js` (landing elements, about panel, hold-to-enter, blob animation, audio) into `scripts/landing.js`, unchanged in behavior. Delete `artTimeline.js`.
+2. **Wire entering:** v1's `enterTimeline()` becomes `enterGallery()`: hides the landing page exactly as before, then `document.dispatchEvent(new CustomEvent("landing:enter"))`. Remove the temporary `?gallery` flag from SPEC-02 (keep `?debug`).
+3. **Remove the timeline:** delete `#timeline-view`, `#gallery-overlay`, `#detail-view`, `#artist-view` markup and their CSS rules from `styles/default.css`. Keep everything the landing page uses. (The v1 XSS issue, BUG-01, is removed with the artist view.)
+4. **Desktop-only check** in `gallery/main.js` before importing Three.js: if no WebGL2, or `matchMedia("(pointer: coarse)")` matches and `matchMedia("(pointer: fine)")` doesn't → show a card "The 3D gallery needs a desktop browser with WebGL" with a "Back" button to the landing page. Don't import Three.js.
+5. **API error** for a room → HUD message with "Retry" (calls fetch again; failed requests aren't cached per SPEC-01). Other rooms unaffected.
+6. **Back to landing:** a small "← Exit" control in the HUD corner (and on the desktop-only card): releases pointer lock, pauses the render loop, shows the landing page again. Entering again resumes the same gallery (no reload, no refetch).
+7. **CSP** `<meta>` from `security.md` §3 added to `index.html`; verify the landing video/audio/font and the gallery still work.
 
 ## Acceptance criteria
-- AC1 — MT-01: landing → gallery works; landing → timeline still works.
-- AC2 — MT-10: with network blocked for `api.artic.edu` (DevTools), error + retry appear; retry works after unblocking.
-- AC3 — MT-11: with device emulation (touch) the fallback card appears and Three.js is not loaded.
-- AC4 — MT-15: artist view with injected payload shows text, does not execute.
-- AC5 — No CSP violations in console.
+- AC1 — MT-01: hold-to-enter opens the gallery; the landing page looks and behaves as in v1; no `three` request before entering.
+- AC2 — MT-10: with `api.artic.edu` blocked in DevTools, entering a new room shows the error + Retry; Retry works after unblocking.
+- AC3 — MT-11: with touch device emulation, the desktop-only card appears and Three.js isn't loaded.
+- AC4 — MT-16: Exit → landing → enter again returns to the same gallery without refetching.
+- AC5 — No references to removed elements remain (search for `timeline-view`, `detail-view`, `artist-view`, `gallery-overlay`); no CSP violations in the console.
 
 ## Files touched
-Modified: `index.html`, `styles/default.css`, `scripts/artTimeline.js` (description only), `gallery.html`, `shell/main.js`, `shell/hud.js`.
+Modified: `index.html`, `styles/default.css`, `scripts/gallery/main.js`, `scripts/gallery/shell/hud.js`, `scripts/gallery/shell/app.js`. New: `scripts/landing.js`. Deleted: `scripts/artTimeline.js`.
 
 ## Out of scope
-Mobile 3D controls.
+Mobile 3D controls. Changing landing page design. Changing API queries.

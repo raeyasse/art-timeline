@@ -2,12 +2,14 @@
 
 ## 1. Overview
 
-A static, client-only web app. Two views share one landing page:
+A static, client-only, single-page web app:
 
 ```
-index.html (landing)
-   ├── "Enter" (hold)  ──► 2D timeline   (scripts/artTimeline.js — existing, classic script)
-   └── "Walk the gallery" ──► gallery.html (scripts/gallery/*.js — new, ES modules)
+index.html
+   landing page (scripts/landing.js — v1 landing code, classic script, unchanged behavior)
+      └── hold-to-enter completes ──► dispatches "landing:enter"
+             └──► gallery (scripts/gallery/main.js — ES module)
+                     dynamic import of three on first enter (landing stays light)
 
 Browser ──HTTPS──► api.artic.edu        (artwork metadata, JSON)
         ──HTTPS──► www.artic.edu/iiif   (artwork images, IIIF)
@@ -28,21 +30,26 @@ If logic can be expressed as numbers in → numbers out, it belongs in the core.
 ## 3. Module map
 
 ```
-gallery.html
+index.html                    landing markup (v1) + gallery canvas/HUD containers
 scripts/
-  artTimeline.js              existing 2D timeline (unchanged except security fix)
+  landing.js                  v1 landing code extracted from artTimeline.js
+                              (timeline/gallery/detail/artist code removed — lives in v1 tag)
   gallery/
     core/                     ── PURE, tested ──────────────────────────────
-      eras.js                 era config: id, label, dates, startYear, endYear
-      aic-api.js              buildSearchUrl, iiifUrl, normalizeArtwork,
-                              fetchEraArtworks(era, {fetchFn, cache})
+      eras.js                 v1's CENTURIES data, copied as-is (labels, dates, fixed URLs)
+      aic-api.js              iiifUrl (v1), detailUrl (v1 fields), normalizeArtwork,
+                              fetchEraArtworks(era, {fetchFn, cache}),
+                              fetchArtworkDetail(id, {fetchFn, cache})
       layout.js               roomLayout(eras) → room boxes + doorways
-                              hangPaintings(artworks, walls) → positions/sizes
+                              hangingSlots(walls) → fixed slot positions
+                              fitInSlot(aspect, slot) → painting width/height
       collision.js            resolveMovement(from, to, walls, doorways) → pos
       movement.js             velocityFromKeys(keys, yaw, speed, dt) → delta
       sanitize.js             escapeHTML(text)
+    main.js                   listens for "landing:enter", WebGL/desktop check,
+                              dynamic-imports shell/, starts render loop
     shell/                    ── RENDERING / DOM, manual test ─────────────
-      main.js                 bootstrap, WebGL check, render loop, stats (dev)
+      app.js                  render loop, stats (dev, ?debug)
       scene.js                renderer, camera, lights
       rooms.js                builds floor/walls/doorways/labels from layout
       paintings.js            frames + textured planes, lazy texture loading
@@ -56,17 +63,21 @@ tests/
 ## 4. Data flow
 
 ```
-era enters view (lazy)
-   → aic-api.fetchEraArtworks(era)          1 request, cached per session
-   → normalizeArtwork() ×N                  drop missing image_id, keep aspect ratio
-   → layout.hangPaintings(artworks, walls)  positions + sizes (pure)
-   → paintings.js creates meshes            texture loads async (400px)
-   → click → zoom.js raycast → hud.showInfo(artwork) + load 843px image
+era room comes within range (lazy)
+   → aic-api.fetchEraArtworks(era)          v1's fixed URL, 1 request, cached per session
+   → normalizeArtwork() ×N                  drop missing image_id, max 12
+   → layout.hangingSlots(walls)             fixed slots (pure)
+   → paintings.js: frame + plane per slot   texture loads async (400px)
+   → on texture load: fitInSlot(img.w/img.h) resizes plane + frame
+   → click → zoom.js raycast → fetchArtworkDetail(id) → hud.showInfo + 843px image
 ```
 
-AIC request (per era):
-`/api/v1/artworks/search?query[range][date_start][gte]=…&[lte]=…&fields=id,title,date_start,date_display,artist_title,image_id,medium_display,thumbnail&limit=20`
-`thumbnail.width/height` give the aspect ratio before the image is downloaded.
+**API calls are reused from v1 unchanged** (ADR-007):
+- Era list: v1's `CENTURIES[i].url` (search by `date_start` range, `fields=id,title,date_start,artist_title,image_id`, `limit=20`).
+- Detail on zoom: v1's `/artworks/{id}?fields=id,title,date_start,artist_title,artist_id,image_id,medium_display,place_of_origin`.
+- Images: v1's `IIIF(imageId, size)` helper.
+
+Because v1's search doesn't request image dimensions, aspect ratio comes from the loaded image. Slots are fixed size, so layout never needs to wait for images. Possible later iteration: add `thumbnail` to the fields to size frames before images load.
 
 ## 5. Gallery layout (UI/UX)
 
@@ -97,9 +108,9 @@ Five rooms in a straight line along −Z, entered from the Renaissance end:
 - **Why:** Raw WebGL would spend the time on shaders, matrices and texture plumbing that Three.js provides (PointerLockControls, TextureLoader, Raycaster). Babylon is heavier and more engine-like than needed. A-Frame hides most decisions, leaving less engineering to show.
 - **Consequences:** ~150 KB dependency; must pin a version because AI tools often mix up APIs across Three.js versions.
 
-### ADR-002 — Keep both views in one app (not a long-lived separate branch)
-- **Decision:** 2D timeline and 3D gallery live together on `main`; original tagged `v1.0-2d-timeline`.
-- **Why:** Grader sees everything on the default branch; one Pages deployment; 2D doubles as the fallback for phones / no WebGL.
+### ADR-002 — Keep both views in one app — **SUPERSEDED by ADR-007**
+- **Original decision (AI-proposed):** 2D timeline and 3D gallery live together on `main`, with 2D as the mobile/no-WebGL fallback.
+- **Why superseded:** see ADR-007.
 
 ### ADR-003 — No bundler (no Vite); CDN import map + `node --test`
 - **Context:** Vite and Vitest were considered.
@@ -119,12 +130,18 @@ Five rooms in a straight line along −Z, entered from the Renaissance end:
 - **Decision:** Fetch an era only when the visitor is within one room of it; wall textures 400 px; zoom loads 843 px.
 - **Why:** Respects AIC rate limit (NFR-4) and GPU memory (NFR-3).
 
+### ADR-007 — Replace the 2D timeline; preserve it as a release; reuse v1's API calls
+- **Context:** Claude recommended keeping the 2D timeline live as a fallback (ADR-002). The owner had already tagged and released v1.
+- **Decision (owner):** Remove the 2D timeline code. Keep the landing page. Hold-to-enter now opens the 3D gallery. Reuse v1's fixed API queries, IIIF helper and detail request as-is; revisit them only when a feature needs it.
+- **Why:** The tag + release already preserve v1 exactly, so keeping it live is duplicate code to maintain and test. Mobile is out of scope, so a notice replaces the fallback. Reusing proven API code removes risk from the critical path today.
+- **Consequences:** Phones get a notice, not a working alternative. v1's era label/date mismatches (Renaissance, Rococo) carry over and are logged as a known issue. Aspect ratio comes from the loaded image (v1 queries have no size fields). The v1 XSS issue (BUG-01) leaves with the artist view, unless the artist bio is brought into the gallery.
+
 ## 7. Technologies
 
 | Tech | Version | Purpose |
 |---|---|---|
 | HTML/CSS/JS (ES2022 modules) | — | App |
-| Three.js | pinned in `gallery.html` import map | 3D rendering, PointerLockControls, Raycaster |
+| Three.js | pinned in `index.html` import map, dynamic import on enter | 3D rendering, PointerLockControls, Raycaster |
 | stats.js | pinned | FPS panel, dev only (`?debug` URL flag) |
 | Node.js built-in test runner | Node ≥ 20 | Unit tests (`node --test`) |
 | AIC Public API + IIIF Image API 2.0 | v1 | Data and images |

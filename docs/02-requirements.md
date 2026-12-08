@@ -6,20 +6,20 @@ IDs are referenced by specs (`docs/specs/`) and tests (`docs/test-plan.md`).
 
 | ID | Requirement | Priority |
 |---|---|---|
-| FR-1 | The landing page offers a way to enter the 3D gallery in addition to the existing timeline. | Must |
+| FR-1 | Completing the landing page's existing hold-to-enter control takes the visitor into the 3D gallery. The landing page is otherwise unchanged. | Must |
 | FR-2 | The gallery has 5 rooms, one per era (Renaissance, Baroque, Rococo, Romanticism, Impressionism), connected in chronological order by doorways. | Must |
-| FR-3 | Each room displays up to 12 artworks from its era, fetched from the AIC API. Artworks without an `image_id` are skipped. | Must |
-| FR-4 | Each painting is displayed at its real aspect ratio inside a frame, spaced evenly along the walls. | Must |
+| FR-3 | Each room displays up to 12 artworks from its era, fetched with v1's existing era query (20 results). Artworks without an `image_id` are skipped. | Must |
+| FR-4 | Each painting is displayed at its real aspect ratio (from the loaded image), fitted inside a fixed wall slot with a frame, slots spaced evenly along the walls. | Must |
 | FR-5 | The visitor moves with W/A/S/D or arrow keys and looks around with the mouse (pointer lock). | Must |
 | FR-6 | The visitor cannot walk through walls; they can pass through doorways. | Must |
 | FR-7 | Each room shows its era name and date range so the visitor knows where they are. | Must |
-| FR-8 | Clicking a painting (crosshair on it) zooms the camera to face it and opens an info panel with title, artist, date and medium. | Must |
+| FR-8 | Clicking a painting (crosshair on it) zooms the camera to face it and opens an info panel with title, artist, date, medium and place of origin (v1's artwork detail request). | Must |
 | FR-9 | Esc or a "Back" button closes the info panel and returns the camera to where the visitor stood. | Must |
 | FR-10 | A loading indicator shows while a room's artworks load; a painting that fails to load shows a placeholder frame. | Must |
-| FR-11 | If the API fails, the visitor sees an error message with a retry option and a link to the 2D timeline. | Should |
-| FR-12 | If WebGL is unavailable or the device is touch-only, the visitor is offered the 2D timeline instead. | Should |
+| FR-11 | If the API fails for a room, the visitor sees an error message with a retry option; other rooms keep working. | Should |
+| FR-12 | If WebGL is unavailable or the device is touch-only, the visitor sees a clear "desktop browser required" notice instead of a broken scene. | Should |
 | FR-13 | An on-screen hint explains controls ("Click to look around · WASD to move · Click a painting to inspect · Esc to release"). | Must |
-| FR-14 | A link from the gallery back to the 2D timeline is always available. | Should |
+| FR-14 | A way back to the landing page is always available from the gallery. | Should |
 | FR-15 | Rooms load their artworks lazily (when the visitor approaches) rather than all at once. | Should |
 
 ## 2. Non-functional requirements
@@ -36,6 +36,7 @@ IDs are referenced by specs (`docs/specs/`) and tests (`docs/test-plan.md`).
 | NFR-8 | Compatibility | Works on current desktop Chrome, Edge, Firefox and Safari. |
 | NFR-9 | Accessibility | Info panel is real HTML (screen-reader readable), keyboard-closable, readable contrast (WCAG AA). Controls are keyboard-only (no mouse-only actions other than look). |
 | NFR-10 | Deployability | Runs as static files from GitHub Pages with no build step. |
+| NFR-12 | Performance | The landing page doesn't download Three.js; it is loaded only after hold-to-enter completes. |
 | NFR-11 | Licensing | Artwork credits displayed; project assets' origins documented in README. |
 
 ## 3. Personas
@@ -56,8 +57,8 @@ Course instructor grading the project on a desktop browser. Opens the live link,
 
 **US-1 (Maya) — Enter the gallery**
 As a student, I want to enter a 3D gallery from the landing page so that I can explore art spatially.
-- AC1: Landing page shows a "Walk the gallery" option alongside the existing enter control. *(FR-1)*
-- AC2: Choosing it loads `gallery.html` and shows the controls hint. *(FR-13)*
+- AC1: Completing hold-to-enter hides the landing page and starts the gallery. *(FR-1)*
+- AC2: The controls hint is shown before the first click. *(FR-13)*
 
 **US-2 (Daniel) — Walk around**
 As a casual visitor, I want simple controls so that I can walk around without frustration.
@@ -74,14 +75,14 @@ As a student, I want each era in its own room so that I can compare styles acros
 **US-4 (Maya) — Inspect a painting**
 As a student, I want to zoom into a painting and read its details so that I can study it.
 - AC1: Clicking a painting moves the camera to face it, filling most of the view. *(FR-8)*
-- AC2: Panel shows title, artist, date, medium. *(FR-8)*
+- AC2: Panel shows title, artist, date, medium, place of origin. *(FR-8)*
 - AC3: Esc/Back returns me to where I was standing. *(FR-9)*
 
 **US-5 (Daniel) — Things go wrong gracefully**
 As a visitor, I want clear feedback when something is loading or broken so that I don't think the site is dead.
 - AC1: Loading indicator while artworks load. *(FR-10)*
 - AC2: Broken image → placeholder frame, rest of room fine. *(FR-10)*
-- AC3: API failure → message + retry + link to 2D timeline. *(FR-11, FR-14)*
+- AC3: API failure → message + retry; a way back to the landing page is always visible. *(FR-11, FR-14)*
 
 **US-6 (Prof. Okafor) — Works first try**
 As an evaluator, I want the deployed site to load quickly and run smoothly so that I can assess it without setup.
@@ -90,8 +91,8 @@ As an evaluator, I want the deployed site to load quickly and run smoothly so th
 - AC3: No console errors on a normal walkthrough.
 
 **US-7 (Daniel) — Unsupported device**
-As a phone user, I want to be told the 3D gallery is desktop-only and be offered the timeline so that I still get a working experience.
-- AC1: Touch-only / no-WebGL devices see a notice and a link to the 2D timeline. *(FR-12)*
+As a phone user, I want to be told the 3D gallery is desktop-only so that I don't get stuck on a broken screen.
+- AC1: Touch-only / no-WebGL devices see a clear notice after the landing page; no 3D scene is started. *(FR-12)*
 
 ## 5. Traceability (requirement → verification)
 
@@ -104,11 +105,12 @@ As a phone user, I want to be told the 3D gallery is desktop-only and be offered
 | FR-2, FR-7 | `tests/layout.test.js` (rooms + doorways) + MT-06 |
 | FR-8, FR-9 | MT-07, MT-08 |
 | FR-10, FR-11 | `tests/aic-api.test.js` (error paths) + MT-09, MT-10 |
-| FR-1, FR-12, FR-13, FR-14 | MT-01, MT-11, MT-12 |
+| FR-1, FR-12, FR-13, FR-14 | MT-01, MT-11, MT-12, MT-16 |
 | NFR-1, NFR-2 | MT-13 (stats.js measurement) |
 | NFR-5 | `tests/sanitize.test.js` + code review checklist |
 | NFR-6, NFR-7 | `tests/purity.test.js` + `npm test` before every merge |
 | NFR-8, NFR-10 | MT-14 on deployed URL |
+| NFR-12 | MT-01 (Network tab: no `three` request before entering) |
 | NFR-9 | MT-12 |
 
 (MT-xx = manual test cases in `docs/test-plan.md`.)

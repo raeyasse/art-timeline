@@ -6,14 +6,14 @@ The app is static and client-only: no accounts, no secrets, no user data stored 
 
 | Asset / surface | Threat | Mitigation |
 |---|---|---|
-| DOM (info panels, timeline) | **XSS** via API strings inserted with `innerHTML` | All API text goes through `textContent` or `escapeHTML`. Rich HTML (artist `description`) is reduced to plain text. Rule enforced in `CLAUDE.md` and in review. |
+| DOM (info panel, HUD) | **XSS** via API strings inserted with `innerHTML` | All API text goes through `textContent` or `escapeHTML`. Rich HTML (artist `description`) is reduced to plain text. Rule enforced in `CLAUDE.md` and in review. |
 | Third-party scripts (CDN) | Compromised or changed library | Pin exact versions in the import map; never use `@latest`. Subresource Integrity is not supported by import maps for modules, so pinning is the control. |
 | AIC API | Abuse / rate-limit ban | Lazy per-room fetch, session cache, max 20 results per request, no polling. |
 | Images (WebGL textures) | Tainted canvas / CORS misuse | Load with `crossOrigin = "anonymous"`; only from `www.artic.edu/iiif`. |
 | Repository | Leaked secrets | None needed (AIC API is keyless). `.gitignore` for `.env`, OS files. |
 | Pointer lock / fullscreen | User confused/trapped | Always-visible "Esc to release" hint; never re-lock without a click. |
 
-## 2. Known issue found in v1 (fix in M6)
+## 2. Known issue found in v1 (BUG-01) — resolved by removal
 
 `scripts/artTimeline.js` (artist view) inserts `artist.description` from the AIC API into the page **without escaping**:
 
@@ -23,9 +23,9 @@ The app is static and client-only: no accounts, no secrets, no user data stored 
 
 Every other field in that file is wrapped in `escapeHTML()`. The description field contains HTML from AIC, which is why it was left raw — but it is still untrusted input. If AIC data were ever compromised or contained a crafted string, it would run script on our page.
 
-**Fix:** convert the description to plain text (parse with `DOMParser`, take `textContent`) and insert via `escapeHTML`. Tested by `tests/sanitize.test.js` with a `<img src=x onerror=alert(1)>` payload.
+**Resolution:** the artist view is removed with the 2D timeline (ADR-007, SPEC-04), so this code no longer ships. If the artist biography is brought into the gallery later, it must be converted to plain text (parse with `DOMParser`, take `textContent`) and inserted with `textContent`, never `innerHTML`. The gallery's own info panel uses `textContent` only (checked in review and by MT-15).
 
-## 3. Content Security Policy (meta tag on `gallery.html`)
+## 3. Content Security Policy (meta tag on `index.html`)
 
 ```
 default-src 'self';

@@ -25,6 +25,9 @@ The 2D timeline existed before this project; it was built while learning REST AP
 | P7 | Asked how to add a second AI | Role-first approach; builder/reviewer pattern; reviewer prompt template | Chose GPT Sol 6.2 (medium) as reviewer | `01-planning/07-claude-second-ai.png` |
 | P8 | Asked what else is missing for the assignment | Checklist: open decisions, spec + loop engineering, SDLC artifacts, evidence | Accepted | `01-planning/08-claude-missing.png` |
 | P9 | Gave decisions (desktop only, room per era, zoom, keep landing, Pages); asked whether Vite/Vitest are needed | Claude reversed its earlier Vite recommendation: no build + `node --test` is enough; drafted all planning docs | Accepted; **note:** earlier Claude had said Vite "makes testing much easier" — when challenged, it agreed a zero-install runner covers our needs. Example of questioning an AI recommendation (ADR-003) | `01-planning/09-claude-decisions-and-docs.png` |
+| P10 | Asked how to preserve the 2D version | Claude repeated its plan: tag + keep 2D live in the app as the mobile fallback; asked whether to fix v1's era labels | Tag accepted; asked for release text | `01-planning/10-claude-preserve-2d.png` |
+| P11 | Asked for release title + description | Release notes incl. known issues (XSS, label mismatch) | Accepted; published `v1.0-2d-timeline` release | `01-planning/11-claude-release-notes.png` |
+| P12 | Owner decision: replace the timeline with the gallery, keep landing, reuse v1's API calls as-is | Claude updated plan, requirements, architecture (ADR-002 superseded → ADR-007), specs 00–04, test plan, CLAUDE.md, security.md | **Owner overrode Claude's recommendation** (keep 2D live as fallback). Reason: the tag/release already preserves v1, so live 2D = duplicate code to maintain. Trade-off accepted: phones get a notice instead of a working fallback | `01-planning/12-claude-replace-timeline.png` |
 
 ## Phase 01b — Review of planning docs (GPT Sol 6.2)
 
@@ -39,6 +42,8 @@ The 2D timeline existed before this project; it was built while learning REST AP
 ## AI mistakes, failures & corrections (running list for README §4)
 | # | Phase | What the AI did wrong / misleading | How it was caught | Outcome |
 |---|---|---|---|---|
+| X1 | Planning | Claude first recommended Vite + Vitest as making testing "much easier"; for this project's pure-logic tests, Node's built-in runner is enough and avoids setup | Owner asked whether they were really needed | Dropped (ADR-003) |
+| X2 | Planning | Claude kept recommending the 2D timeline stay live as a fallback, adding code to maintain | Owner pointed out the release already preserves v1 | Overridden (ADR-007) |
 
 ## Prompt iterations (v1 → v2) worth showing
 | # | Goal | v1 prompt problem | v2 change | Result |

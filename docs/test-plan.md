@@ -17,7 +17,7 @@
 
 | ID | Steps | Expected | Req |
 |---|---|---|---|
-| MT-01 | Open `index.html`; click "Walk the gallery". Go back; hold-to-enter. | Gallery loads with start card; timeline still works | FR-1, FR-13 |
+| MT-01 | Open `index.html` with DevTools Network tab open; check landing; complete hold-to-enter | Landing looks/behaves like v1; no `three` request until entering; gallery start card appears | FR-1, FR-13, NFR-12 |
 | MT-02 | Click canvas; use WASD and arrows; move mouse | Smooth movement relative to view; diagonal not faster | FR-5 |
 | MT-03 | Walk into each wall head-on and at an angle; walk through each doorway | Stop at walls, slide along them, pass doorways | FR-6 |
 | MT-04 | In each room, open a painting's info and compare date with era range | Dates fall in the room's era | FR-3 |
@@ -26,12 +26,13 @@
 | MT-07 | Aim at a painting, click | Highlight on hover; camera zooms; panel shows title/artist/date/medium/credit | FR-8 |
 | MT-08 | Press Esc; repeat with Back button | Panel closes, camera returns to exact previous spot | FR-9 |
 | MT-09 | Throttle network to "Slow 3G", reload | Loading chip; paintings appear progressively; broken image → placeholder | FR-10 |
-| MT-10 | DevTools → block `api.artic.edu`; enter a new room; unblock; Retry | Error + Retry + timeline link; retry succeeds | FR-11, FR-14 |
-| MT-11 | DevTools device emulation (touch phone) → open `gallery.html` | Desktop-only notice + link to timeline; no WebGL started | FR-12 |
+| MT-10 | DevTools → block `api.artic.edu`; enter a new room; unblock; Retry | Error + Retry; other rooms unaffected; retry succeeds | FR-11 |
+| MT-11 | DevTools device emulation (touch phone) → open `index.html` → hold-to-enter | Desktop-only card with Back button; Three.js not requested | FR-12 |
 | MT-12 | Zoom a painting; use only Tab/Enter/Esc; check with screen reader (VoiceOver/NVDA) | Back button focused; panel text read aloud; Esc closes | NFR-9 |
-| MT-13 | Open `gallery.html?debug`; stand in fully loaded room; walk 30 s | stats.js ≥ 50 fps average | NFR-1 |
+| MT-13 | Open `index.html?debug`, enter; stand in fully loaded room; walk 30 s | stats.js ≥ 50 fps average | NFR-1 |
 | MT-14 | Open deployed Pages URL in Chrome, Firefox, Safari/Edge; full walkthrough | Works everywhere; first room walkable < 3 s; no console errors | NFR-2, NFR-8, NFR-10 |
-| MT-15 | In DevTools, override an artist API response so `description` = `<img src=x onerror=alert(1)>` (or run the sanitize test) | Text shown literally / stripped; no alert | NFR-5 |
+| MT-15 | DevTools → Local Overrides: change an artwork's `title` in the API response to `<img src=x onerror=alert(1)>`; zoom it | Title shows as literal text; no alert | NFR-5 |
+| MT-16 | In gallery click "← Exit"; on landing hold-to-enter again | Landing shows; re-entering resumes same spot, no new API requests | FR-14 |
 
 ## 3. Results log
 
@@ -43,4 +44,5 @@
 
 | ID | Found in | Description | Cause | Introduced by (AI/human) | Fixed in | Notes |
 |---|---|---|---|---|---|---|
-| BUG-01 | v1 code review | `artist.description` inserted as raw HTML (XSS risk) | Left unescaped because field contains HTML | Human (v1) | SPEC-04 | Found by Claude during planning |
+| BUG-01 | v1 code review | `artist.description` inserted as raw HTML (XSS risk) | Left unescaped because field contains HTML | Human (v1) | SPEC-04 (removed with artist view) | Found by Claude during planning |
+| BUG-02 | v1 code review | Era labels don't match queried ranges (Renaissance "1400 – 1600" vs 1400–1499; Rococo "1700 – 1780" vs 1700–1799) | v1 data | Human (v1) | Open — known issue, carried over by choice (ADR-007) | Revisit when iterating on API calls |
