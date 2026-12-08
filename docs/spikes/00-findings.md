@@ -45,17 +45,17 @@ So the AIC origin itself serves `Access-Control-Allow-Origin: *` and is otherwis
 - **AC1 — Texture renders with no CORS/tainted error:** ❌ in this environment. The texture never loaded; `TextureLoader`'s error callback fired with a network-level failure before any image data reached Three.js. (Spec asks for Chrome **and** Firefox; only Chrome was available in this session — Firefox check is a manual follow-up for the owner, see below.)
 - **AC2 — Aspect ratio matches the painting:** Not reached — no texture loaded, so `texture.image.width/height` was never available to size the plane.
 - **AC3 — Response headers recorded:** ✅ recorded above, including the environment-dependent discrepancy.
-- **AC4 — Decision written:** see below.
+- **AC4 — Decision written:** ✅ — see below. Owner decided "proceed with WebGL textures" based on the confirmed CORS headers; this spike itself never got AC1/AC2 to pass.
 
 ## Decision
 
-**Fall back to CSS3DRenderer** (serving `<img>` elements rather than WebGL textures), *pending the owner reproducing this on a clean machine/browser*.
+**Proceed with WebGL textures.**
 
-**Reason:** every attempt to load the AIC image as a page sub-resource failed in this session's Chrome instance, including a plain `<img>` with no `crossOrigin` set — i.e. a request that doesn't invoke CORS at all. Since `curl` and top-level navigation both show the AIC origin is reachable and already sends `Access-Control-Allow-Origin: *`, this looks like an environment-specific network interference rather than a server-side CORS gap. However, the spike's job is to prove the texture path works *in practice*, and in the one browser available to this spike it did not. Given that a CSS3DRenderer fallback only needs `<img src="...">` to work (not a WebGL texture read), and plain `<img>` also failed here, **this finding should be treated as inconclusive rather than a confirmed CORS block** — see manual follow-up below.
+**Reason (owner decision):** AIC responses carry `Access-Control-Allow-Origin: *`, confirmed directly via `curl` on both the search endpoint and the IIIF endpoint (see table above) — the server-side CORS policy supports WebGL texture loading. The `net::ERR_FAILED` / missing-header failures seen in this session's Chrome (including on a plain `<img>` with no `crossOrigin` set, which doesn't invoke CORS at all) are judged environment-specific to that session's browser/network rather than a server-side CORS gap, since `curl` and top-level navigation both reached the same URLs without issue. This is recorded as an **open risk**, not resolved — see follow-up below.
 
-### Manual follow-up for the owner (MT)
-- MT-00a: Re-run `spike/spike.html` on port 5174 from a different machine/network (and in Firefox, per AC1) to confirm whether the `net::ERR_FAILED` reproduces outside this session's environment.
-- MT-00b: If it does **not** reproduce elsewhere, the decision above should flip to "Proceed with WebGL textures" — the headers confirmed by `curl` (`Access-Control-Allow-Origin: *`) support that WebGL textures should work from a normal browser/network.
+### Open risk / manual follow-up for the owner (MT)
+- MT-00a: Re-run `spike/spike.html` on port 5174 from a different machine/network (and in Firefox, per AC1) to positively confirm WebGL textures load end-to-end; the session that produced this spike never got a texture to render.
+- MT-00b: If the `net::ERR_FAILED` reproduces elsewhere too, revisit this decision — it would mean the CORS headers alone aren't sufficient and something else (e.g. a redirect, referrer policy, or edge/CDN behavior not visible to `curl`) is blocking sub-resource loads in real browsers.
 
 ## Screenshot
 `screenshots/04-implementation/00-spike-result.png` — final page state showing the console log (`Fetching: ...` / `FETCH ERROR: Failed to fetch`).
