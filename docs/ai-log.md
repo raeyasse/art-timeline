@@ -54,7 +54,7 @@ The 2D timeline existed before this project; it was built while learning REST AP
 
 | # | Prompt | Findings | Decision per finding | Screenshot |
 |---|---|---|---|---|
-| R1 | Spec-review prompt (`ai-workflow.md` §5) on `02-requirements.md`, `architecture.md`, `specs/01` | | | |
+| R1 | GPT Sol 6.2 (high), diff review of feature/gallery-core via repo link | 7 findings: cache defaults (F1, F2), collision edge cases (F3, F4), hanging test (F5), purity-guard gap (F6), aspect clamping (F7) | Deferred all to after submission: none is reachable in the live app (it passes long-lived caches, uses default max, fixed 0.35 m radius). F7 (clamping distorts extreme images) is a real coordinator spec mistake, logged for follow-up. | `05-testing/01-gpt-review.png` |
 
 ## Phase 04 — Implementation (Claude Code, terminal, one worktree per lane)
 
