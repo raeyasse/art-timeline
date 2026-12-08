@@ -105,3 +105,74 @@
   background: rgba(242, 236, 224, 0.85);
   pointer-events: none;
 }
+
+/* SPEC-04b: Exit control (bottom-left, clear of the ?debug stats panel at top-left),
+   per-room error chips with Retry, and the desktop-only notice card. */
+#gallery-root .gallery-exit,
+#gallery-root .gallery-retry,
+#gallery-root .gallery-notice-back {
+  padding: 6px 14px;
+  border: 1px solid rgba(242, 236, 224, 0.35);
+  border-radius: 999px;
+  background: rgba(16, 16, 16, 0.72);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#gallery-root .gallery-exit:hover,
+#gallery-root .gallery-retry:hover,
+#gallery-root .gallery-notice-back:hover {
+  background: rgba(242, 236, 224, 0.16);
+}
+
+#gallery-root .gallery-exit:focus-visible,
+#gallery-root .gallery-retry:focus-visible,
+#gallery-root .gallery-notice-back:focus-visible {
+  outline: 2px solid #f2ece0;
+  outline-offset: 3px;
+}
+
+#gallery-root .gallery-exit {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+}
+
+#gallery-root .gallery-error-chip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-right: 6px;
+  background: rgba(70, 24, 20, 0.85);
+  pointer-events: auto;
+}
+
+#gallery-root .gallery-retry {
+  padding: 3px 12px;
+}
+
+#gallery-root .gallery-notice {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 18px;
+  max-width: min(460px, calc(100% - 48px));
+  padding: 28px 32px;
+  border: 1px solid rgba(242, 236, 224, 0.25);
+  border-radius: 6px;
+  background: rgba(16, 16, 16, 0.82);
+  text-align: center;
+  pointer-events: auto;
+}
+
+#gallery-root .gallery-notice-text {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
