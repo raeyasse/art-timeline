@@ -111,6 +111,16 @@ function animateHoldTo(target, duration) {
   holdAnimationFrame = requestAnimationFrame(animateHoldProgress);
 }
 
+// Re-entry (SPEC-04b): the gallery's Exit/Back dispatches "gallery:exit"; show the landing
+// page again and reset hold-to-enter so it can be completed again.
+function showLanding() {
+  stopHoldAnimation();
+  holdCompleted = false;
+  setHoldProgress(0);
+  landingPage.classList.remove("is-hidden");
+  document.body.classList.add("landing-active");
+}
+
 function startHoldToEnter(e) {
   if (holdCompleted) return;
   if (e.pointerType === "mouse" && e.button !== 0) return;
@@ -146,6 +156,8 @@ landingEnterBtn.addEventListener("keydown", e => {
 landingEnterBtn.addEventListener("keyup", e => {
   if (e.key === " " || e.key === "Enter") releaseHoldToEnter(e);
 });
+
+document.addEventListener("gallery:exit", showLanding);
 
 landingAboutPanel.addEventListener("click", e => {
   if (e.target === landingAboutPanel) closeLandingAbout();
