@@ -1,11 +1,14 @@
 // HTML overlay: start card, room chip, loading chip, crosshair (SPEC-02 behavior 8),
 // plus the Exit control, per-room error chips with Retry and the desktop-only notice (SPEC-04b).
+// The full start card shows on first entry and after Exit; any other unlock (Esc, zoom)
+// shows only a small "Click to continue" hint near the crosshair.
 // All text is set with textContent only.
 
 const START_TITLE = "Reverie";
 const START_ACTION = "Click to start";
 const CONTROLS_HINT = "Click to look around · WASD to move · Click a painting to inspect · Esc to release";
 const LOADING_TEXT = "Loading artworks…";
+const RESUME_TEXT = "Click to continue";
 const EXIT_TEXT = "← Exit";
 const EXIT_LABEL = "Exit to the landing page";
 const RETRY_TEXT = "Retry";
@@ -33,7 +36,7 @@ function createButton(className, text) {
  * @param {{onStart:() => void, onExit:() => void}} callbacks `onStart` runs when the visitor
  *   clicks the start card, `onExit` when they click "← Exit".
  * @returns {{setRoom:(index:number, roomCount:number, eraLabel:string) => void,
- *   setLoading:(loading:boolean) => void, setLocked:(locked:boolean) => void,
+ *   setLoading:(loading:boolean) => void, setLocked:(locked:boolean) => void, showStartCard:() => void,
  *   showRoomError:(index:number, eraLabel:string, onRetry:() => void) => void,
  *   clearRoomError:(index:number) => void, dispose:() => void}}
  */
@@ -52,8 +55,14 @@ export function createHud(container, crosshair, { onStart, onExit }) {
   loadingChip.setAttribute("role", "status");
   loadingChip.hidden = true;
   chips.append(roomChip, loadingChip);
-  container.append(startCard, exitButton, chips);
+  const resumeHint = createElement("p", "gallery-resume-hint", RESUME_TEXT);
+  resumeHint.setAttribute("role", "status");
+  resumeHint.hidden = true;
+  container.append(startCard, resumeHint, exitButton, chips);
   crosshair.hidden = true;
+
+  let locked = false;
+  let startCardPending = true;
 
   /** Room index → its error chip. */
   const errorChips = new Map();
@@ -70,9 +79,23 @@ export function createHud(container, crosshair, { onStart, onExit }) {
     loadingChip.hidden = !loading;
   }
 
-  function setLocked(locked) {
-    startCard.hidden = locked;
+  function render() {
+    startCard.hidden = locked || !startCardPending;
+    resumeHint.hidden = locked || startCardPending;
     crosshair.hidden = !locked;
+  }
+
+  /** Locked: crosshair only. Unlocked: the start card if pending, otherwise the resume hint. */
+  function setLocked(isLocked) {
+    locked = isLocked;
+    if (locked) startCardPending = false;
+    render();
+  }
+
+  /** Show the full start card at the next unlock (or now, if unlocked). Used after Exit. */
+  function showStartCard() {
+    startCardPending = true;
+    render();
   }
 
   /** Show "Couldn't load <Era> paintings" with a Retry button for one room (FR-11). */
@@ -96,12 +119,13 @@ export function createHud(container, crosshair, { onStart, onExit }) {
     startCard.removeEventListener("click", onStart);
     exitButton.removeEventListener("click", onExit);
     startCard.remove();
+    resumeHint.remove();
     exitButton.remove();
     chips.remove();
     errorChips.clear();
   }
 
-  return { setRoom, setLoading, setLocked, showRoomError, clearRoomError, dispose };
+  return { setRoom, setLoading, setLocked, showStartCard, showRoomError, clearRoomError, dispose };
 }
 
 /**
