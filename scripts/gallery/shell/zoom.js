@@ -6,7 +6,7 @@ import { fetchArtworkDetail } from "../core/aic-api.js";
 import { lerpPose, zoomTarget } from "../core/zoom-math.js";
 import { createInfoPanel } from "./info-panel.js";
 
-const PICK_DISTANCE = 6;
+const PICK_DISTANCE = 12;
 const ZOOM_DURATION = 0.6;
 const HOVER_FRAME_COLOR = 0x7a5a3c;
 const ZOOMED_CLASS = "is-zoomed";
