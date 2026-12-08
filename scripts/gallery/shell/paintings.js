@@ -16,6 +16,7 @@ import { fetchEraArtworks, iiifUrl } from "../core/aic-api.js";
 import { fitInSlot, hangingSlots } from "../core/layout.js";
 
 const IMAGE_SIZE = "400,";
+const ZOOM_IMAGE_SIZE = "843,";
 const CROSS_ORIGIN = "anonymous";
 const LOADING_COLOR = 0x8a8378;
 const LOADED_COLOR = 0xffffff;
@@ -72,16 +73,17 @@ async function loadRoomPaintings({ scene, era, roomIndex, roomCount, eraCache, s
   if (isDisposed()) return;
   const slots = hangingSlots(roomIndex, roomCount, artworks.length);
   const loads = slots.map((slot, k) => {
-    const painting = createPainting(slot, shared);
+    const painting = createPainting(slot, artworks[k], shared);
     scene.add(painting.group);
     shared.paintings.push(painting);
+    shared.pickables.push(painting.picture);
     return loadTexture(painting, iiifUrl(artworks[k].imageId, IMAGE_SIZE), slot, shared, isDisposed);
   });
   await Promise.all(loads);
 }
 
 /** Frame + picture plane at slot size with a neutral loading color. */
-function createPainting(slot, shared) {
+function createPainting(slot, artwork, shared) {
   const group = new Group();
   group.position.set(slot.x, slot.y, slot.z);
   group.rotation.y = slot.rotationY;
@@ -90,7 +92,11 @@ function createPainting(slot, shared) {
   const picture = new Mesh(shared.plane, material);
   picture.position.z = PICTURE_OFFSET;
   group.add(frame, picture);
-  const painting = { group, frame, picture, material, texture: null };
+  const painting = {
+    group, frame, picture, material, texture: null, artwork, slot,
+    zoomTexture: null, zoomRequest: 0, baseMap: null, baseColor: LOADING_COLOR,
+  };
+  picture.userData.painting = painting;
   setPaintingSize(painting, { width: slot.maxWidth, height: slot.maxHeight });
   return painting;
 }
@@ -134,7 +140,9 @@ function loadTexture(painting, url, slot, shared, isDisposed) {
  * @param {object} options
  * @param {Map<string, Promise<object[]>>} options.eraCache Long-lived promise cache passed to every fetchEraArtworks call.
  * @param {(loadingRooms:number) => void} options.onLoadingChange Called with the number of rooms still loading.
- * @returns {{loadRoom:(index:number) => void, dispose:() => void}}
+ * @returns {{loadRoom:(index:number) => void, getPickables:() => import("three").Mesh[],
+ *   swapTexture:(painting:object) => void, restoreTexture:(painting:object) => void, dispose:() => void}}
+ *   Each picture mesh in getPickables() has `userData.painting` = {artwork, slot, frame, picture, …}.
  */
 export function createPaintings(scene, eras, { eraCache, onLoadingChange }) {
   let disposed = false;
@@ -149,6 +157,7 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange }) {
     frameMaterial: new MeshLambertMaterial({ color: FRAME_COLOR }),
     placeholder: createPlaceholderTexture(),
     paintings: [],
+    pickables: [],
   };
   const isDisposed = () => disposed;
 
@@ -172,18 +181,64 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange }) {
       .finally(() => finishRoom(index));
   }
 
+  /** Picture meshes of every painting created so far (live array; do not mutate). */
+  function getPickables() {
+    return shared.pickables;
+  }
+
+  /**
+   * Load the 843 px image and show it on the painting (SPEC-03 behavior 4). A load that
+   * finishes after restoreTexture() is disposed. A failed load keeps the current image.
+   */
+  function swapTexture(painting) {
+    painting.zoomRequest += 1;
+    const request = painting.zoomRequest;
+    shared.loader.load(iiifUrl(painting.artwork.imageId, ZOOM_IMAGE_SIZE), (texture) => {
+      if (disposed || request !== painting.zoomRequest) {
+        texture.dispose();
+        return;
+      }
+      texture.colorSpace = SRGBColorSpace;
+      painting.baseMap = painting.material.map;
+      painting.baseColor = painting.material.color.getHex();
+      painting.zoomTexture = texture;
+      painting.material.map = texture;
+      painting.material.color.setHex(LOADED_COLOR);
+      painting.material.needsUpdate = true;
+    });
+  }
+
+  /**
+   * Put the regular image back and dispose the 843 px texture. If the regular image
+   * finished loading while zoomed, it already replaced the 843 px one and is kept.
+   */
+  function restoreTexture(painting) {
+    painting.zoomRequest += 1;
+    if (!painting.zoomTexture) return;
+    if (painting.material.map === painting.zoomTexture) {
+      painting.material.map = painting.baseMap;
+      painting.material.color.setHex(painting.baseColor);
+      painting.material.needsUpdate = true;
+    }
+    painting.baseMap = null;
+    painting.zoomTexture.dispose();
+    painting.zoomTexture = null;
+  }
+
   function dispose() {
     disposed = true;
     for (const painting of shared.paintings) {
       scene.remove(painting.group);
       painting.material.dispose();
       painting.texture?.dispose();
+      painting.zoomTexture?.dispose();
     }
+    shared.pickables.length = 0;
     shared.plane.dispose();
     shared.box.dispose();
     shared.frameMaterial.dispose();
     shared.placeholder.dispose();
   }
 
-  return { loadRoom, dispose };
+  return { loadRoom, getPickables, swapTexture, restoreTexture, dispose };
 }
