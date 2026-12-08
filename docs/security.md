@@ -29,14 +29,16 @@ Every other field in that file is wrapped in `escapeHTML()`. The description fie
 
 ```
 default-src 'self';
-script-src 'self' https://cdn.jsdelivr.net;
+script-src 'self' https://cdn.jsdelivr.net 'sha256-/neONZNSzp6tDn0DeJDcFsXd9UFJ1+WL9YDmzBCOsTE=';
 connect-src https://api.artic.edu https://www.artic.edu;
 img-src 'self' data: blob: https://www.artic.edu;
-style-src 'self' 'unsafe-inline';
+style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;
 media-src 'self';
-font-src 'self';
+font-src 'self' https://fonts.gstatic.com;
 ```
-*(Import maps are inline scripts; if the CSP blocks them, the import map moves to a hash-allowed entry. Verify during M3.)*
+Added in SPEC-04b (owner-approved):
+- **Import map hash.** The import map is an inline script, so `script-src` allows it by its SHA-256 hash. The map is kept on one line in `index.html` (no whitespace or newlines inside `<script type="importmap">…</script>`) so the hashed bytes are identical on every machine regardless of CRLF/LF checkout. **If you edit that line, recompute the hash** (SHA-256 of the exact text between the tags, base64) and update both `index.html` and this section.
+- **Google Fonts.** `styles/default.css` imports Jost and Cormorant Garamond from Google Fonts: the stylesheet from `https://fonts.googleapis.com` (`style-src`) and the font files from `https://fonts.gstatic.com` (`font-src`).
 
 ## 4. Rules for AI-generated code (also in `CLAUDE.md`)
 1. Never use `innerHTML` with API data. Use `textContent` or `escapeHTML`.
