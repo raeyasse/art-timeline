@@ -27,37 +27,45 @@ Unit tests run in Node, which has no WebGL. So the gallery is split into:
 
 If logic can be expressed as numbers in → numbers out, it belongs in the core.
 
-## 3. Module map
+## 3. Module map (as built)
 
 ```
-index.html                    landing markup (v1) + gallery canvas/HUD containers
+index.html                    landing markup (v1) + #gallery-root (canvas, HUD, crosshair),
+                              CSP meta, one-line import map (hashed in the CSP)
 scripts/
-  landing.js                  v1 landing code extracted from artTimeline.js
-                              (timeline/gallery/detail/artist code removed — lives in v1 tag)
+  landing.js                  v1 landing code (classic script); fires "landing:enter",
+                              listens for "gallery:exit" to show itself again
   gallery/
-    core/                     ── PURE, tested ──────────────────────────────
-      eras.js                 v1's CENTURIES data, copied as-is (labels, dates, fixed URLs)
-      aic-api.js              iiifUrl (v1), detailUrl (v1 fields), normalizeArtwork,
-                              fetchEraArtworks(era, {fetchFn, cache}),
-                              fetchArtworkDetail(id, {fetchFn, cache})
-      layout.js               roomLayout(eras) → room boxes + doorways
-                              hangingSlots(walls) → fixed slot positions
-                              fitInSlot(aspect, slot) → painting width/height
-      collision.js            resolveMovement(from, to, walls, doorways) → pos
-      movement.js             velocityFromKeys(keys, yaw, speed, dt) → delta
-      sanitize.js             escapeHTML(text)
-    main.js                   listens for "landing:enter", WebGL/desktop check,
-                              dynamic-imports shell/, starts render loop
-    shell/                    ── RENDERING / DOM, manual test ─────────────
-      app.js                  render loop, stats (dev, ?debug)
-      scene.js                renderer, camera, lights
-      rooms.js                builds floor/walls/doorways/labels from layout
-      paintings.js            frames + textured planes, lazy texture loading
-      controls.js             PointerLockControls + keyboard state
-      zoom.js                 raycast pick, camera tween in/out
-      hud.js                  hint, loading, error, info panel (HTML overlay)
-tests/
-  *.test.js                   node:test + node:assert, fetch mocked
+    main.js                   desktop/WebGL check → dynamic import of shell/app.js on first
+                              enter; resume() on later entries; ?enter / ?debug dev flags
+    core/                     ── PURE, tested (node --test) ─────────────────────────
+      eras.js                 ERAS: v1's CENTURIES data + id
+      aic-api.js              iiifUrl(imageId, size), detailUrl(id), normalizeArtwork(raw),
+                              fetchEraArtworks(era, {fetchFn, cache, max}),
+                              fetchArtworkDetail(id, {fetchFn, cache}); caches hold promises,
+                              failures are not cached
+      layout.js               ROOM, roomLayout(roomCount), hangingSlots(roomIndex, roomCount,
+                              count), fitInSlot(aspect, slot)
+      rooms-state.js          roomIndexAt(z, roomCount), roomsInRange(index, roomCount),
+                              clampDt(dt, max)          (added in SPEC-02, see X6)
+      collision.js            resolveMovement(from, to, walls, radius) — sub-stepped push-out
+      movement.js             velocityFromKeys(keys, yaw, speed), stepPosition(pos, v, dt)
+      zoom-math.js            zoomTarget(slot, distance), lerpPose(from, to, t)
+      sanitize.js             escapeHTML(value)
+    shell/                    ── RENDERING / DOM, manually tested ───────────────────
+      app.js                  wires everything; render loop; era/detail caches; retry;
+                              pause()/resume() for exit and re-entry
+      scene.js                renderer, camera, lights, resize
+      rooms.js                floor/ceiling/walls/doorway lintels, era labels (CanvasTexture)
+      paintings.js            frames + picture planes, lazy loading, placeholder, 400/843 px swap
+      controls.js             PointerLockControls + key Set → core movement/collision
+      zoom.js                 center-screen raycast (12 m), hover, zoom tween state machine
+      info-panel.js           artwork dialog (textContent only), detail loading/error states
+      hud.js                  start card, resume hint, room chip, loading, errors, Exit, notice
+styles/
+  default.css                 v1 landing styles (timeline styles removed)
+  gallery.css, info-panel.css gallery styles, all scoped under #gallery-root
+tests/                        9 test files, 94 tests, fetch mocked, purity guard
 ```
 
 ## 4. Data flow
@@ -136,6 +144,13 @@ Five rooms in a straight line along −Z, entered from the Renaissance end:
 - **Why:** The tag + release already preserve v1 exactly, so keeping it live is duplicate code to maintain and test. Mobile is out of scope, so a notice replaces the fallback. Reusing proven API code removes risk from the critical path today.
 - **Consequences:** Phones get a notice, not a working alternative. v1's era label/date mismatches (Renaissance, Rococo) carry over and are logged as a known issue. Aspect ratio comes from the loaded image (v1 queries have no size fields). The v1 XSS issue (BUG-01) leaves with the artist view, unless the artist bio is brought into the gallery.
 
+### ADR-008 — Host on GitHub Pages from `main`; call AIC live
+- **Context:** After the gallery was built, AIC requests failed from `localhost` and from a Vercel deployment (CORS errors), but worked when the same code was served from `raeyasse.github.io`. The coordinator (Claude) first generalized from a 2026 article that AIC blocks browsers everywhere and recommended shipping a static data snapshot. The owner pointed out the gallery had shown artwork on GitHub Pages, which disproved that generalization.
+- **Options:** (1) static data snapshot in the repo; (2) server-side proxy (Vercel Function / AWS Lambda); (3) keep live browser calls and host where AIC accepts them.
+- **Decision (owner):** Option 3. Serve the 3D gallery live from GitHub Pages (`main`, root), the same URL as the owner's resume link. v1 stays available as the `v1.0-2d-timeline` release and the `v1-site` branch.
+- **Why:** The point of the site is live collection data; GitHub Pages works today with zero extra infrastructure.
+- **Consequences / known risk:** We don't know why AIC accepts GitHub Pages but not other origins, so this can change without notice. Local development can't load artworks (all AIC calls fail from `localhost`), so paintings are verified on the live site after each merge. If AIC stops serving GitHub Pages, the fallback is option 1 (snapshot) or 2 (proxy).
+
 ## 7. Technologies
 
 | Tech | Version | Purpose |
@@ -145,4 +160,4 @@ Five rooms in a straight line along −Z, entered from the Renaissance end:
 | stats.js | bundled with Three.js (`three/addons/libs/stats.module.js`) | FPS panel, dev only (`?debug` URL flag) |
 | Node.js built-in test runner | Node ≥ 20 | Unit tests (`node --test`) |
 | AIC Public API + IIIF Image API 2.0 | v1 | Data and images |
-| GitHub Pages | — | Hosting |
+| GitHub Pages | — | Hosting (`main`, root); see ADR-008 |

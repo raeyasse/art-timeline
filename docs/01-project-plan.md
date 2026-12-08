@@ -27,7 +27,7 @@ The 2D version is preserved as the `v1.0-2d-timeline` tag and GitHub release rat
 | S7 | Loading, error and "desktop/WebGL required" states |
 | S7b | Remove the 2D timeline code and styles (kept in the v1 tag) |
 | S8 | Automated unit tests for all pure logic; manual test plan for 3D behavior |
-| S9 | Full SDLC documentation + AI workflow evidence; deployed to GitHub Pages |
+| S9 | Full SDLC documentation + AI workflow evidence; deployed to GitHub Pages (ADR-008) |
 
 ### Out of scope (explicitly)
 - Mobile / touch controls (phones see a "desktop required" notice)

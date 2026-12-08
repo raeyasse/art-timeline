@@ -3,7 +3,7 @@
 - **Branch:** `spike/texture-cors` (throwaway — findings are kept, code may not be) · **Lane:** A · **Wave:** 1 · **Model:** Sonnet
 - **Requirements:** risk R1, assumption A3, ADR-001, ADR-007
 - **Approval:** not required
-- **Status:** approved
+- **Status:** done
 
 ## Goal
 Prove (or disprove) that an AIC IIIF image, requested exactly the way v1 does, can be used as a WebGL texture from localhost / GitHub Pages, and that the loaded image's size gives the correct aspect ratio.

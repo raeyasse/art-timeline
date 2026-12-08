@@ -66,15 +66,15 @@ git branch -d feature/gallery-core
 
 No `npm install` is needed in any worktree (no dependencies).
 
-## 6. Status board (coordinator keeps this current)
+## 6. Status board (final)
 
-| Lane | Spec | Status | PR | Tests | Chrome check | Review (GPT) | Owner decision |
+| Lane | Spec | Model | Status | PR | Tests | Chrome check | Notes |
 |---|---|---|---|---|---|---|---|
-| A | 00 | not started | | — | | | |
-| B | 01 | not started | | | — | | |
-| C | 04a | not started | | | | | |
-| D | 02 | blocked (B, C) | | | | | |
-| E | 03 | blocked (D) | | | | | |
-| F | 04b | blocked (D) | | | | | |
+| A | 00 | Sonnet | merged | #3 | 1/1 | inconclusive (AIC blocked in automated Chrome) | Owner decision: WebGL textures |
+| C | 04a | Sonnet | merged | #5 | 1/1 | ✅ before/after screenshots | aria-label fix added |
+| B | 01 | Opus | merged | #4 | 71/71 | — | |
+| D | 02 | Sonnet (changed from Opus: math already in core) | merged | #6 | 83/83 | ✅ console/network; paintings 👤 on live site | Owns `core/rooms-state.js` too (X6) |
+| F | 04b | Sonnet | merged | #7 | 83/83 | 👤 live site | CSP + font origins |
+| E | 03 | Sonnet (changed from Opus to save session usage) | merged | #8, #9 | 94/94 | 👤 live site | Owner-feedback fixes in #9 |
 
-Statuses: not started · planning · awaiting plan approval · implementing · blocked · PR open · in review · changes requested · merged.
+**Ownership changes during the run (approved by the coordinator):** Lane D took `scripts/gallery/core/rooms-state.js` + its test and one rule in `styles/default.css`; Lane E added 7 wiring lines to `shell/app.js` after F merged, owned `shell/info-panel.js` + `styles/info-panel.css`, and after Wave 3 edited `hud.js`/`gallery.css` for owner feedback.

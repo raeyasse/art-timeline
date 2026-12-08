@@ -4,7 +4,7 @@
 - **Requirements:** FR-2, FR-3, FR-4, FR-5, FR-6, FR-15, NFR-3, NFR-4, NFR-5, NFR-6, NFR-7
 - **Depends on:** SPEC-00 result (texture approach), not on any rendering
 - **Approval:** required (plan before code)
-- **Status:** draft
+- **Status:** done
 
 ## Goal
 All gallery logic exists as pure, tested ES modules so the rendering shell only has to draw what they return. API behavior is **v1's, unchanged** (ADR-007), just moved into a testable module.

@@ -4,7 +4,7 @@
 - **Requirements:** FR-11, FR-12, FR-14, NFR-5, NFR-8, NFR-10
 - **Depends on:** SPEC-02 merged
 - **Approval:** required
-- **Status:** draft
+- **Status:** done (as built: CSP also allows Google Fonts origins)
 
 ## Goal
 The gallery fails gracefully and the visitor can always get back to the landing page.

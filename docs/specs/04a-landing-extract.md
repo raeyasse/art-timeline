@@ -4,7 +4,7 @@
 - **Requirements:** FR-1, NFR-12; resolves BUG-01 (by removal)
 - **Depends on:** nothing (runs in parallel with SPEC-00 and SPEC-01)
 - **Approval:** required (plan before code)
-- **Status:** approved for planning
+- **Status:** done
 
 ## Goal
 The landing page works exactly as in v1, its code lives in its own file, and all 2D timeline code is gone. Completing hold-to-enter hides the landing page and fires a `landing:enter` event, which a placeholder gallery page answers until SPEC-02 replaces it.

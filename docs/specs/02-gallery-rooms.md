@@ -4,7 +4,7 @@
 - **Requirements:** FR-2, FR-3, FR-4, FR-5, FR-6, FR-7, FR-10, FR-13, FR-15, NFR-1, NFR-2, NFR-3, NFR-12
 - **Depends on:** SPEC-00 findings, SPEC-01 merged, SPEC-04a merged
 - **Approval:** required
-- **Status:** draft
+- **Status:** done (as built: also added `core/rooms-state.js`; see X6)
 
 ## Goal
 After hold-to-enter, the visitor clicks to start, walks through five era rooms in order, and sees that era's paintings on the walls.
