@@ -1,8 +1,9 @@
 /* Artwork info panel and zoom state (SPEC-03). Every selector is scoped under #gallery-root. */
 
-/* While zooming or zoomed, the start card and crosshair stay hidden; the start card
-   ("Click to start") appears again once the camera is back. */
+/* While zooming or zoomed, the start card, resume hint and crosshair stay hidden; the
+   HUD's unlocked state (resume hint) shows again once the camera is back. */
 #gallery-root.is-zoomed .gallery-start,
+#gallery-root.is-zoomed .gallery-resume-hint,
 #gallery-root.is-zoomed #gallery-crosshair {
   display: none;
 }

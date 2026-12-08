@@ -176,3 +176,22 @@
   font-size: 1.05rem;
   line-height: 1.5;
 }
+
+/* Small "Click to continue" hint under the crosshair after Esc (owner feedback on SPEC-03). */
+#gallery-root .gallery-resume-hint {
+  position: absolute;
+  top: calc(50% + 18px);
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(16, 16, 16, 0.72);
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+
+#gallery-root .gallery-resume-hint[hidden] {
+  display: none;
+}

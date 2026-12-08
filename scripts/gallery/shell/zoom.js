@@ -23,8 +23,9 @@ function toPoint(vector) {
 
 /**
  * Zoom interaction: center-screen hover, click to zoom, info panel, Esc/Back to return.
- * Movement needs no gating here: controls only move while the pointer is locked, and the
- * pointer stays unlocked from the zoom click until the visitor clicks "Click to start" again.
+ * Back re-locks the pointer (it is a user gesture) so walking resumes right after the tween;
+ * Esc cannot re-lock (browsers refuse), so the visitor clicks the canvas to continue.
+ * The caller must skip movement while isActive() is true.
  * @param {object} options
  * @param {HTMLElement} options.root The #gallery-root element (gets `is-zoomed`, holds the panel).
  * @param {import("three").PerspectiveCamera} options.camera Gallery camera.
@@ -32,9 +33,10 @@ function toPoint(vector) {
  * @param {{getPickables:() => import("three").Mesh[], swapTexture:(painting:object) => void,
  *   restoreTexture:(painting:object) => void}} options.paintings Result of createPaintings().
  * @param {Map<number, Promise<object>>} options.detailCache Session cache for fetchArtworkDetail.
+ * @param {() => void} options.requestLock Requests pointer lock; called from the Back click.
  * @returns {{update:(dt:number) => void, isActive:() => boolean, dispose:() => void}}
  */
-export function createZoom({ root, camera, canvas, paintings, detailCache }) {
+export function createZoom({ root, camera, canvas, paintings, detailCache, requestLock }) {
   const raycaster = new Raycaster();
   raycaster.far = PICK_DISTANCE;
   const screenCenter = new Vector2(0, 0);
@@ -44,7 +46,7 @@ export function createZoom({ root, camera, canvas, paintings, detailCache }) {
   const savedQuaternion = new Quaternion();
   const hoverMaterial = new MeshLambertMaterial({ color: HOVER_FRAME_COLOR });
 
-  const panel = createInfoPanel(root, { onBack: zoomOut });
+  const panel = createInfoPanel(root, { onBack: handleBack });
 
   let state = IDLE;
   let hovered = null;
@@ -113,6 +115,13 @@ export function createZoom({ root, camera, canvas, paintings, detailCache }) {
     paintings.restoreTexture(active);
     active = null;
     startTween(ZOOMING_OUT, savedPose);
+  }
+
+  /** Back click: re-lock inside the user gesture, then return. */
+  function handleBack() {
+    if (state !== ZOOMING_IN && state !== ZOOMED) return;
+    requestLock();
+    zoomOut();
   }
 
   function finishZoomOut() {

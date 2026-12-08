@@ -67,7 +67,9 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
     },
   });
   const canvas = view.renderer.domElement;
-  const zoom = createZoom({ root, camera: view.camera, canvas, paintings, detailCache });
+  const zoom = createZoom({
+    root, camera: view.camera, canvas, paintings, detailCache, requestLock: controls.requestLock,
+  });
 
   /** Room index → ROOM_FETCHING | ROOM_LOADED | ROOM_FAILED. */
   const roomStatus = new Map();
@@ -123,7 +125,7 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
   function renderFrame(time) {
     const dt = lastTime === null ? 0 : clampDt((time - lastTime) / MS_PER_SECOND);
     lastTime = time;
-    controls.update(dt);
+    if (!zoom.isActive()) controls.update(dt);
     zoom.update(dt);
     trackRoom();
     view.renderer.render(view.scene, view.camera);
@@ -143,6 +145,7 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
   }
 
   function handleExit() {
+    hud.showStartCard();
     pause();
     onExit();
   }
