@@ -85,7 +85,7 @@ shell/  (Three.js + DOM, thin)          core/  (pure logic, unit tested)
 - **Loop engineering:** an 11-step working loop in `CLAUDE.md`: orient → plan → wait for approval → tests first → implement → `npm test` with at most 3 fix attempts → scoped browser check → self-check → commit → push → fixed-format report.
 - **Parallel lanes:** six lanes in three waves, each a Claude Code session in its own **git worktree** on its own branch, with a written list of the files it may edit. Merge order followed dependencies.
 - **Model selection:** Opus for planning and the geometry-heavy core; Sonnet once the math existed and the work was wiring. Two lanes were moved from Opus to Sonnet mid-project to stay within the session usage limit.
-- **Human gate:** I approved every plan, read every diff in VS Code, ran the manual tests on the live site, and did every merge. A GitHub ruleset blocks direct pushes to `main` for everyone, AI included. <!-- Owner: confirm the ruleset was created -->
+- **Human gate:** I approved every plan, read every diff in VS Code, ran the manual tests on the live site, and did every merge. A GitHub ruleset blocks direct pushes to `main` for everyone, AI included.
 
 ---
 
