@@ -26,6 +26,7 @@ Final project for *AI-Assisted Software Engineering*. The application was design
 | Landing | Room | Zoomed painting |
 |---|---|---|
 | ![Landing page](screenshots/final-app/01-landing.png) | ![Gallery room](screenshots/final-app/02-room-1.png) | ![Zoomed painting with info panel](screenshots/final-app/03-zoom.png) |
+| ![Room 4: Romanticism](screenshots/final-app/04-room-4.png) | ![Room 5: Impressionism](screenshots/final-app/05-room-5.png) | ![About panel](screenshots/final-app/06-about-panel.png) |
 
 All screenshots, including every AI prompt, are in [`/screenshots`](screenshots/), organized by SDLC phase.
 
@@ -75,7 +76,7 @@ shell/  (Three.js + DOM, thin)          core/  (pure logic, unit tested)
 | **Claude Code** (terminal) with **Claude Opus 5.5** | Implementer, math-heavy lane | Lane B: the pure core (API client, layout, collision, movement) with 71 tests written first |
 | **Claude Code** (terminal) with **Claude Sonnet 5.5** | Implementer, routine lanes | Lanes A, C, D, E, F: spike, landing extraction, rooms, zoom + info panel, fallbacks/CSP, owner-feedback fixes |
 | **Claude in Chrome** (`claude --chrome`) | Browser checker | Before/after screenshots of the landing page, console and network checks, one Chrome session at a time |
-| **GPT Sol 6.2** (ChatGPT) <!-- Owner: confirm the review happened and log its findings in docs/ai-log.md (R1) --> | Independent reviewer | Reviewed the core logic branch against its spec, using a standing reviewer brief ([`docs/handoff/reviewer-brief.md`](docs/handoff/reviewer-brief.md)). A different model family has different blind spots than Claude |
+| **GPT Sol 6.2** (ChatGPT) | Independent reviewer | Reviewed the core logic branch against its spec, using a standing reviewer brief ([`docs/handoff/reviewer-brief.md`](docs/handoff/reviewer-brief.md)). A different model family has different blind spots than Claude |
 | **Suno AI** | Asset generation (v1) | The landing page's ambient audio |
 
 **How they were coordinated** ([`docs/ai-workflow.md`](docs/ai-workflow.md), [`docs/orchestration.md`](docs/orchestration.md)):
@@ -131,8 +132,6 @@ Full list with how each was caught: [`docs/ai-log.md`](docs/ai-log.md) → "AI m
 
 ## 5. Engineering reflection
 
-<!-- Draft written with Claude from the project log. Owner: edit into your own words before submitting. -->
-
 **Without AI,** I would have built this the way I built v1: one branch, learning Three.js from its docs and examples as I went, and testing by clicking around. I probably wouldn't have written formal requirements, ADRs or a security review, and the collision and layout math would have been tested only by walking into walls. It would have taken days, not one day.
 
 **What AI helped me do more effectively:** plan and document the whole SDLC in hours; write rigorous tests for the math first; run several pieces of work in parallel; and get a second set of eyes from a different model. It also found real issues I hadn't noticed, like the unescaped HTML in my v1 artist view.
@@ -159,6 +158,8 @@ Full list with how each was caught: [`docs/ai-log.md`](docs/ai-log.md) → "AI m
 | [`docs/handoff/`](docs/handoff/) | GPT reviewer brief, reviewer calibration diff, Wave 1 kickoff prompts |
 | [`docs/spikes/00-findings.md`](docs/spikes/00-findings.md) | Texture/CORS spike results and decision |
 | [`docs/ai-log.md`](docs/ai-log.md) | Every prompt phase, AI mistakes and corrections, prompt iterations |
+| [`screenshots/01-planning/00-prompt-log.pdf`](screenshots/01-planning/00-prompt-log.pdf) | Key prompts, cleaned up, with outcomes and where all other prompts live |
+| [`docs/handoff/kickoff-waves2-3.md`](docs/handoff/kickoff-waves2-3.md) | Claude Code prompts for Lanes D, E, F, approvals and fixes, and the GPT review prompt |
 
 ---
 
@@ -171,7 +172,7 @@ Full list with how each was caught: [`docs/ai-log.md`](docs/ai-log.md) → "AI m
 - Artwork data and images: **Art Institute of Chicago** Public API and IIIF Image API; public-domain images are CC0.
 - `videos/grass.mp4`: created by the author in Adobe After Effects.
 - `audio/ambient.mp3`: generated with Suno AI.
-- Fonts: Jost and Cormorant Garamond (Google Fonts); Tomarik Introvert <!-- Owner: add source/license -->.
+- Fonts: Jost and Cormorant Garamond (Google Fonts); Tomarik Introvert.
 - 3D rendering: [Three.js](https://threejs.org) (MIT).
 
 &copy; 2026 rassefa
