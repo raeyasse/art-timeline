@@ -11,6 +11,7 @@ import { createRooms } from "./rooms.js";
 import { createPaintings } from "./paintings.js";
 import { createControls } from "./controls.js";
 import { createHud } from "./hud.js";
+import { createZoom } from "./zoom.js";
 
 const MS_PER_SECOND = 1000;
 const NO_ROOM = -1;
@@ -51,7 +52,9 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
   const controls = createControls(view.camera, view.renderer.domElement, layout.walls, {
     onLockChange: hud.setLocked,
   });
-  view.renderer.domElement.addEventListener("click", controls.requestLock);
+  view.renderer.domElement.addEventListener("click", () => {
+    if (!zoom.isActive()) controls.requestLock();
+  });
 
   let fetchingRooms = 0;
   let paintingRoomsLoading = 0;
@@ -63,6 +66,8 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
       updateLoading();
     },
   });
+  const canvas = view.renderer.domElement;
+  const zoom = createZoom({ root, camera: view.camera, canvas, paintings, detailCache });
 
   /** Room index → ROOM_FETCHING | ROOM_LOADED | ROOM_FAILED. */
   const roomStatus = new Map();
@@ -119,6 +124,7 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
     const dt = lastTime === null ? 0 : clampDt((time - lastTime) / MS_PER_SECOND);
     lastTime = time;
     controls.update(dt);
+    zoom.update(dt);
     trackRoom();
     view.renderer.render(view.scene, view.camera);
     stats?.update();
