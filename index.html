@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Reverie</title>
   <link rel="stylesheet" href="styles/default.css" />
+  <link rel="stylesheet" href="styles/gallery.css" />
   <link rel="icon" href="images/favicon.png">
   <!-- Pinned versions (ADR-001, ADR-003). Change only with an ADR. -->
   <script type="importmap">
@@ -79,7 +80,9 @@
 
   <main>
     <div id="gallery-root" hidden>
-      <p class="gallery-placeholder">The 3D gallery is being built.</p>
+      <div id="gallery-canvas"></div>
+      <div id="gallery-hud"></div>
+      <div id="gallery-crosshair" aria-hidden="true"></div>
     </div>
   </main>
   <footer>&copy; 2026 rassefa All Rights Reserved.</footer>
