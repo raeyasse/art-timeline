@@ -1,0 +1,48 @@
+# AI Interaction Log
+
+One entry per meaningful interaction. Screenshots live in `/screenshots/<phase>/` and are linked by filename.
+**Decision** column: accepted · rejected (why) · modified (how).
+
+## Screenshot naming
+`screenshots/<NN-phase>/<NN>-<tool>-<short-topic>.png`
+Phases: `00-v1-2d`, `01-planning`, `02-requirements`, `03-design`, `04-implementation`, `05-testing`, `06-docs`, `final-app`.
+
+---
+
+## Phase 00 — v1 (2D timeline, pre-project)
+The 2D timeline existed before this project; it was built while learning REST APIs. Any surviving prompts are in `screenshots/00-v1-2d/`. Baseline is tagged `v1.0-2d-timeline`.
+
+## Phase 01 — Planning (Claude Opus 5.5, 2026-12-08)
+
+| # | Prompt (summary) | AI output | Decision / what I did | Screenshot |
+|---|---|---|---|---|
+| P1 | Attached assignment PDF; asked for a high-level breakdown and for Claude to collect context before building | Section-by-section breakdown; flagged deadline; 9 context questions | Accepted as roadmap | `01-planning/01-claude-assignment-breakdown.png` |
+| P2 | Shared repo; asked for WebGL vs Three.js tradeoffs and candidate technologies | Claude cloned the repo, found vanilla JS / no build; compared raw WebGL, Three.js, Babylon, A-Frame, R3F; flagged CORS, rate limit, mobile risks | Accepted Three.js | `01-planning/02-claude-webgl-vs-threejs.png` |
+| P3 | Asked to explain Playwright | Explained E2E testing, mocking, canvas limitation | **Rejected Playwright** — canvas is opaque to DOM testing; cost too high for scope (became ADR-004) | `01-planning/03-claude-playwright.png` |
+| P4 | Chose Three.js + Vite + Vitest + stats.js; asked what's missing | Gap list incl. testable architecture; Claude found unescaped `artist.description` (XSS) in v1 code | Accepted core/shell split; XSS logged as BUG-01 | `01-planning/04-claude-gaps.png` |
+| P5 | Asked how to keep 2D and add 3D using branches | Recommended tag + one app with short-lived feature branches over long-lived parallel branches | Accepted (ADR-002) | `01-planning/05-claude-branching.png` |
+| P6 | Asked about "agent orchestration" and parallel branches | Clarified the rubric says *AI* orchestration; explained roles, file handoffs, git worktrees | Accepted role model | `01-planning/06-claude-orchestration.png` |
+| P7 | Asked how to add a second AI | Role-first approach; builder/reviewer pattern; reviewer prompt template | Chose GPT Sol 6.2 (medium) as reviewer | `01-planning/07-claude-second-ai.png` |
+| P8 | Asked what else is missing for the assignment | Checklist: open decisions, spec + loop engineering, SDLC artifacts, evidence | Accepted | `01-planning/08-claude-missing.png` |
+| P9 | Gave decisions (desktop only, room per era, zoom, keep landing, Pages); asked whether Vite/Vitest are needed | Claude reversed its earlier Vite recommendation: no build + `node --test` is enough; drafted all planning docs | Accepted; **note:** earlier Claude had said Vite "makes testing much easier" — when challenged, it agreed a zero-install runner covers our needs. Example of questioning an AI recommendation (ADR-003) | `01-planning/09-claude-decisions-and-docs.png` |
+
+## Phase 01b — Review of planning docs (GPT Sol 6.2)
+
+| # | Prompt | Findings | Decision per finding | Screenshot |
+|---|---|---|---|---|
+| R1 | Spec-review prompt (`ai-workflow.md` §5) on `02-requirements.md`, `architecture.md`, `specs/01` | | | |
+
+## Phase 04 — Implementation
+| # | Spec | Tool | Prompt | Loop result (tests, attempts) | Review findings | Decision | Screenshot |
+|---|---|---|---|---|---|---|---|
+
+## AI mistakes, failures & corrections (running list for README §4)
+| # | Phase | What the AI did wrong / misleading | How it was caught | Outcome |
+|---|---|---|---|---|
+
+## Prompt iterations (v1 → v2) worth showing
+| # | Goal | v1 prompt problem | v2 change | Result |
+|---|---|---|---|---|
+
+## Reflection notes (for README §5, write as you go)
+- 

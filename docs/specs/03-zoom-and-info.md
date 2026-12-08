@@ -1,0 +1,38 @@
+# SPEC-03 — Zoom into a painting + info panel
+
+- **Branch:** `feature/gallery-zoom`
+- **Requirements:** FR-8, FR-9, NFR-5, NFR-9
+- **Depends on:** SPEC-02
+- **Approval:** required
+- **Status:** draft
+
+## Goal
+Clicking a painting zooms the camera to it and shows its details; Esc/Back returns the visitor where they were.
+
+## Interfaces
+```js
+// core/zoom-math.js (pure, tested)
+export function zoomTarget(placement, distance = 1.2): { position:{x,y,z}, lookAt:{x,y,z} }
+export function lerpPose(from, to, t): { position, lookAt }   // t in [0,1], eased
+```
+
+## Behavior
+1. Center-screen crosshair. Each frame (when locked) a `Raycaster` from screen center against painting meshes only, max distance 6 m. Hovered painting's frame lightens.
+2. Click while hovering → save current camera pose → unlock pointer → tween to `zoomTarget` over 600 ms using `lerpPose` → open info panel.
+3. Info panel (HTML, right side): title, artist, date, medium, "Art Institute of Chicago" credit, Back button. All text set with `textContent`. Focus moves to the Back button.
+4. While zoomed, the plane's texture swaps to the 843 px image; swapped back and disposed on exit.
+5. Esc or Back → close panel → tween back to the saved pose → show "Click to continue" card.
+6. Movement keys are ignored while zoomed or tweening.
+
+## Acceptance criteria
+- AC1 — `zoom-math.test.js`: target is `distance` in front of the painting along its normal at painting height; `lerpPose` returns endpoints at t=0 and t=1 and is monotonic.
+- AC2 — MT-07: click painting → zoom + panel with correct data.
+- AC3 — MT-08: Esc and Back both return to the exact prior spot.
+- AC4 — Panel is keyboard-operable and readable by a screen reader (MT-12).
+- AC5 — No `innerHTML` with artwork data (review check).
+
+## Files touched
+New: `scripts/gallery/core/zoom-math.js`, `tests/zoom-math.test.js`, `scripts/gallery/shell/zoom.js`. Modified: `hud.js`, `paintings.js`, `main.js`, `styles/gallery.css`.
+
+## Out of scope
+Artist biography view (exists in 2D timeline), pan/zoom inside the image.
