@@ -1,0 +1,14 @@
+{
+  "name": "art-timeline",
+  "version": "2.0.0-dev",
+  "description": "Reverie: a walkable 3D gallery of Art Institute of Chicago artworks, one room per era.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "start": "npx --yes serve@14 -l 5173 ."
+  }
+}

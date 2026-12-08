@@ -13,7 +13,7 @@ index.html
 
 Browser ──HTTPS──► api.artic.edu        (artwork metadata, JSON)
         ──HTTPS──► www.artic.edu/iiif   (artwork images, IIIF)
-        ──HTTPS──► cdn.jsdelivr.net     (three, stats.js — pinned versions)
+        ──HTTPS──► cdn.jsdelivr.net     (three@0.187.0 + its addons — pinned)
 ```
 
 No backend. Hosted on GitHub Pages straight from the repository.
@@ -114,7 +114,7 @@ Five rooms in a straight line along −Z, entered from the Renaissance end:
 
 ### ADR-003 — No bundler (no Vite); CDN import map + `node --test`
 - **Context:** Vite and Vitest were considered.
-- **Decision:** Ship plain ES modules with an import map pinning `three` and `stats.js` on jsDelivr; test pure modules with Node's built-in test runner.
+- **Decision:** Ship plain ES modules with an import map pinning `three` (and `three/addons/`, which also provides stats) on jsDelivr; test pure modules with Node's built-in test runner.
 - **Why:** Zero config, zero installs, GitHub Pages serves the repo as-is, nothing to break on deploy (e.g. Vite's `base` path issue). The deadline makes setup time expensive. Tests still run automatically.
 - **Consequences:** Runtime depends on the CDN; no tree-shaking; need a local static server for development (`npx serve` / VS Code Live Server) because ES modules don't load from `file://`.
 
@@ -141,8 +141,8 @@ Five rooms in a straight line along −Z, entered from the Renaissance end:
 | Tech | Version | Purpose |
 |---|---|---|
 | HTML/CSS/JS (ES2022 modules) | — | App |
-| Three.js | pinned in `index.html` import map, dynamic import on enter | 3D rendering, PointerLockControls, Raycaster |
-| stats.js | pinned | FPS panel, dev only (`?debug` URL flag) |
+| Three.js | **0.187.0**, pinned in `index.html` import map, dynamic import on enter | 3D rendering, PointerLockControls, Raycaster |
+| stats.js | bundled with Three.js (`three/addons/libs/stats.module.js`) | FPS panel, dev only (`?debug` URL flag) |
 | Node.js built-in test runner | Node ≥ 20 | Unit tests (`node --test`) |
 | AIC Public API + IIIF Image API 2.0 | v1 | Data and images |
 | GitHub Pages | — | Hosting |

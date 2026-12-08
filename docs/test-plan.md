@@ -4,7 +4,7 @@
 
 | Layer | What | How | When |
 |---|---|---|---|
-| Unit (automated) | Pure core: API mapping/caching, layout, collision, movement, zoom math, sanitizing | `npm test` → `node --test tests/` (Node ≥ 20, zero installs, `fetch` mocked) | Every change, before every merge (part of the loop in `CLAUDE.md`) |
+| Unit (automated) | Pure core: API mapping/caching, layout, collision, movement, zoom math, sanitizing | `npm test` → `node --test` (auto-discovers `*.test.js`) (Node ≥ 20, zero installs, `fetch` mocked) | Every change, before every merge (part of the loop in `CLAUDE.md`) |
 | Architecture check (automated) | `core/` stays free of DOM/Three imports | `tests/purity.test.js` greps source files | Every change |
 | Manual (scripted) | Rendering, controls, feel, performance, fallbacks | Checklist below, results recorded with date + browser | End of each spec + final pass on deployed URL |
 | Review | Spec compliance, security rules, Three.js misuse | GPT Sol 6.2 using `docs/ai-workflow.md` §5 | Every PR |

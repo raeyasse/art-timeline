@@ -29,6 +29,12 @@ The 2D timeline existed before this project; it was built while learning REST AP
 | P11 | Asked for release title + description | Release notes incl. known issues (XSS, label mismatch) | Accepted; published `v1.0-2d-timeline` release | `01-planning/11-claude-release-notes.png` |
 | P12 | Owner decision: replace the timeline with the gallery, keep landing, reuse v1's API calls as-is | Claude updated plan, requirements, architecture (ADR-002 superseded → ADR-007), specs 00–04, test plan, CLAUDE.md, security.md | **Owner overrode Claude's recommendation** (keep 2D live as fallback). Reason: the tag/release already preserves v1, so live 2D = duplicate code to maintain. Trade-off accepted: phones get a notice instead of a working fallback | `01-planning/12-claude-replace-timeline.png` |
 
+## Phase 02 — Setup (Claude Opus 5.5)
+
+| # | Prompt (summary) | AI output | Decision / what I did | Screenshot |
+|---|---|---|---|---|
+| S1 | "Let's focus on setup" | `chore/setup` branch: folder structure, `package.json` (test/start scripts, no dependencies), `.gitignore`, `.editorconfig`, `.nojekyll`, Three.js 0.187.0 import map, first architecture test; verified CDN paths and ran tests, which caught X3 and X4 | | `02-setup/01-claude-setup.png` |
+
 ## Phase 01b — Review of planning docs (GPT Sol 6.2)
 
 | # | Prompt | Findings | Decision per finding | Screenshot |
@@ -44,6 +50,8 @@ The 2D timeline existed before this project; it was built while learning REST AP
 |---|---|---|---|---|
 | X1 | Planning | Claude first recommended Vite + Vitest as making testing "much easier"; for this project's pure-logic tests, Node's built-in runner is enough and avoids setup | Owner asked whether they were really needed | Dropped (ADR-003) |
 | X2 | Planning | Claude kept recommending the 2D timeline stay live as a fallback, adding code to maintain | Owner pointed out the release already preserves v1 | Overridden (ADR-007) |
+| X3 | Setup | Claude pinned `stats.js@0.17.0/build/stats.module.js` in the import map — that file doesn't exist (the package only ships a non-module `stats.min.js`) | Claude listed the package's files before committing (`npm pack --dry-run`) | Switched to Three's own `three/addons/libs/stats.module.js`: one fewer dependency |
+| X4 | Setup | Claude's planned test command `node --test tests/` fails on Node 22 (folder arguments no longer accepted) | The first `npm test` run failed | Changed to `node --test`, which auto-discovers `*.test.js` on Node 20 and 22 |
 
 ## Prompt iterations (v1 → v2) worth showing
 | # | Goal | v1 prompt problem | v2 change | Result |

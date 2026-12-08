@@ -64,7 +64,7 @@ export function escapeHTML(value): string   // same behavior as v1's escapeHTML
 - AC6 — `purity.test.js`: no file under `core/` imports `three` or references `document` / `window`.
 
 ## Files touched
-New: `scripts/gallery/core/{eras,aic-api,layout,collision,movement,sanitize}.js`, `tests/{aic-api,layout,collision,movement,sanitize,purity}.test.js`, `package.json` (only `{"type":"module","scripts":{"test":"node --test tests/"}}`, no dependencies).
+New: `scripts/gallery/core/{eras,aic-api,layout,collision,movement,sanitize}.js`, `tests/{aic-api,layout,collision,movement,sanitize,purity}.test.js`, `package.json` (only `{"type":"module","scripts":{"test":"node --test"}}`, no dependencies).
 
 ## Out of scope
 Any Three.js or DOM code. Changes to `index.html` or v1 scripts. Changing the API queries.
