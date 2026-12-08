@@ -1,0 +1,181 @@
+// ELEMENTS
+
+const landingPage = document.getElementById("landing-page");
+const landingAboutBtn = document.getElementById("landing-about-btn");
+const landingEnterBtn = document.getElementById("landing-enter-btn");
+const landingClipProgress = document.getElementById("landing-clip-progress");
+const landingAboutPanel = document.getElementById("landing-about-panel");
+const landingAboutClose = document.getElementById("landing-about-close");
+const landingAboutText = document.querySelector(".landing-about-content p");
+
+// HELPERS
+
+function escapeHTML(value = "") {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  }[char]));
+}
+
+function openLandingAbout() {
+  resetLandingAboutWords();
+  landingAboutPanel.classList.add("is-open");
+  landingAboutPanel.setAttribute("aria-hidden", "false");
+}
+
+function closeLandingAbout() {
+  landingAboutPanel.classList.remove("is-open");
+  landingAboutPanel.setAttribute("aria-hidden", "true");
+}
+
+function resetLandingAboutWords() {
+  if (!landingAboutText) return;
+
+  if (!landingAboutText.dataset.plainText) {
+    landingAboutText.dataset.plainText = landingAboutText.textContent.trim();
+  }
+
+  const words = landingAboutText.dataset.plainText.split(/\s+/);
+  landingAboutText.innerHTML = words.map((word, index) =>
+    `<span class="landing-about-word" style="--word-index:${index}">${escapeHTML(word)}&nbsp;</span>`
+  ).join("");
+}
+
+function enterGallery() {
+  landingPage.classList.add("is-hidden");
+  document.body.classList.remove("landing-active");
+  document.dispatchEvent(new CustomEvent("landing:enter"));
+}
+
+const HOLD_TO_ENTER_MS = 1500;
+const HOLD_RETREAT_MS = 450;
+let holdProgress = 0;
+let holdAnimationFrame = null;
+let holdAnimationStart = 0;
+let holdAnimationFrom = 0;
+let holdAnimationTo = 0;
+let holdAnimationDuration = HOLD_TO_ENTER_MS;
+let holdCompleted = false;
+let clipPathLength = 1;
+
+if (landingClipProgress) {
+  clipPathLength = landingClipProgress.getTotalLength();
+  landingClipProgress.style.setProperty("--clip-path-length", clipPathLength);
+}
+
+function setHoldProgress(value) {
+  holdProgress = Math.max(0, Math.min(1, value));
+  if (landingClipProgress) {
+    landingClipProgress.style.strokeDashoffset = clipPathLength * (1 - holdProgress);
+  }
+}
+
+function stopHoldAnimation() {
+  if (holdAnimationFrame) {
+    cancelAnimationFrame(holdAnimationFrame);
+    holdAnimationFrame = null;
+  }
+}
+
+function animateHoldProgress(timestamp) {
+  if (!holdAnimationStart) holdAnimationStart = timestamp;
+
+  const elapsed = timestamp - holdAnimationStart;
+  const rawProgress = holdAnimationDuration === 0 ? 1 : Math.min(elapsed / holdAnimationDuration, 1);
+  const easedProgress = holdAnimationTo === 0 ? 1 - Math.pow(1 - rawProgress, 3) : rawProgress;
+
+  setHoldProgress(holdAnimationFrom + (holdAnimationTo - holdAnimationFrom) * easedProgress);
+
+  if (rawProgress < 1) {
+    holdAnimationFrame = requestAnimationFrame(animateHoldProgress);
+    return;
+  }
+
+  holdAnimationFrame = null;
+
+  if (holdAnimationTo === 1 && !holdCompleted) {
+    holdCompleted = true;
+    enterGallery();
+  }
+}
+
+function animateHoldTo(target, duration) {
+  stopHoldAnimation();
+  holdAnimationStart = 0;
+  holdAnimationFrom = holdProgress;
+  holdAnimationTo = target;
+  holdAnimationDuration = Math.max(0, duration);
+  holdAnimationFrame = requestAnimationFrame(animateHoldProgress);
+}
+
+function startHoldToEnter(e) {
+  if (holdCompleted) return;
+  if (e.pointerType === "mouse" && e.button !== 0) return;
+
+  e.preventDefault();
+  if (e.pointerId !== undefined) {
+    landingEnterBtn.setPointerCapture?.(e.pointerId);
+  }
+  animateHoldTo(1, (1 - holdProgress) * HOLD_TO_ENTER_MS);
+}
+
+function releaseHoldToEnter(e) {
+  if (holdCompleted) return;
+
+  e.preventDefault();
+  if (e.pointerId !== undefined && landingEnterBtn.hasPointerCapture?.(e.pointerId)) {
+    landingEnterBtn.releasePointerCapture(e.pointerId);
+  }
+  animateHoldTo(0, holdProgress * HOLD_RETREAT_MS);
+}
+
+document.body.classList.add("landing-active");
+landingAboutBtn.addEventListener("click", openLandingAbout);
+landingAboutClose.addEventListener("click", closeLandingAbout);
+landingEnterBtn.addEventListener("click", e => e.preventDefault());
+landingEnterBtn.addEventListener("pointerdown", startHoldToEnter);
+landingEnterBtn.addEventListener("pointerup", releaseHoldToEnter);
+landingEnterBtn.addEventListener("pointercancel", releaseHoldToEnter);
+landingEnterBtn.addEventListener("lostpointercapture", releaseHoldToEnter);
+landingEnterBtn.addEventListener("keydown", e => {
+  if ((e.key === " " || e.key === "Enter") && !e.repeat) startHoldToEnter(e);
+});
+landingEnterBtn.addEventListener("keyup", e => {
+  if (e.key === " " || e.key === "Enter") releaseHoldToEnter(e);
+});
+
+landingAboutPanel.addEventListener("click", e => {
+  if (e.target === landingAboutPanel) closeLandingAbout();
+});
+
+// KEYBOARD ESCAPE
+
+document.addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+
+  if (landingAboutPanel.classList.contains("is-open")) {
+    closeLandingAbout();
+  }
+});
+
+// Audio: autoplay on first user interaction
+const landingAudio = document.getElementById('landing-audio');
+const landingMuteBtn = document.getElementById('landing-mute-btn');
+let audioStarted = false;
+
+document.addEventListener('click', () => {
+  if (!audioStarted) {
+    landingAudio.play().catch(() => {});
+    audioStarted = true;
+  }
+});
+
+landingMuteBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  landingAudio.muted = !landingAudio.muted;
+  landingMuteBtn.classList.toggle('muted', landingAudio.muted);
+  landingMuteBtn.textContent = landingAudio.muted ? '♪̶' : '♪';
+});

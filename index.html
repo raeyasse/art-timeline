@@ -78,33 +78,14 @@
   </header>
 
   <main>
-    <!-- TIMELINE OVERVIEW -->
-    <div id="timeline-view">
-      <div id="artwork-container"></div>
+    <div id="gallery-root" hidden>
+      <p class="gallery-placeholder">The 3D gallery is being built.</p>
     </div>
-
-    <!-- GALLERY OVERLAY (century expanded) -->
-    <div id="gallery-overlay">
-      <div class="gallery-header">
-        <div>
-          <h2 id="gallery-title"></h2>
-          <span class="date-range" id="gallery-dates"></span>
-        </div>
-        <button class="gallery-close" id="gallery-close-btn" aria-label="Close gallery">&times;</button>
-      </div>
-      <div class="gallery-grid" id="gallery-grid"></div>
-      <footer class="view-footer">&copy; 2026 rassefa All Rights Reserved.</footer>
-    </div>
-
-    <!-- DETAIL VIEW (single artwork) -->
-    <div id="detail-view"></div>
-
-    <!-- ARTIST VIEW -->
-    <div id="artist-view"></div>
   </main>
   <footer>&copy; 2026 rassefa All Rights Reserved.</footer>
 
-  <script src="scripts/artTimeline.js"></script>
+  <script src="scripts/landing.js"></script>
+  <script type="module" src="scripts/gallery/main.js"></script>
 </body>
 
 </html>
