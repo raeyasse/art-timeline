@@ -1,6 +1,6 @@
 # SPEC-03 — Zoom into a painting + info panel
 
-- **Branch:** `feature/gallery-zoom`
+- **Branch:** `feature/gallery-zoom` · **Lane:** E · **Wave:** 3 · **Model:** Opus
 - **Requirements:** FR-8, FR-9, NFR-5, NFR-9
 - **Depends on:** SPEC-02
 - **Approval:** required

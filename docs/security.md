@@ -23,7 +23,7 @@ The app is static and client-only: no accounts, no secrets, no user data stored 
 
 Every other field in that file is wrapped in `escapeHTML()`. The description field contains HTML from AIC, which is why it was left raw — but it is still untrusted input. If AIC data were ever compromised or contained a crafted string, it would run script on our page.
 
-**Resolution:** the artist view is removed with the 2D timeline (ADR-007, SPEC-04), so this code no longer ships. If the artist biography is brought into the gallery later, it must be converted to plain text (parse with `DOMParser`, take `textContent`) and inserted with `textContent`, never `innerHTML`. The gallery's own info panel uses `textContent` only (checked in review and by MT-15).
+**Resolution:** the artist view is removed with the 2D timeline (ADR-007, SPEC-04a), so this code no longer ships. If the artist biography is brought into the gallery later, it must be converted to plain text (parse with `DOMParser`, take `textContent`) and inserted with `textContent`, never `innerHTML`. The gallery's own info panel uses `textContent` only (checked in review and by MT-15).
 
 ## 3. Content Security Policy (meta tag on `index.html`)
 

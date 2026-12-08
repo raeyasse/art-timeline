@@ -74,13 +74,12 @@ The 2D version is preserved as the `v1.0-2d-timeline` tag and GitHub release rat
 | # | Milestone | Branch | Exit criteria |
 |---|---|---|---|
 | M0 | Planning docs + context files | `docs/planning` | This folder reviewed by GPT + approved by owner |
-| M1 | CORS / texture spike | `spike/texture-cors` | One AIC painting renders on a Three.js plane, or fallback chosen |
-| M2 | Data + logic modules with tests | `feature/gallery-core` | `node --test` green; API, layout, collision, movement covered |
-| M3 | One walkable room | `feature/gallery-room` | Walk around, collide with walls, see 12 paintings |
-| M4 | All 5 rooms + doorways + labels | `feature/gallery-rooms` | Walk Renaissance → Impressionism |
-| M5 | Zoom + info panel | `feature/gallery-zoom` | Click → zoom → info → Esc back |
-| M6 | Landing → gallery, remove timeline code, states | `feature/gallery-polish` | Hold-to-enter opens gallery; timeline code gone; loading/error/no-WebGL work |
-| M7 | Test pass, README, screenshots, deploy | `docs/final` | Repo public, Pages live, README complete |
+| M1 | Wave 1 (parallel): texture spike · core logic · landing extract | `spike/texture-cors`, `feature/gallery-core`, `feature/landing-extract` | Spike decision written; `npm test` green on core; landing unchanged and timeline code gone |
+| M2 | Wave 2: five walkable rooms with paintings | `feature/gallery-rooms` | Walk Renaissance → Impressionism, walls collide, paintings load |
+| M3 | Wave 3 (parallel): zoom + info · fallbacks/exit/CSP | `feature/gallery-zoom`, `feature/gallery-polish` | Click → zoom → info → Esc back; error/desktop/exit work |
+| M4 | Test pass, README, screenshots, deploy | `docs/final` | Repo public, Pages live, README complete |
+
+Lane details, file ownership and status: `docs/orchestration.md`.
 
 ## 7. Team & roles
 

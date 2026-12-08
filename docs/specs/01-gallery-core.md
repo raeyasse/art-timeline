@@ -1,6 +1,6 @@
 # SPEC-01 — Gallery core modules (pure logic + tests)
 
-- **Branch:** `feature/gallery-core`
+- **Branch:** `feature/gallery-core` · **Lane:** B · **Wave:** 1 · **Model:** Opus
 - **Requirements:** FR-2, FR-3, FR-4, FR-5, FR-6, FR-15, NFR-3, NFR-4, NFR-5, NFR-6, NFR-7
 - **Depends on:** SPEC-00 result (texture approach), not on any rendering
 - **Approval:** required (plan before code)

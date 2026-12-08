@@ -1,0 +1,80 @@
+# Orchestration — lanes, ownership, status
+
+How several Claude Code sessions work in parallel without colliding. Each **lane** is one Claude Code session (terminal), in its own git worktree, on its own branch, implementing one spec.
+
+## 1. Roles
+
+| Who | Where | Does | Never does |
+|---|---|---|---|
+| **Owner** (rassefa) | VS Code (reading diffs), browser | Approves plans, runs manual tests, merges PRs, resolves conflicts between AIs | Lets an AI merge to `main` |
+| **Coordinator** — Claude Opus 5.5 | claude.ai chat | Writes/updates specs, triages reviewer findings, keeps this board current, writes kickoff prompts | Edits the repo directly |
+| **Implementers** — Claude Code (Opus / Sonnet) | Terminal, one per worktree | Implements exactly one spec per the loop in `CLAUDE.md`, pushes its branch, opens a draft PR | Touches files outside its lane, merges, edits `main` |
+| **Browser checker** — Claude in Chrome | Via `claude --chrome` in one lane at a time | Console errors, network requests, screenshots | Judges "feel" or FPS (owner does) |
+| **Reviewer** — GPT Sol 6.2 | ChatGPT | Reviews specs and PR diffs using `docs/handoff/reviewer-brief.md` | Writes code into the repo |
+
+## 2. Lanes
+
+| Lane | Spec | Branch | Worktree folder | Model | Port | Chrome? | Owns (may edit) |
+|---|---|---|---|---|---|---|---|
+| A | SPEC-00 spike | `spike/texture-cors` | `../reverie-spike` | Sonnet | 5174 | Yes | `spike/`, `docs/spikes/`, `screenshots/04-implementation/00-*` |
+| B | SPEC-01 core | `feature/gallery-core` | `../reverie-core` | Opus | — | No | `scripts/gallery/core/`, `tests/`, `package.json` (scripts only) |
+| C | SPEC-04a landing | `feature/landing-extract` | `../reverie-landing` | Sonnet | 5175 | Yes | `index.html`, `styles/default.css`, `scripts/landing.js`, `scripts/artTimeline.js` (delete), `scripts/gallery/main.js` (placeholder), `screenshots/04-implementation/04a-*` |
+| D | SPEC-02 rooms | `feature/gallery-rooms` | `../reverie-rooms` | Opus → Sonnet | 5176 | Yes | `scripts/gallery/main.js`, `scripts/gallery/shell/`, `styles/gallery.css`, `index.html` (`#gallery-root` + css link only) |
+| E | SPEC-03 zoom | `feature/gallery-zoom` | `../reverie-zoom` | Opus | 5177 | Yes | `core/zoom-math.js`, `tests/zoom-math.test.js`, `shell/zoom.js`, `shell/paintings.js` (texture swap only) |
+| F | SPEC-04b fallbacks | `feature/gallery-polish` | `../reverie-polish` | Sonnet | 5178 | Yes | `main.js`, `shell/hud.js`, `shell/app.js`, `scripts/landing.js` (re-entry only), `index.html` (CSP only), `styles/gallery.css` |
+
+**Shared files in Wave 3:** E needs HUD changes (info panel) and F owns `hud.js`. Rule: **F merges first**, then E rebases and adds the info panel to `hud.js`. If F is late, E may add the panel in a new file `shell/info-panel.js` instead of touching `hud.js`.
+
+## 3. Waves and merge order
+
+```
+Wave 1 (parallel)   A spike ─┐
+                    B core  ─┼─► merge order: A (findings only) → C → B
+                    C landing┘
+Wave 2              D rooms (starts after B and C are merged; uses A's decision)
+Wave 3 (parallel)   F polish ─► merge first
+                    E zoom   ─► rebase on main, then merge
+Final               Owner: manual test pass on deployed Pages URL, README
+```
+
+## 4. Rules
+
+1. **One spec per lane, one lane per worktree, one branch per lane.**
+2. **Stay in your lane.** A lane edits only the files in its "Owns" column. Needing another file means: stop, report, and the coordinator updates the spec.
+3. **Contracts first.** Interfaces in SPEC-01 are fixed. Lane D codes against them; changes go through a spec update.
+4. **Max 3 active lanes.** The owner's review time is the bottleneck.
+5. **One Chrome-enabled session at a time.** Several sessions driving the same browser interfere with each other (on Windows they can also collide on the connection itself). Other lanes run without `--chrome` or wait.
+6. **Ports:** each lane serves on its own port (table above), so several worktrees can be checked at once.
+7. **After any merge to `main`:** every open lane runs `git fetch origin && git rebase origin/main`, then `npm test`, before continuing.
+8. **Fresh context per spec:** new Claude Code session (or `/clear`) per spec. Don't reuse a session across lanes.
+9. **No merging by AI.** Claude Code pushes and opens a **draft** PR. Owner reviews, runs the reviewer, and merges.
+
+## 5. Worktree commands
+
+```bash
+# from your main clone (art-timeline/), on an up-to-date main
+git checkout main && git pull
+git worktree add ../reverie-spike   -b spike/texture-cors      main
+git worktree add ../reverie-core    -b feature/gallery-core    main
+git worktree add ../reverie-landing -b feature/landing-extract main
+git worktree list
+
+# when a lane's PR is merged
+git worktree remove ../reverie-core
+git branch -d feature/gallery-core
+```
+
+No `npm install` is needed in any worktree (no dependencies).
+
+## 6. Status board (coordinator keeps this current)
+
+| Lane | Spec | Status | PR | Tests | Chrome check | Review (GPT) | Owner decision |
+|---|---|---|---|---|---|---|---|
+| A | 00 | not started | | — | | | |
+| B | 01 | not started | | | — | | |
+| C | 04a | not started | | | | | |
+| D | 02 | blocked (B, C) | | | | | |
+| E | 03 | blocked (D) | | | | | |
+| F | 04b | blocked (D) | | | | | |
+
+Statuses: not started · planning · awaiting plan approval · implementing · blocked · PR open · in review · changes requested · merged.

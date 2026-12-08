@@ -35,6 +35,21 @@ The 2D timeline existed before this project; it was built while learning REST AP
 |---|---|---|---|---|
 | S1 | "Let's focus on setup" | `chore/setup` branch: folder structure, `package.json` (test/start scripts, no dependencies), `.gitignore`, `.editorconfig`, `.nojekyll`, Three.js 0.187.0 import map, first architecture test; verified CDN paths and ran tests, which caught X3 and X4 | | `02-setup/01-claude-setup.png` |
 
+## Phase 03 — Orchestration setup (Claude Opus 5.5)
+
+| # | Prompt (summary) | AI output | Decision / what I did | Screenshot |
+|---|---|---|---|---|
+| O1 | Asked about Claude.ai vs Claude Code, model choice, and how ChatGPT fits | Role split: claude.ai = coordinator, Claude Code = implementer (Opus for math lanes, Sonnet for routine), GPT = reviewer | Accepted | `03-orchestration/01-claude-tools-split.png` |
+| O2 | Asked about the ChatGPT handoff, whether GPT Sol 6.2 medium is enough, giving GPT the repo link, Claude in Chrome, worktree orchestration, terminal vs VS Code | Proposed reviewer brief + calibration test, repo-link caveats, Chrome smoke checks, 6 lanes in 3 waves with file ownership | **Chose terminal over the VS Code extension** (I read diffs in VS Code myself). Asked Claude to make the Chrome checks do exactly what we want | `03-orchestration/02-claude-orchestration-plan.png` |
+| O3 | "Provide the handoff" | `docs/orchestration.md`, 11-step loop in `CLAUDE.md` with Chrome check and git/PR rules, `docs/handoff/reviewer-brief.md`, calibration diff + separate answer key, Wave 1 kickoff prompts; split SPEC-04 into 04a/04b | Accepted; Claude caught its own error in SPEC-04a (X5) and a CSS class-name collision (old `.gallery-*`), now prevented by scoping under `#gallery-root` | `03-orchestration/03-claude-handoff.png` |
+
+## Reviewer calibration (GPT Sol 6.2)
+
+| Setting | High-severity caught (P1, P2) | Total caught (of 7) | Decoys flagged (of 5) | Invented issues | Conclusion |
+|---|---|---|---|---|---|
+| medium | | | | | |
+| high | | | | | |
+
 ## Phase 01b — Review of planning docs (GPT Sol 6.2)
 
 | # | Prompt | Findings | Decision per finding | Screenshot |
@@ -52,6 +67,7 @@ The 2D timeline existed before this project; it was built while learning REST AP
 | X2 | Planning | Claude kept recommending the 2D timeline stay live as a fallback, adding code to maintain | Owner pointed out the release already preserves v1 | Overridden (ADR-007) |
 | X3 | Setup | Claude pinned `stats.js@0.17.0/build/stats.module.js` in the import map — that file doesn't exist (the package only ships a non-module `stats.min.js`) | Claude listed the package's files before committing (`npm pack --dry-run`) | Switched to Three's own `three/addons/libs/stats.module.js`: one fewer dependency |
 | X4 | Setup | Claude's planned test command `node --test tests/` fails on Node 22 (folder arguments no longer accepted) | The first `npm test` run failed | Changed to `node --test`, which auto-discovers `*.test.js` on Node 20 and 22 |
+| X5 | Orchestration | Claude's first draft of SPEC-04a listed the blob SVG animation as landing code to keep; it's actually part of the 2D gallery overlay | Claude re-read `artTimeline.js` before finalizing the spec (`galleryOverlay.appendChild(blobSVG)`) | Spec corrected: blob, `hide`/`show` are removed with the timeline |
 
 ## Prompt iterations (v1 → v2) worth showing
 | # | Goal | v1 prompt problem | v2 change | Result |

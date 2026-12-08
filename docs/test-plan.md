@@ -44,5 +44,5 @@
 
 | ID | Found in | Description | Cause | Introduced by (AI/human) | Fixed in | Notes |
 |---|---|---|---|---|---|---|
-| BUG-01 | v1 code review | `artist.description` inserted as raw HTML (XSS risk) | Left unescaped because field contains HTML | Human (v1) | SPEC-04 (removed with artist view) | Found by Claude during planning |
+| BUG-01 | v1 code review | `artist.description` inserted as raw HTML (XSS risk) | Left unescaped because field contains HTML | Human (v1) | SPEC-04a (removed with artist view) | Found by Claude during planning |
 | BUG-02 | v1 code review | Era labels don't match queried ranges (Renaissance "1400 – 1600" vs 1400–1499; Rococo "1700 – 1780" vs 1700–1799) | v1 data | Human (v1) | Open — known issue, carried over by choice (ADR-007) | Revisit when iterating on API calls |

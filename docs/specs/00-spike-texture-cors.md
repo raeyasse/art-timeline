@@ -1,6 +1,6 @@
 # SPEC-00 — Spike: AIC images as Three.js textures
 
-- **Branch:** `spike/texture-cors` (throwaway — findings are kept, code may not be)
+- **Branch:** `spike/texture-cors` (throwaway — findings are kept, code may not be) · **Lane:** A · **Wave:** 1 · **Model:** Sonnet
 - **Requirements:** risk R1, assumption A3, ADR-001, ADR-007
 - **Approval:** not required
 - **Status:** approved
@@ -22,7 +22,7 @@ Prove (or disprove) that an AIC IIIF image, requested exactly the way v1 does, c
 - AC4 — Decision written: proceed with textures **or** fall back (CSS3DRenderer with `<img>`).
 
 ## Files touched
-`spike/spike.html` (deleted or kept under `spike/` after the decision).
+`spike/spike.html`, `docs/spikes/00-findings.md` (findings, headers, decision, screenshot paths), `screenshots/04-implementation/00-spike-*.png`.
 
 ## Out of scope
 Controls, rooms, layout, tests.

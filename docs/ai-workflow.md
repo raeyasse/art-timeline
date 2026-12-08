@@ -4,26 +4,37 @@
 
 | Tool / model | Role | Used for | Why this tool for this job |
 |---|---|---|---|
-| **Claude Opus 5.5** (claude.ai, agent workspace) | Planner + implementer | Assignment breakdown, plan, requirements, architecture/ADRs, specs, code, running the test loop | Strong at long-context planning and multi-file code changes; can run `node --test` itself, so the loop in `CLAUDE.md` is actually executed, not simulated |
-| **GPT Sol 6.2 (medium reasoning)** | Independent reviewer | Reviewing specs and code diffs against spec + `CLAUDE.md` + `security.md` | A *different* model family has different blind spots than the author. Medium reasoning is enough for checklist-driven review against provided context and is faster; escalate to high only for architecture review |
+| **Claude Opus 5.5** in claude.ai | Coordinator / planner | Assignment breakdown, plan, requirements, architecture/ADRs, specs, kickoff prompts, triaging review findings, status board | Strongest reasoning and long context; mistakes in planning cost the most |
+| **Claude Code** (terminal) with **Opus 5.5** | Implementer, hard lanes | SPEC-01 core logic (collision, layout math), SPEC-03 zoom math | Geometry edge cases are where weaker models make subtle bugs |
+| **Claude Code** (terminal) with **Sonnet 5.5** | Implementer, routine lanes | SPEC-00 spike, SPEC-04a landing extract, SPEC-02 wiring, SPEC-04b fallbacks | Faster and cheaper; the spec has already made the decisions |
+| **Claude in Chrome** (via `claude --chrome`) | Browser checker | Console errors, network checks, screenshots after each change | Lets the implementer verify its own work in a real browser; one session at a time |
+| **GPT Sol 6.2** (medium; high for spec/architecture and math-heavy PRs) | Independent reviewer | Spec reviews and PR diff reviews, using `docs/handoff/reviewer-brief.md` | A different model family has different blind spots than Claude (Opus and Sonnet are both Claude) |
 | **Suno AI** | Asset generation (v1) | `audio/ambient.mp3` | Pre-existing asset from v1 |
 | **Owner (human)** | Engineer / gatekeeper | Every decision, manual tests, merges | AI suggests; the owner decides |
 
-Rule: the model that wrote something never approves it.
+Rules: the model that wrote something never approves it. AI never merges to `main`.
 
-## 2. Flow per feature
+**Why the terminal, not the VS Code extension:** the owner reads diffs in VS Code independently of Claude, so the extension's inline diffs add little; the terminal makes several parallel sessions (one per worktree) light and easy to switch between.
+
+## 2. Flow per spec
 
 ```
-Owner ──(decides scope)──► Claude drafts spec ──► GPT reviews spec ──► Owner approves
-   ▲                                                                       │
-   │                                                                       ▼
-   │                                 Claude implements via CLAUDE.md loop (test → fix ≤3 → report)
-   │                                                                       │
-   │                                                                       ▼
-   └── Owner merges / sends back ◄── Owner runs manual tests ◄── GPT reviews diff
+Coordinator (claude.ai) writes spec ──► GPT spec review ──► coordinator triages ──► owner approves
+                                                                                     │
+                     ┌───────────────────────────────────────────────────────────────┘
+                     ▼
+Claude Code lane (worktree): orient → plan → [owner approves plan] → tests → code → npm test (≤3 fixes)
+                     → Chrome check → self-check → commit → push → draft PR → report
+                     │
+                     ▼
+Owner: reads diff in VS Code + manual tests ──► GPT diff review ──► coordinator triages
+                     │
+        accepted fixes back to the same lane ◄──┘          owner merges ──► update status board
 ```
 
-Every arrow that crosses between tools is a **file handoff**, not chat memory: the spec file, `CLAUDE.md`, the diff. That keeps each AI's context small and deliberate (context engineering).
+Parallel lanes, file ownership and merge order: `docs/orchestration.md`.
+
+Every arrow between tools is a **file handoff**, not chat memory: the spec, `CLAUDE.md`, the reviewer brief, the diff. That keeps each AI's context small and deliberate (context engineering).
 
 ## 3. Spec engineering
 
@@ -31,43 +42,16 @@ Each feature gets a spec in `docs/specs/` written from `_template.md`. The spec 
 
 ## 4. Loop engineering
 
-Defined in `CLAUDE.md` → "The working loop". Key properties:
+Defined in `CLAUDE.md` → "The working loop" (11 steps). Key properties:
 - **Automated signal:** `node --test` decides pass/fail, not the AI's opinion.
 - **Bounded:** max 3 fix attempts, then stop and report — prevents an agent from thrashing or "fixing" tests.
 - **Structured exit:** fixed report format so the owner can review quickly.
-- **Human gate:** manual tests + reviewer + owner decision before merge.
+- **Two kinds of evidence:** `npm test` for logic, Claude in Chrome for console/network/screenshots.
+- **Human gate:** plan approval before code; manual tests + reviewer + owner decision before merge.
 
 ## 5. Review protocol (GPT Sol 6.2)
 
-Prompt template — paste the bracketed items:
-
-```
-You are a senior front-end engineer doing a code review.
-
-PROJECT CONTEXT
-[paste CLAUDE.md]
-[paste the spec being implemented]
-[paste docs/security.md §4 rules]
-
-TASK
-Review the diff below. Check, in this order:
-1. Does it meet every acceptance criterion in the spec? List each AC as met / not met / unclear.
-2. Correctness bugs (edge cases, off-by-one, async/race issues).
-3. Three.js usage: APIs that don't exist in the pinned version, missing dispose(), per-frame allocations.
-4. Security rule violations.
-5. Violations of the architecture rules (pure core vs shell).
-
-OUTPUT FORMAT
-Numbered findings. Each: severity (high/med/low) · file:line · problem · suggested fix.
-Then a one-line verdict: approve / approve with changes / request changes.
-If you are unsure whether something is a problem, mark it "uncertain" — do not invent issues.
-Do not rewrite whole files.
-
-DIFF
-[paste git diff]
-```
-
-For **spec reviews**, replace TASK with: "Find ambiguities, missing acceptance criteria, untestable criteria, and conflicts with the requirements or architecture."
+The full handoff (standing context, review checklists, output format, what not to flag) is `docs/handoff/reviewer-brief.md`. Before the first real review, the reviewer is **calibrated** on a diff with planted bugs (`docs/handoff/calibration.diff`) to decide whether medium reasoning is enough. Results go in `docs/ai-log.md`.
 
 ## 6. Recording decisions
 
