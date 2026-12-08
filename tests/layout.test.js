@@ -127,8 +127,11 @@ test("hangingSlots: every slot is inside its room and faces into it", () => {
       for (const sign of [-1, 1]) {
         const ex = s.x + sign * tx * SLOT_HALF_WIDTH;
         const ez = s.z + sign * tz * SLOT_HALF_WIDTH;
-        assert.ok(ex >= b.minX + EDGE_MARGIN - EPS && ex <= b.maxX - EDGE_MARGIN + EPS, `x ${ex}`);
-        assert.ok(ez >= b.minZ + EDGE_MARGIN - EPS && ez <= b.maxZ - EDGE_MARGIN + EPS, `z ${ez}`);
+        // Inside the room on both axes; the corner margin applies along the wall only.
+        const mx = Math.abs(tx) > 0.5 ? EDGE_MARGIN : 0;
+        const mz = Math.abs(tz) > 0.5 ? EDGE_MARGIN : 0;
+        assert.ok(ex >= b.minX + mx - EPS && ex <= b.maxX - mx + EPS, `x ${ex}`);
+        assert.ok(ez >= b.minZ + mz - EPS && ez <= b.maxZ - mz + EPS, `z ${ez}`);
       }
       const toCenter = (center.x - s.x) * n.x + (center.z - s.z) * n.z;
       assert.ok(toCenter > 0, "slot must face into the room");
@@ -179,6 +182,15 @@ test("hangingSlots: a small count is spread across walls", () => {
   const slots = hangingSlots(2, ROOM_COUNT, 4);
   assert.equal(slots.length, 4);
   assert.ok(new Set(slots.map(wallKey)).size >= 3);
+});
+
+test("roomLayout and hangingSlots reject out-of-range arguments", () => {
+  for (const bad of [0, -1, 2.5, NaN]) {
+    assert.throws(() => roomLayout(bad), RangeError);
+    assert.throws(() => hangingSlots(0, bad), RangeError);
+  }
+  assert.throws(() => hangingSlots(5, ROOM_COUNT), RangeError);
+  assert.throws(() => hangingSlots(-1, ROOM_COUNT), RangeError);
 });
 
 test("hangingSlots: deterministic", () => {
