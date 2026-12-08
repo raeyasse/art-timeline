@@ -1,0 +1,118 @@
+diff --git a/scripts/gallery/core/collision.js b/scripts/gallery/core/collision.js
+new file mode 100644
+--- /dev/null
++++ b/scripts/gallery/core/collision.js
+@@ -0,0 +1,44 @@
++import { Vector2 } from "three";
++
++const DEFAULT_RADIUS = 0.35;
++
++/**
++ * Closest point on segment AB to point P.
++ * @param {{x:number,z:number}} p
++ * @param {{x:number,z:number}} a
++ * @param {{x:number,z:number}} b
++ * @returns {{x:number,z:number}}
++ */
++function closestPointOnSegment(p, a, b) {
++  const abx = b.x - a.x;
++  const abz = b.z - a.z;
++  const lengthSq = abx * abx + abz * abz;
++  if (lengthSq === 0) return { x: a.x, z: a.z };
++  const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.z - a.z) * abz) / lengthSq));
++  return { x: a.x + t * abx, z: a.z + t * abz };
++}
++
++/**
++ * Moves from `from` toward `to`, keeping the visitor `radius` away from every wall.
++ * @param {{x:number,z:number}} from
++ * @param {{x:number,z:number}} to
++ * @param {Array<{start:{x:number,z:number},end:{x:number,z:number}}>} walls
++ * @param {number} [radius]
++ * @returns {{x:number,z:number}}
++ */
++export function resolveMovement(from, to, walls, radius = DEFAULT_RADIUS) {
++  let pos = { x: to.x, z: to.z };
++  for (const wall of walls) {
++    const c = closestPointOnSegment(pos, wall.start, wall.end);
++    const dx = pos.x - c.x;
++    const dz = pos.z - c.z;
++    const dist = Math.hypot(dx, dz);
++    if (dist < 0) {
++      const push = (radius - dist) / (dist || 1);
++      pos = { x: pos.x + dx * push, z: pos.z + dz * push };
++    }
++  }
++  return pos;
++}
++
++export const _internal = { closestPointOnSegment, Vector2 };
+diff --git a/scripts/gallery/shell/paintings.js b/scripts/gallery/shell/paintings.js
+new file mode 100644
+--- /dev/null
++++ b/scripts/gallery/shell/paintings.js
+@@ -0,0 +1,62 @@
++import * as THREE from "three";
++import { iiifUrl } from "../core/aic-api.js";
++import { fitInSlot } from "../core/layout.js";
++
++const FRAME_DEPTH = 0.04;
++const loader = new THREE.TextureLoader();
++loader.setCrossOrigin("anonymous");
++
++const frameMaterial = new THREE.MeshStandardMaterial({ color: 0x2b2118 });
++
++/**
++ * Creates a framed painting for one slot and starts loading its texture.
++ * @returns {THREE.Group}
++ */
++export function createPainting(artwork, slot) {
++  const group = new THREE.Group();
++  group.position.set(slot.x, slot.y, slot.z);
++  group.rotation.y = slot.rotationY;
++
++  const material = new THREE.MeshBasicMaterial({ color: 0x777777 });
++  const plane = new THREE.Mesh(new THREE.PlaneGeometry(slot.maxWidth, slot.maxHeight), material);
++  const frame = new THREE.Mesh(
++    new THREE.BoxGeometry(slot.maxWidth + 0.1, slot.maxHeight + 0.1, FRAME_DEPTH),
++    frameMaterial
++  );
++  frame.position.z = -FRAME_DEPTH / 2 - 0.001;
++  group.add(frame, plane);
++
++  loader.load(iiifUrl(artwork.imageId, "400,"), (texture) => {
++    texture.colorSpace = THREE.SRGBColorSpace;
++    const { width, height } = fitInSlot(texture.image.width / texture.image.height, slot);
++    plane.scale.set(width / slot.maxWidth, height / slot.maxHeight, 1);
++    frame.scale.set(width / slot.maxWidth, height / slot.maxHeight, 1);
++    material.map = texture;
++    material.color.set(0xffffff);
++    material.needsUpdate = true;
++  });
++
++  group.userData.artwork = artwork;
++  return group;
++}
++
++/**
++ * Removes a room's paintings from the scene.
++ * @param {THREE.Scene} scene
++ * @param {THREE.Group[]} paintings
++ */
++export function unloadPaintings(scene, paintings) {
++  for (const painting of paintings) {
++    scene.remove(painting);
++  }
++}
++
++/**
++ * Shows the hovered painting's title in the HUD label.
++ */
++export function showHoverLabel(labelEl, artwork) {
++  labelEl.innerHTML = `<strong>${artwork.title}</strong> — ${artwork.artist}`;
++}
++
++export function updateHighlight(camera, paintings, raycaster) {
++  raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
++  return raycaster.intersectObjects(paintings, true)[0] ?? null;
++}
