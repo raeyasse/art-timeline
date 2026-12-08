@@ -56,9 +56,17 @@ The 2D timeline existed before this project; it was built while learning REST AP
 |---|---|---|---|---|
 | R1 | Spec-review prompt (`ai-workflow.md` §5) on `02-requirements.md`, `architecture.md`, `specs/01` | | | |
 
-## Phase 04 — Implementation
-| # | Spec | Tool | Prompt | Loop result (tests, attempts) | Review findings | Decision | Screenshot |
-|---|---|---|---|---|---|---|---|
+## Phase 04 — Implementation (Claude Code, terminal, one worktree per lane)
+
+| # | Lane / spec | Model | What happened | Owner decision | Screenshot |
+|---|---|---|---|---|---|
+| I1 | A · SPEC-00 spike | Sonnet + Chrome | Texture never rendered in the automated browser; curl showed `Access-Control-Allow-Origin: *`. Agent refused to force the yes/no AC and reported "inconclusive" | Proceed with WebGL textures; logged as open risk | `04-implementation/01-lane-a-report.png` |
+| I2 | B · SPEC-01 core | Opus | Plan raised 12 questions incl. architecture.md signature drift (X10) and in-flight request caching; 71 tests written first; 1 fix attempt (float drift); corrected one of its own wrong tests | Approved with 8 answers; merged | `04-implementation/02-lane-b-plan.png` |
+| I3 | C · SPEC-04a landing | Sonnet + Chrome | Found the Escape listener mixed landing and timeline code (not in spec); before/after screenshots pixel-compared | Approved; asked for aria-label fix; merged | `04-implementation/03-lane-c-report.png` |
+| I4 | D · SPEC-02 rooms | Sonnet + Chrome | First run **stopped** because B and C weren't merged (Orient step). Plan found spec 02 missing core functions (X6) | Lane D allowed to add `core/rooms-state.js` test-first; owner took room screenshots manually to save tokens | `04-implementation/04-lane-d-plan.png` |
+| I5 | F · SPEC-04b fallbacks | Sonnet | Found the planned CSP would block Google Fonts; proposed hashing a one-line import map so CRLF/LF doesn't change the hash | Approved; merged first (owns hud.js) | `04-implementation/05-lane-f-plan.png` |
+| I6 | E · SPEC-03 zoom | Sonnet | Built everything except 6 wiring lines in F's `app.js`, waited for F to merge, then rebased and wired | Approved; merged | `04-implementation/06-lane-e-report.png` |
+| I7 | E · owner feedback | Sonnet | Owner testing: paintings not clickable from mid-room (X7) and full instructions card reappearing after every zoom | Pick distance 6 → 12 m; Back re-locks the pointer; Esc shows a small hint | `04-implementation/07-owner-feedback.png` |
 
 ## AI mistakes, failures & corrections (running list for README §4)
 | # | Phase | What the AI did wrong / misleading | How it was caught | Outcome |
@@ -68,10 +76,21 @@ The 2D timeline existed before this project; it was built while learning REST AP
 | X3 | Setup | Claude pinned `stats.js@0.17.0/build/stats.module.js` in the import map — that file doesn't exist (the package only ships a non-module `stats.min.js`) | Claude listed the package's files before committing (`npm pack --dry-run`) | Switched to Three's own `three/addons/libs/stats.module.js`: one fewer dependency |
 | X4 | Setup | Claude's planned test command `node --test tests/` fails on Node 22 (folder arguments no longer accepted) | The first `npm test` run failed | Changed to `node --test`, which auto-discovers `*.test.js` on Node 20 and 22 |
 | X5 | Orchestration | Claude's first draft of SPEC-04a listed the blob SVG animation as landing code to keep; it's actually part of the 2D gallery overlay | Claude re-read `artTimeline.js` before finalizing the spec (`galleryOverlay.appendChild(blobSVG)`) | Spec corrected: blob, `hide`/`show` are removed with the timeline |
+| X6 | Implementation | Coordinator's SPEC-02 required lazy loading and a room indicator but defined no core function for "which room am I in / which rooms to load" | Lane D stopped and asked instead of putting logic in the shell | `core/rooms-state.js` added test-first |
+| X7 | Implementation | Coordinator's SPEC-03 set the pick distance to 6 m; rooms are 12 m wide, so from mid-room most paintings weren't clickable | Owner's manual test on the live site | Changed to 12 m |
+| X8 | Deployment | Coordinator told the owner to deploy `main` to GitHub Pages without asking whether Pages already served the v1 site (the owner's resume link) | Owner | Resume link pointed at a `v1-site` branch temporarily; later switched to the 3D gallery by choice (ADR-008) |
+| X9 | Deployment | Coordinator over-generalized from a 2026 article ("AIC blocks automated requests") to "AIC blocks all browsers" and recommended a static data snapshot | Owner: the gallery had shown artwork when served from GitHub Pages | Kept live API, hosting on GitHub Pages (ADR-008); snapshot kept as documented fallback |
+| X10 | Implementation | `architecture.md` module map still showed older function signatures than SPEC-01 | Lane B, during planning | Followed the spec; architecture.md updated in the final docs pass |
+| X11 | Implementation | Automated Chrome could not load AIC resources from `localhost`; the spike's binary AC4 pushed toward a wrong "fall back" decision | Lane A flagged it as inconclusive rather than forcing it | Owner decision + live testing on GitHub Pages |
 
 ## Prompt iterations (v1 → v2) worth showing
 | # | Goal | v1 prompt problem | v2 change | Result |
 |---|---|---|---|---|
+| PI1 | Get Claude Code to verify its own work | Loop said "verify" without saying how | 11-step loop: orient → plan → test-first → ≤3 fixes → scoped Chrome check → fixed report format | Every lane reported in the same format; two lanes stopped correctly instead of guessing |
+| PI2 | Parallel lanes without collisions | Specs listed "files touched" only | Added a per-lane "Owns" column + "stop and report if you need another file" | Lanes asked before crossing ownership (D → core, E → app.js) |
+| PI3 | Lane D kickoff | First kickoff sent before dependencies merged | Kickoff now names its dependencies; Orient step checks them | Lane D blocked itself until B and C merged |
+| PI4 | Reviewer prompt for GPT | Full brief + diff paste was too heavy for the owner | Short prompt: Part 1 brief + branch link + implementer report | Review done in two pastes |
+| PI5 | Lane D browser check | Asked for 5 per-room screenshots via console camera moves | Owner takes room screenshots manually; agent checks console + network only | Saved tokens near the session limit |
 
 ## Reflection notes (for README §5, write as you go)
 - 

@@ -4,7 +4,7 @@
 - **Requirements:** FR-8, FR-9, NFR-5, NFR-9
 - **Depends on:** SPEC-02
 - **Approval:** required
-- **Status:** draft
+- **Status:** done (as built: panel in `shell/info-panel.js` + `styles/info-panel.css` instead of hud.js/gallery.css; pick distance 12 m, see X7)
 
 ## Goal
 Clicking a painting zooms the camera to it and shows its details (fetched with v1's detail request via `fetchArtworkDetail`); Esc/Back returns the visitor where they were.
@@ -17,7 +17,7 @@ export function lerpPose(from, to, t): { position, lookAt }   // t in [0,1], eas
 ```
 
 ## Behavior
-1. Center-screen crosshair. Each frame (when locked) a `Raycaster` from screen center against painting meshes only, max distance 6 m. Hovered painting's frame lightens.
+1. Center-screen crosshair. Each frame (when locked) a `Raycaster` from screen center against painting meshes only, max distance 12 m (originally 6 m; changed after owner testing, X7). Hovered painting's frame lightens.
 2. Click while hovering → save current camera pose → unlock pointer → tween to `zoomTarget` over 600 ms using `lerpPose` → open info panel.
 3. Info panel (HTML, right side): shows title/artist/date immediately from the room data, then medium and place of origin from `fetchArtworkDetail(id)` ("Loading…" until it arrives; "Details unavailable" on error), plus an "Art Institute of Chicago" credit and a Back button. All text set with `textContent`. Focus moves to the Back button.
 4. While zoomed, the plane's texture swaps to the 843 px image; swapped back and disposed on exit.
