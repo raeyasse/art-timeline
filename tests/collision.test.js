@@ -1,13 +1,23 @@
 // SPEC-01 AC3: the visitor (a circle on the XZ plane) can't pass walls, slides along
-// them, passes doorways, and large steps don't tunnel. Meters; rooms along −Z.
+// them, passes doorways, and large steps don't tunnel. SPEC-05a AC5: the same on the six-room
+// floor plan, where the radius is padded by half the wall thickness. Meters.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { resolveMovement } from "../scripts/gallery/core/collision.js";
-import { roomLayout } from "../scripts/gallery/core/layout.js";
+import {
+  COLLISION_PADDING,
+  DOORWAYS,
+  ROOMS,
+  collisionWalls,
+  roomIndexAt,
+  spawnPoint,
+  wallFaces,
+} from "../scripts/gallery/core/floor-plan.js";
 
 const EPS = 1e-9;
 const RADIUS = 0.35;
-const { walls: GALLERY_WALLS } = roomLayout(5);
+const PADDED_RADIUS = RADIUS + COLLISION_PADDING;
+const GALLERY_WALLS = collisionWalls();
 
 function wall(x1, z1, x2, z2) {
   return { start: { x: x1, z: z1 }, end: { x: x2, z: z2 }, normal: { x: 0, z: 0 } };
@@ -40,21 +50,56 @@ test("walking diagonally into a wall slides along it", () => {
 });
 
 test("moving freely away from walls is unchanged", () => {
-  const out = resolveMovement({ x: 0, z: -6 }, { x: 1, z: -5 }, GALLERY_WALLS);
-  assert.deepEqual(out, { x: 1, z: -5 });
+  const out = resolveMovement({ x: 0, z: -8 }, { x: 1, z: -7 }, GALLERY_WALLS, PADDED_RADIUS);
+  assert.deepEqual(out, { x: 1, z: -7 });
 });
 
-test("walking through a doorway's center succeeds", () => {
-  const out = resolveMovement({ x: 0, z: -10 }, { x: 0, z: -14 }, GALLERY_WALLS);
-  assert.ok(Math.abs(out.x) < EPS && Math.abs(out.z + 14) < EPS, JSON.stringify(out));
-});
-
-test("walking through every doorway along the gallery succeeds", () => {
-  let pos = { x: 0, z: -2 };
-  while (pos.z > -58) {
-    pos = resolveMovement(pos, { x: pos.x, z: pos.z - 0.05 }, GALLERY_WALLS);
+test("AC5: walking through every doorway's center succeeds in both directions", () => {
+  for (const { rooms, center, axis } of DOORWAYS) {
+    const [dx, dz] = axis === "z" ? [2, 0] : [0, 2];
+    const a = { x: center.x - dx, z: center.z - dz };
+    const b = { x: center.x + dx, z: center.z + dz };
+    assert.deepEqual([roomIndexAt(a.x, a.z), roomIndexAt(b.x, b.z)].sort(), [...rooms].sort());
+    assert.deepEqual(resolveMovement(a, b, GALLERY_WALLS, PADDED_RADIUS), b, `doorway ${rooms}`);
+    assert.deepEqual(resolveMovement(b, a, GALLERY_WALLS, PADDED_RADIUS), a, `doorway ${rooms} back`);
   }
-  assert.ok(Math.abs(pos.x) < EPS);
+});
+
+test("AC5: the whole loop 0-1-2-3-4-5-0 can be walked in small steps", () => {
+  const { x, z } = spawnPoint();
+  let pos = { x, z };
+  const visited = [0];
+  const targets = DOORWAYS.flatMap((door, i) => [door.center, ROOMS[(i + 1) % ROOMS.length].center]);
+  for (const target of targets) {
+    for (let n = 0; n < 1000 && Math.hypot(target.x - pos.x, target.z - pos.z) > EPS; n++) {
+      const distance = Math.hypot(target.x - pos.x, target.z - pos.z);
+      const k = Math.min(1, 0.05 / distance);
+      const to = { x: pos.x + (target.x - pos.x) * k, z: pos.z + (target.z - pos.z) * k };
+      pos = resolveMovement(pos, to, GALLERY_WALLS, PADDED_RADIUS);
+      const room = roomIndexAt(pos.x, pos.z);
+      if (room !== null && room !== visited.at(-1)) visited.push(room);
+    }
+    assert.ok(Math.hypot(target.x - pos.x, target.z - pos.z) <= EPS, `stuck at ${JSON.stringify(pos)}`);
+  }
+  assert.deepEqual(visited, [0, 1, 2, 3, 4, 5, 0]);
+});
+
+test("AC5: walking into any wall of any room stops 0.5 m from its centerline", () => {
+  for (const { index } of ROOMS) {
+    for (const { start, end, normal } of wallFaces(index)) {
+      for (const t of [0.2, 0.5, 0.8]) {
+        const face = { x: start.x + (end.x - start.x) * t, z: start.z + (end.z - start.z) * t };
+        for (const step of [1, 4, 10]) {
+          const from = { x: face.x + normal.x, z: face.z + normal.z };
+          const to = { x: from.x - normal.x * step, z: from.z - normal.z * step };
+          const out = resolveMovement(from, to, GALLERY_WALLS, PADDED_RADIUS);
+          const label = `room ${index}, step ${step}: ${JSON.stringify(out)}`;
+          assert.ok(Math.abs(minDistance(out, GALLERY_WALLS) - 0.5) < 1e-6, label);
+          assert.equal(roomIndexAt(out.x, out.z), index, label);
+        }
+      }
+    }
+  }
 });
 
 test("a 2 m step toward a wall does not pass through it", () => {
@@ -63,21 +108,12 @@ test("a 2 m step toward a wall does not pass through it", () => {
   assert.ok(distanceToWall(out, EAST_WALL) >= RADIUS - EPS);
 });
 
-test("a 2 m step into the shared wall beside a doorway does not pass through it", () => {
-  const out = resolveMovement({ x: 3, z: -11 }, { x: 3, z: -13 }, GALLERY_WALLS);
-  assert.ok(Math.abs(out.z - (-12 + RADIUS)) < EPS, `z=${out.z}`);
-  assert.ok(Math.abs(out.x - 3) < EPS);
-});
-
-test("a 10 m step into an outer wall does not pass through it", () => {
-  const out = resolveMovement({ x: 0, z: -6 }, { x: 10, z: -6 }, GALLERY_WALLS);
-  assert.ok(Math.abs(out.x - (6 - RADIUS)) < EPS, `x=${out.x}`);
-});
-
-test("pushing into a room corner stops at radius from both walls", () => {
-  const out = resolveMovement({ x: 5, z: -1 }, { x: 7, z: 1 }, GALLERY_WALLS);
-  assert.ok(Math.abs(out.x - (6 - RADIUS)) < 1e-6, `x=${out.x}`);
-  assert.ok(Math.abs(out.z - -RADIUS) < 1e-6, `z=${out.z}`);
+test("pushing into a room corner stops at the padded radius from both walls", () => {
+  const { minX, minZ } = ROOMS[0];
+  const from = { x: minX + 1, z: minZ + 1 };
+  const out = resolveMovement(from, { x: minX - 1, z: minZ - 1 }, GALLERY_WALLS, PADDED_RADIUS);
+  assert.ok(Math.abs(out.x - (minX + 0.5)) < 1e-6, `x=${out.x}`);
+  assert.ok(Math.abs(out.z - (minZ + 0.5)) < 1e-6, `z=${out.z}`);
 });
 
 test("custom radius is respected", () => {
@@ -85,20 +121,21 @@ test("custom radius is respected", () => {
   assert.ok(Math.abs(out.x - 5.5) < EPS);
 });
 
-test("random walk never ends closer than radius to any wall or leaves the gallery", () => {
+test("random walk never ends closer than the padded radius to any wall or leaves the gallery", () => {
   let seed = 12345;
   const rand = () => {
     seed = (seed * 1103515245 + 12345) % 2147483648;
     return seed / 2147483648;
   };
-  let pos = { x: 0, z: -3 };
+  let pos = { x: -20, z: -8 };
   for (let i = 0; i < 5000; i++) {
     const angle = rand() * Math.PI * 2;
     const len = rand() < 0.1 ? rand() * 4 : rand() * 0.3;
     const to = { x: pos.x + Math.cos(angle) * len, z: pos.z + Math.sin(angle) * len };
-    pos = resolveMovement(pos, to, GALLERY_WALLS);
-    assert.ok(minDistance(pos, GALLERY_WALLS) >= RADIUS - 1e-6, `step ${i}: ${JSON.stringify(pos)}`);
-    assert.ok(pos.x > -6 && pos.x < 6 && pos.z < 0 && pos.z > -60, `step ${i} left the gallery`);
+    pos = resolveMovement(pos, to, GALLERY_WALLS, PADDED_RADIUS);
+    assert.ok(minDistance(pos, GALLERY_WALLS) >= PADDED_RADIUS - 1e-6, `step ${i}: ${JSON.stringify(pos)}`);
+    const inside = ROOMS.some((r) => pos.x >= r.minX && pos.x <= r.maxX && pos.z >= r.minZ && pos.z <= r.maxZ);
+    assert.ok(inside, `step ${i} left the gallery`);
   }
 });
 
