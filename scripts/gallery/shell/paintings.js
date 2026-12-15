@@ -1,5 +1,5 @@
 // Framed paintings in each room's hanging slots (SPEC-02 behaviors 5 and 6).
-// Artworks come from core/aic-api.js; slots and sizing from core/layout.js.
+// Artworks come from core/aic-api.js; slots and sizing from core/floor-plan.js.
 
 import {
   BoxGeometry,
@@ -13,7 +13,7 @@ import {
   TextureLoader,
 } from "three";
 import { fetchEraArtworks, iiifUrl } from "../core/aic-api.js";
-import { fitInSlot, hangingSlots } from "../core/layout.js";
+import { fitInSlot, hangingSlots, slotCapacity } from "../core/floor-plan.js";
 
 const IMAGE_SIZE = "400,";
 const ZOOM_IMAGE_SIZE = "843,";
@@ -62,16 +62,16 @@ function setPaintingSize(painting, size) {
  * @param {import("three").Scene} options.scene Target scene.
  * @param {{id:string,url:string}} options.era ERAS entry for the room.
  * @param {number} options.roomIndex Room index.
- * @param {number} options.roomCount Number of rooms.
  * @param {Map<string, Promise<object[]>>} options.eraCache Long-lived promise cache for fetchEraArtworks.
  * @param {object} options.shared Geometries, materials, loader and placeholder shared by all paintings.
  * @param {() => boolean} options.isDisposed True once the paintings have been disposed.
  * @returns {Promise<void>} Resolves when every texture has loaded or failed.
  */
-async function loadRoomPaintings({ scene, era, roomIndex, roomCount, eraCache, shared, isDisposed }) {
-  const artworks = await fetchEraArtworks(era, { cache: eraCache });
+async function loadRoomPaintings({ scene, era, roomIndex, eraCache, shared, isDisposed }) {
+  const capacity = slotCapacity(roomIndex);
+  const artworks = await fetchEraArtworks(era, { cache: eraCache, max: capacity });
   if (isDisposed()) return;
-  const slots = hangingSlots(roomIndex, roomCount, artworks.length);
+  const slots = hangingSlots(roomIndex, Math.min(capacity, artworks.length));
   const loads = slots.map((slot, k) => {
     const painting = createPainting(slot, artworks[k], shared);
     scene.add(painting.group);
@@ -134,17 +134,20 @@ function loadTexture(painting, url, slot, shared, isDisposed) {
 }
 
 /**
- * Paintings for all rooms, loaded lazily one room at a time.
+ * Paintings for all rooms, created one room at a time with loadRoom().
  * @param {import("three").Scene} scene Target scene.
  * @param {ReadonlyArray<{id:string,url:string}>} eras One entry per room (ERAS).
  * @param {object} options
  * @param {Map<string, Promise<object[]>>} options.eraCache Long-lived promise cache passed to every fetchEraArtworks call.
  * @param {(loadingRooms:number) => void} options.onLoadingChange Called with the number of rooms still loading.
+ * @param {import("three").Mesh[]} options.pickBlockers Wall meshes with `userData.painting` = null: a pick
+ *   that hits one first finds no painting, so paintings can't be picked through walls.
  * @returns {{loadRoom:(index:number) => void, getPickables:() => import("three").Mesh[],
  *   swapTexture:(painting:object) => void, restoreTexture:(painting:object) => void, dispose:() => void}}
- *   Each picture mesh in getPickables() has `userData.painting` = {artwork, slot, frame, picture, …}.
+ *   Each picture mesh in getPickables() has `userData.painting` = {artwork, slot, frame, picture, …};
+ *   the pick blockers in it have `userData.painting` = null.
  */
-export function createPaintings(scene, eras, { eraCache, onLoadingChange }) {
+export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBlockers }) {
   let disposed = false;
   const requested = new Set();
   const loading = new Set();
@@ -157,7 +160,7 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange }) {
     frameMaterial: new MeshLambertMaterial({ color: FRAME_COLOR }),
     placeholder: createPlaceholderTexture(),
     paintings: [],
-    pickables: [],
+    pickables: [...pickBlockers],
   };
   const isDisposed = () => disposed;
 
@@ -175,13 +178,13 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange }) {
     requested.add(index);
     loading.add(index);
     onLoadingChange(loading.size);
-    const options = { scene, era: eras[index], roomIndex: index, roomCount: eras.length, eraCache, shared, isDisposed };
+    const options = { scene, era: eras[index], roomIndex: index, eraCache, shared, isDisposed };
     loadRoomPaintings(options)
       .catch((error) => console.warn(`Gallery: could not load ${eras[index].label} artworks.`, error))
       .finally(() => finishRoom(index));
   }
 
-  /** Picture meshes of every painting created so far (live array; do not mutate). */
+  /** Pick blockers and the picture meshes of every painting created so far (live array; do not mutate). */
   function getPickables() {
     return shared.pickables;
   }

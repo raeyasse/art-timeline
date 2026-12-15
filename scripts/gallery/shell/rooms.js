@@ -1,6 +1,8 @@
-// Floor, ceiling, walls and era labels built from the core floor plan (SPEC-02 behavior 4).
+// Floors, ceilings, thick walls, doorway lintels and era labels built from core/floor-plan.js
+// (SPEC-05c behavior 1).
 
 import {
+  BoxGeometry,
   CanvasTexture,
   Group,
   Mesh,
@@ -9,16 +11,23 @@ import {
   PlaneGeometry,
   SRGBColorSpace,
 } from "three";
-import { ROOM } from "../core/layout.js";
+import {
+  CEILING_HEIGHT,
+  collisionWalls,
+  DOOR_HEIGHT,
+  DOORWAYS,
+  ROOMS,
+  WALL_THICKNESS,
+} from "../core/floor-plan.js";
 
 const FLOOR_COLOR = 0x5b4a3c;
 const CEILING_COLOR = 0xe8e4dc;
 const WALL_COLOR = 0xd9d3c7;
-const DOOR_HEIGHT = 3.0;
 const LABEL_WIDTH = 2.2;
 const LABEL_HEIGHT = 0.6;
 const LABEL_Y = 3.75;
 const LABEL_WALL_OFFSET = 0.03;
+const LABEL_CENTER_OFFSET = WALL_THICKNESS / 2 + LABEL_WALL_OFFSET;
 const LABEL_CANVAS_WIDTH = 1024;
 const LABEL_CANVAS_HEIGHT = 280;
 const LABEL_BACKGROUND = "#1c1a17";
@@ -26,8 +35,7 @@ const LABEL_TEXT_COLOR = "#f2ece0";
 const LABEL_MUTED_COLOR = "#b9ae9a";
 const LABEL_TITLE_FONT = "500 112px 'Cormorant Garamond', Georgia, serif";
 const LABEL_DATES_FONT = "300 64px 'Jost', Arial, sans-serif";
-const FACING_POSITIVE_Z = 0;
-const FACING_NEGATIVE_Z = Math.PI;
+const BOTH_SIDES = [1, -1];
 
 /**
  * Draw an era's name and dates on a canvas texture.
@@ -54,102 +62,112 @@ function createLabelTexture(era) {
   return texture;
 }
 
-/** A unit plane mesh scaled and turned to face along rotationY. */
-function placePlane(geometry, material, { x, y, z, width, height, rotationY }) {
+/**
+ * Add a wall box to the group. `userData.painting` = null makes it block picking (see zoom.js).
+ * @returns {Mesh}
+ */
+function addWallBox(group, geometry, material, { x, y, z, sizeX, sizeY, sizeZ }) {
   const mesh = new Mesh(geometry, material);
   mesh.position.set(x, y, z);
-  mesh.rotation.y = rotationY;
-  mesh.scale.set(width, height, 1);
+  mesh.scale.set(sizeX, sizeY, sizeZ);
+  mesh.userData.painting = null;
+  group.add(mesh);
   return mesh;
 }
 
-function addWalls(group, geometry, material, walls) {
-  for (const wall of walls) {
-    const length = Math.hypot(wall.end.x - wall.start.x, wall.end.z - wall.start.z);
-    group.add(placePlane(geometry, material, {
-      x: (wall.start.x + wall.end.x) / 2,
-      y: ROOM.height / 2,
-      z: (wall.start.z + wall.end.z) / 2,
-      width: length,
-      height: ROOM.height,
-      rotationY: Math.atan2(wall.normal.x, wall.normal.z),
-    }));
-  }
+/** One full-height box per wall centerline; shared walls are a single box. */
+function addWalls(group, geometry, material) {
+  return collisionWalls().map(({ start, end }) => addWallBox(group, geometry, material, {
+    x: (start.x + end.x) / 2,
+    y: CEILING_HEIGHT / 2,
+    z: (start.z + end.z) / 2,
+    sizeX: Math.abs(end.x - start.x) || WALL_THICKNESS,
+    sizeY: CEILING_HEIGHT,
+    sizeZ: Math.abs(end.z - start.z) || WALL_THICKNESS,
+  }));
 }
 
-/** Wall above each doorway (both faces), so the opening reads as a door with a label above. */
-function addLintels(group, geometry, material, doorways) {
-  const height = ROOM.height - DOOR_HEIGHT;
-  for (const door of doorways) {
-    for (const rotationY of [FACING_POSITIVE_Z, FACING_NEGATIVE_Z]) {
-      group.add(placePlane(geometry, material, {
-        x: door.x, y: DOOR_HEIGHT + height / 2, z: door.z, width: door.w, height, rotationY,
-      }));
-    }
-  }
+/** Wall above each doorway, from DOOR_HEIGHT to the ceiling. */
+function addLintels(group, geometry, material) {
+  const height = CEILING_HEIGHT - DOOR_HEIGHT;
+  return DOORWAYS.map((door) => addWallBox(group, geometry, material, {
+    x: door.center.x,
+    y: DOOR_HEIGHT + height / 2,
+    z: door.center.z,
+    sizeX: door.axis === "x" ? door.width : WALL_THICKNESS,
+    sizeY: height,
+    sizeZ: door.axis === "z" ? door.width : WALL_THICKNESS,
+  }));
 }
 
-function addFloorAndCeiling(group, geometry, floorMaterial, ceilingMaterial, roomCount) {
-  const totalDepth = roomCount * ROOM.depth;
-  const floor = new Mesh(geometry, floorMaterial);
-  floor.rotation.x = -Math.PI / 2;
-  floor.position.set(0, 0, -totalDepth / 2);
-  floor.scale.set(ROOM.width, totalDepth, 1);
-  const ceiling = new Mesh(geometry, ceilingMaterial);
-  ceiling.rotation.x = Math.PI / 2;
-  ceiling.position.set(0, ROOM.height, -totalDepth / 2);
-  ceiling.scale.set(ROOM.width, totalDepth, 1);
-  group.add(floor, ceiling);
+/** One horizontal surface covering a room up to its wall centerlines, so doorways have no gap. */
+function addSurface(group, geometry, material, room, y, rotationX) {
+  const mesh = new Mesh(geometry, material);
+  mesh.rotation.x = rotationX;
+  mesh.position.set(room.center.x, y, room.center.z);
+  mesh.scale.set(room.maxX - room.minX, room.maxZ - room.minZ, 1);
+  group.add(mesh);
+}
+
+function addFloorsAndCeilings(group, geometry, floorMaterial, ceilingMaterial) {
+  for (const room of ROOMS) {
+    addSurface(group, geometry, floorMaterial, room, 0, -Math.PI / 2);
+    addSurface(group, geometry, ceilingMaterial, room, CEILING_HEIGHT, Math.PI / 2);
+  }
 }
 
 /**
- * Era labels: room 0's on the entry wall; for each later room, one above its doorway on the
- * approach side and one on the inside of the same doorway (both read "this room").
+ * Era labels above both sides of every doorway. Both name the room the doorway leads to on the
+ * clockwise walk, so each room shows the next room's name ahead and its own name behind.
  */
-function addLabels(group, geometry, labelMaterials, doorways) {
-  const size = { width: LABEL_WIDTH, height: LABEL_HEIGHT, y: LABEL_Y, x: 0 };
-  group.add(placePlane(geometry, labelMaterials[0], {
-    ...size, z: -LABEL_WALL_OFFSET, rotationY: FACING_NEGATIVE_Z,
-  }));
-  doorways.forEach((door, k) => {
-    const material = labelMaterials[k + 1];
-    group.add(placePlane(geometry, material, {
-      ...size, z: door.z + LABEL_WALL_OFFSET, rotationY: FACING_POSITIVE_Z,
-    }));
-    group.add(placePlane(geometry, material, {
-      ...size, z: door.z - LABEL_WALL_OFFSET, rotationY: FACING_NEGATIVE_Z,
-    }));
-  });
+function addLabels(group, geometry, labelMaterials) {
+  for (const door of DOORWAYS) {
+    const material = labelMaterials[door.rooms[1]];
+    for (const side of BOTH_SIDES) {
+      const normalX = door.axis === "z" ? side : 0;
+      const normalZ = door.axis === "x" ? side : 0;
+      const label = new Mesh(geometry, material);
+      label.position.set(
+        door.center.x + normalX * LABEL_CENTER_OFFSET,
+        LABEL_Y,
+        door.center.z + normalZ * LABEL_CENTER_OFFSET,
+      );
+      label.rotation.y = Math.atan2(normalX, normalZ);
+      label.scale.set(LABEL_WIDTH, LABEL_HEIGHT, 1);
+      group.add(label);
+    }
+  }
 }
 
 /**
  * Build all room surfaces and era labels and add them to the scene.
  * @param {import("three").Scene} scene Target scene.
- * @param {ReturnType<import("../core/layout.js").roomLayout>} layout Output of roomLayout().
  * @param {ReadonlyArray<{label:string, dates:string}>} eras One entry per room (ERAS).
- * @returns {{dispose:() => void}}
+ * @returns {{wallMeshes:Mesh[], dispose:() => void}} `wallMeshes` are the walls and lintels, each
+ *   with `userData.painting` = null, for createPaintings' `pickBlockers`.
  */
-export function createRooms(scene, layout, eras) {
+export function createRooms(scene, eras) {
   const group = new Group();
   const plane = new PlaneGeometry(1, 1);
+  const box = new BoxGeometry(1, 1, 1);
   const floorMaterial = new MeshLambertMaterial({ color: FLOOR_COLOR });
   const ceilingMaterial = new MeshLambertMaterial({ color: CEILING_COLOR });
   const wallMaterial = new MeshLambertMaterial({ color: WALL_COLOR });
   const labelTextures = eras.map(createLabelTexture);
   const labelMaterials = labelTextures.map((map) => new MeshBasicMaterial({ map }));
 
-  addFloorAndCeiling(group, plane, floorMaterial, ceilingMaterial, layout.rooms.length);
-  addWalls(group, plane, wallMaterial, layout.walls);
-  addLintels(group, plane, wallMaterial, layout.doorways);
-  addLabels(group, plane, labelMaterials, layout.doorways);
+  addFloorsAndCeilings(group, plane, floorMaterial, ceilingMaterial);
+  const wallMeshes = [...addWalls(group, box, wallMaterial), ...addLintels(group, box, wallMaterial)];
+  addLabels(group, plane, labelMaterials);
   scene.add(group);
 
   function dispose() {
     scene.remove(group);
     plane.dispose();
+    box.dispose();
     [floorMaterial, ceilingMaterial, wallMaterial, ...labelMaterials].forEach((m) => m.dispose());
     labelTextures.forEach((t) => t.dispose());
   }
 
-  return { dispose };
+  return { wallMeshes, dispose };
 }
