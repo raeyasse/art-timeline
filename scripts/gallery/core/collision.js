@@ -1,6 +1,8 @@
-// Visitor-vs-wall collision on the XZ plane (meters, +Y up, rooms along −Z).
-// The visitor is a circle of `radius`; walls are two-sided zero-thickness segments
-// (their `normal` is not used here). Doorways are simply gaps between segments.
+// Visitor-vs-wall collision on the XZ plane (meters, +Y up).
+// The visitor is a circle of `radius`; walls are two-sided zero-thickness segments.
+// Doorways are simply gaps between segments. For the gallery, pass floor-plan.js's
+// collisionWalls() (wall centerlines) and add COLLISION_PADDING to the radius, so the visitor
+// stops at the wall's face.
 //
 // Anti-tunneling: the move is split into substeps no longer than radius / 2. A circle that
 // starts ≥ radius from a wall line and moves less than radius cannot reach the other side
@@ -16,7 +18,7 @@ const MIN_SEPARATION = 1e-12;
  * motion going into a wall is removed, so sliding along walls is preserved.
  * @param {{x:number, z:number}} from Current position (meters).
  * @param {{x:number, z:number}} to Desired position (meters).
- * @param {Array<{start:{x:number,z:number}, end:{x:number,z:number}}>} walls Wall segments (see layout.js).
+ * @param {Array<{start:{x:number,z:number}, end:{x:number,z:number}}>} walls Wall segments (see collisionWalls in floor-plan.js).
  * @param {number} [radius=0.35] Visitor radius in meters.
  * @returns {{x:number, z:number}} Resolved position; `from` if `to` is not finite.
  */
