@@ -165,7 +165,6 @@ Full list with how each was caught: [`docs/ai-log.md`](docs/ai-log.md) → "AI m
 
 ## Known issues
 - **Desktop only.** Phones and touch-only devices see a notice instead of the gallery.
-- **Era labels from v1** (BUG-02): Renaissance is labeled "1400 – 1600" but shows works from 1400–1499; Rococo is labeled "1700 – 1780" but shows 1700–1799.
 - **AIC availability:** artworks depend on AIC continuing to accept requests from GitHub Pages; locally (`localhost`) they don't load.
 
 ## Credits
