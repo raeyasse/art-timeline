@@ -78,3 +78,36 @@ No `npm install` is needed in any worktree (no dependencies).
 | E | 03 | Sonnet (changed from Opus to save session usage) | merged | #8, #9 | 94/94 | 👤 live site | Owner-feedback fixes in #9 |
 
 **Ownership changes during the run (approved by the coordinator):** Lane D took `scripts/gallery/core/rooms-state.js` + its test and one rule in `styles/default.css`; Lane E added 7 wiring lines to `shell/app.js` after F merged, owned `shell/info-panel.js` + `styles/info-panel.css`, and after Wave 3 edited `hud.js`/`gallery.css` for owner feedback.
+
+
+---
+
+# Round 2 — floor plan, eras, maps (lanes G–K)
+
+Same rules as round 1 (§4): one spec per lane, own worktree, own files, plan approval, owner merges.
+
+| Lane | Spec | Branch | Worktree | Model | Port | Chrome? | Owns (may edit) |
+|---|---|---|---|---|---|---|---|
+| G | 05a floor plan core | `feature/floor-plan-core` | `../reverie-plan` | Opus | — | No | `core/floor-plan.js`, `core/layout.js`, `core/rooms-state.js`, `tests/{floor-plan,layout,rooms-state,collision}.test.js` |
+| H | 05b eras + loading | `feature/eras-loading` | `../reverie-eras` | Sonnet | — | No | `core/eras.js`, `core/aic-api.js` (default max), `core/load-queue.js`, `tests/{eras,aic-api,load-queue}.test.js` |
+| I | 05c new gallery build | `feature/new-gallery` | `../reverie-build` | Opus | 5176 | No (AIC blocks localhost; owner checks live) | `shell/{app,rooms,paintings,scene,controls}.js` |
+| J | 06 corner map | `feature/corner-map` | `../reverie-minimap` | Sonnet | — | No | `core/map-projection.js`, `tests/map-projection.test.js`, `shell/corner-map.js`, `styles/gallery.css`, `shell/app.js` (wiring) |
+| K | 07 map view | `feature/map-view` | `../reverie-mapview` | Opus | — | No | `core/map-view-math.js`, `tests/map-view-math.test.js`, `shell/map-view.js`, `styles/map-view.css`; after J merges: `shell/{app,hud,rooms}.js` wiring, one `<link>` in `index.html` |
+
+```
+Wave 1 (parallel)   G floor plan core ─┐
+                    H eras + loading  ─┴─► merge G, then H
+Wave 2              I new gallery build (needs G + H) ─► merge, owner tests live
+Wave 3 (parallel)   J corner map ─► merge first
+                    K map view   ─► rebase on main after J, wire, merge
+```
+
+### Status board (round 2)
+
+| Lane | Spec | Status | PR | Tests | Owner check (live) | Notes |
+|---|---|---|---|---|---|---|
+| G | 05a | not started | | | — | |
+| H | 05b | not started | | | — | |
+| I | 05c | blocked (G, H) | | | | |
+| J | 06 | blocked (I) | | | | |
+| K | 07 | blocked (I) | | | | |

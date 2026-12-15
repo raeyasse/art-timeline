@@ -68,6 +68,21 @@ The 2D timeline existed before this project; it was built while learning REST AP
 | I6 | E · SPEC-03 zoom | Sonnet | Built everything except 6 wiring lines in F's `app.js`, waited for F to merge, then rebased and wired | Approved; merged | `04-implementation/06-lane-e-report.png` |
 | I7 | E · owner feedback | Sonnet | Owner testing: paintings not clickable from mid-room (X7) and full instructions card reappearing after every zoom | Pick distance 6 → 12 m; Back re-locks the pointer; Esc shows a small hint | `04-implementation/07-owner-feedback.png` |
 
+## Phase 05 — Round 2 design (Claude Opus 5.5, claude.ai)
+
+| # | Prompt (summary) | AI output | Decision / what I did |
+|---|---|---|---|
+| D1 | Asked to walk through the endpoints and the artwork selection logic | Explained the 3 AIC endpoints, filtering, lazy loading and caching from the merged code | Found the era labels still mismatched (BUG-02); fixed in PR #13 |
+| D2 | Why can't art load locally? Checked AIC's official API docs | Docs say CORS is open and browser use is intended; the 403 from localhost is undocumented | Kept live API; local proxy parked |
+| D3 | Reported black bars and flicker around paintings | Diagnosed z-fighting (frame back on the wall plane) and bleed-through from back-to-back paintings on zero-thickness walls | Frame offset + thicker walls (FR-17) |
+| D4 | Asked for more interesting floor plans | 4 layouts, then 3 sightline-blocking variants, then room sizes | **Rejected** the coordinator's entrance lobby, return hall and "atmosphere" ideas as generic or unnecessary; asked for six rooms |
+| D5 | Chose layout A, then required symmetry: rooms 4 and 6 equal, then 1 and 3 equal; questioned the doorway placement | Coordinator admitted the first doorway placement had no design reason; re-drew them centered | Final plan: ADR-009 |
+| D6 | Asked for a design audit | Audit suggested closing the gap between the middle rooms | **Kept the gap on purpose** (distinctive shape for the map) |
+| D7 | Sixth era: forward or fill the gap? | Found the 16th century was entirely missing; recommended filling it, and Romanticism to 1859 | Six continuous eras, 1400–1900 (FR-18) |
+| D8 | Proposed a corner map plus an M bird's-eye view with era descriptions and click-to-fly | Designed both; flagged the stats panel conflict | FR-19–21; specs 06 and 07 |
+| D9 | Asked whether lazy loading still works | No: the map view and click-to-fly expose unloaded rooms | Progressive loading (ADR-010) |
+| D10 | Asked about agent swarms | Explained lead-agent swarms vs. manual lanes; noted usage cost and less visibility | **Kept manual orchestration with worktrees** for control |
+
 ## AI mistakes, failures & corrections (running list for README §4)
 | # | Phase | What the AI did wrong / misleading | How it was caught | Outcome |
 |---|---|---|---|---|
@@ -80,6 +95,8 @@ The 2D timeline existed before this project; it was built while learning REST AP
 | X7 | Implementation | Coordinator's SPEC-03 set the pick distance to 6 m; rooms are 12 m wide, so from mid-room most paintings weren't clickable | Owner's manual test on the live site | Changed to 12 m |
 | X8 | Deployment | Coordinator told the owner to deploy `main` to GitHub Pages without asking whether Pages already served the v1 site (the owner's resume link) | Owner | Resume link pointed at a `v1-site` branch temporarily; later switched to the 3D gallery by choice (ADR-008) |
 | X9 | Deployment | Coordinator over-generalized from a 2026 article ("AIC blocks automated requests") to "AIC blocks all browsers" and recommended a static data snapshot | Owner: the gallery had shown artwork when served from GitHub Pages | Kept live API, hosting on GitHub Pages (ADR-008); snapshot kept as documented fallback |
+| X13 | Design | Coordinator placed the side doorways off-center with no design reason | Owner asked why they were "aligned oddly" | Re-drawn centered |
+| X14 | Design | Coordinator presented its own ideas (grass in the courtyard, the landing video as "the grass field") as if they were part of the project | Owner pushed back | Coordinator separated facts from suggestions; ideas dropped |
 | X10 | Implementation | `architecture.md` module map still showed older function signatures than SPEC-01 | Lane B, during planning | Followed the spec; architecture.md updated in the final docs pass |
 | X11 | Implementation | Automated Chrome could not load AIC resources from `localhost`; the spike's binary AC4 pushed toward a wrong "fall back" decision | Lane A flagged it as inconclusive rather than forcing it | Owner decision + live testing on GitHub Pages |
 
