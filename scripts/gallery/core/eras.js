@@ -1,5 +1,5 @@
-// v1's CENTURIES data from the v1.0-2d-timeline tag (ADR-007), plus an `id`.
-// `dates` follows v1's format but is corrected to match startYear / endYear (BUG-02).
+// Six continuous eras, 1400-1900 (SPEC-05b). Query shape is v1's (ADR-007).
+// `dates` is derived from startYear / endYear (BUG-02).
 
 /**
  * @typedef {object} Era
@@ -8,49 +8,43 @@
  * @property {string} dates      Display date range (v1 text).
  * @property {number} startYear  First year queried.
  * @property {number} endYear    Last year queried.
- * @property {string} url        v1's fixed AIC search URL (limit=20).
+ * @property {string} description One-line summary shown on the map.
+ * @property {string} url        AIC search URL (limit=20).
  */
 
-/** @type {ReadonlyArray<Readonly<Era>>} The five eras in chronological (room) order. */
+const SEARCH_BASE = "https://api.artic.edu/api/v1/artworks/search?params=";
+const SEARCH_FIELDS = "&fields=id,title,date_start,artist_title,image_id&limit=20";
+
+/**
+ * Build the AIC search URL for artworks whose date_start falls in a year range.
+ * @param {number} startYear First year (inclusive).
+ * @param {number} endYear Last year (inclusive).
+ * @returns {string} Search URL, same shape as v1's.
+ */
+export function eraSearchUrl(startYear, endYear) {
+  const params = { query: { range: { date_start: { gte: startYear, lte: endYear } } } };
+  return SEARCH_BASE + encodeURIComponent(JSON.stringify(params)) + SEARCH_FIELDS;
+}
+
+/** @param {string} id @param {string} label @param {number} startYear @param {number} endYear @param {string} description @returns {Readonly<Era>} */
+function makeEra(id, label, startYear, endYear, description) {
+  return Object.freeze({
+    id,
+    label,
+    dates: `${startYear} - ${endYear}`,
+    startYear,
+    endYear,
+    description,
+    url: eraSearchUrl(startYear, endYear)
+  });
+}
+
+/** @type {ReadonlyArray<Readonly<Era>>} The six eras in chronological (room) order. */
 export const ERAS = Object.freeze([
-  {
-    id: "renaissance",
-    label: "Renaissance",
-    dates: "1400 - 1499",
-    startYear: 1400,
-    endYear: 1499,
-    url: "https://api.artic.edu/api/v1/artworks/search?params=%7B%22query%22%3A%7B%22range%22%3A%7B%22date_start%22%3A%7B%22gte%22%3A1400%2C%22lte%22%3A1499%7D%7D%7D%7D&fields=id,title,date_start,artist_title,image_id&limit=20"
-  },
-  {
-    id: "baroque",
-    label: "Baroque",
-    dates: "1600 - 1699",
-    startYear: 1600,
-    endYear: 1699,
-    url: "https://api.artic.edu/api/v1/artworks/search?params=%7B%22query%22%3A%7B%22range%22%3A%7B%22date_start%22%3A%7B%22gte%22%3A1600%2C%22lte%22%3A1699%7D%7D%7D%7D&fields=id,title,date_start,artist_title,image_id&limit=20"
-  },
-  {
-    id: "rococo",
-    label: "Rococo",
-    dates: "1700 - 1799",
-    startYear: 1700,
-    endYear: 1799,
-    url: "https://api.artic.edu/api/v1/artworks/search?params=%7B%22query%22%3A%7B%22range%22%3A%7B%22date_start%22%3A%7B%22gte%22%3A1700%2C%22lte%22%3A1799%7D%7D%7D%7D&fields=id,title,date_start,artist_title,image_id&limit=20"
-  },
-  {
-    id: "romanticism",
-    label: "Romanticism",
-    dates: "1800 - 1849",
-    startYear: 1800,
-    endYear: 1849,
-    url: "https://api.artic.edu/api/v1/artworks/search?params=%7B%22query%22%3A%7B%22range%22%3A%7B%22date_start%22%3A%7B%22gte%22%3A1800%2C%22lte%22%3A1849%7D%7D%7D%7D&fields=id,title,date_start,artist_title,image_id&limit=20"
-  },
-  {
-    id: "impressionism",
-    label: "Impressionism",
-    dates: "1860 - 1900",
-    startYear: 1860,
-    endYear: 1900,
-    url: "https://api.artic.edu/api/v1/artworks/search?params=%7B%22query%22%3A%7B%22range%22%3A%7B%22date_start%22%3A%7B%22gte%22%3A1860%2C%22lte%22%3A1900%7D%7D%7D%7D&fields=id,title,date_start,artist_title,image_id&limit=20"
-  }
-].map((era) => Object.freeze(era)));
+  makeEra("early-renaissance", "Early Renaissance", 1400, 1499, "Artists rediscover perspective and the human figure, mostly in religious works."),
+  makeEra("high-renaissance", "High Renaissance", 1500, 1599, "The age of Leonardo, Raphael and Titian, followed by Mannerism's elongated, expressive figures."),
+  makeEra("baroque", "Baroque", 1600, 1699, "Dramatic contrasts of light and shadow, movement and emotion."),
+  makeEra("rococo", "Rococo", 1700, 1799, "Light, playful and ornate, with soft pastels and scenes of leisure."),
+  makeEra("romanticism", "Romanticism", 1800, 1859, "Emotion, nature and the sublime, moving toward Realism by the 1850s."),
+  makeEra("impressionism", "Impressionism", 1860, 1900, "Painting light and everyday modern life in quick, visible brushstrokes.")
+]);

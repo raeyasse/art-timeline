@@ -5,7 +5,7 @@ const IIIF_BASE = "https://www.artic.edu/iiif/2";
 const API_BASE = "https://api.artic.edu/api/v1";
 const DETAIL_FIELDS = "id,title,date_start,artist_title,artist_id,image_id,medium_display,place_of_origin";
 const DEFAULT_IMAGE_SIZE = "400,";
-const DEFAULT_MAX_ARTWORKS = 12;
+const DEFAULT_MAX_ARTWORKS = 20;
 const UNKNOWN_TITLE = "Untitled";
 const UNKNOWN_ARTIST = "Unknown artist";
 const UNKNOWN_DATE = "Date unknown";
@@ -85,7 +85,7 @@ function cachedRequest(cache, key, load) {
  * @param {Map<string, Promise<Artwork[]>>} [options.cache] Keyed by `era.id`; holds **promises**
  *   (in-flight or resolved). Failed requests are removed. Pass the same Map on every call
  *   to get session caching; the cached array was cut with the first call's `max`.
- * @param {number} [options.max=12] Maximum artworks returned.
+ * @param {number} [options.max=20] Maximum artworks returned.
  * @returns {Promise<Artwork[]>} Artworks with images, at most `max`.
  * @throws {Error} "AIC request failed: <status>" on a non-2xx response.
  */
