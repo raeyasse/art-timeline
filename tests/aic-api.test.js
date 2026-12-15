@@ -130,10 +130,10 @@ test("fetchEraArtworks drops artworks without image_id", async () => {
   assert.deepEqual(result.map((a) => a.id), [1001, 1003]);
 });
 
-test("fetchEraArtworks returns at most max artworks (default 12)", async () => {
-  const data = Array.from({ length: 20 }, (_, i) => rawArtwork(i));
+test("fetchEraArtworks returns at most max artworks (default 20)", async () => {
+  const data = Array.from({ length: 25 }, (_, i) => rawArtwork(i));
   const fetchFn = mockFetch([jsonResponse({ data })]);
-  assert.equal((await fetchEraArtworks(ERA, { fetchFn, cache: new Map() })).length, 12);
+  assert.equal((await fetchEraArtworks(ERA, { fetchFn, cache: new Map() })).length, 20);
   assert.equal((await fetchEraArtworks(ERA, { fetchFn, cache: new Map(), max: 5 })).length, 5);
 });
 
