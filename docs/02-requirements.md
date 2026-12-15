@@ -7,7 +7,7 @@ IDs are referenced by specs (`docs/specs/`) and tests (`docs/test-plan.md`).
 | ID | Requirement | Priority |
 |---|---|---|
 | FR-1 | Completing the landing page's existing hold-to-enter control takes the visitor into the 3D gallery. The landing page is otherwise unchanged. | Must |
-| FR-2 | The gallery has 5 rooms, one per era (Renaissance, Baroque, Rococo, Romanticism, Impressionism), connected in chronological order by doorways. | Must |
+| FR-2 | The gallery has 6 rooms, one per era (Early Renaissance, High Renaissance, Baroque, Rococo, Romanticism, Impressionism), connected in chronological order by doorways. *(v2; was 5 rooms)* | Must |
 | FR-3 | Each room displays up to 12 artworks from its era, fetched with v1's existing era query (20 results). Artworks without an `image_id` are skipped. | Must |
 | FR-4 | Each painting is displayed at its real aspect ratio (from the loaded image), fitted inside a fixed wall slot with a frame, slots spaced evenly along the walls. | Must |
 | FR-5 | The visitor moves with W/A/S/D or arrow keys and looks around with the mouse (pointer lock). | Must |
@@ -20,7 +20,13 @@ IDs are referenced by specs (`docs/specs/`) and tests (`docs/test-plan.md`).
 | FR-12 | If WebGL is unavailable or the device is touch-only, the visitor sees a clear "desktop browser required" notice instead of a broken scene. | Should |
 | FR-13 | An on-screen hint explains controls ("Click to look around · WASD to move · Click a painting to inspect · Esc to release"). | Must |
 | FR-14 | A way back to the landing page is always available from the gallery. | Should |
-| FR-15 | Rooms load their artworks lazily (when the visitor approaches) rather than all at once. | Should |
+| FR-15 | Rooms load progressively: the current room first, then its neighbours, then the rest in the background, so no room is empty when it first comes into view. *(v2; was lazy loading of nearby rooms only, see ADR-010)* | Should |
+| FR-16 | The floor plan is the owner-approved six-room symmetric loop (sizes, doorways and the intentional gap in SPEC-05a). | Must |
+| FR-17 | Walls have visible thickness; paintings hang slightly off the wall with no flicker or bleed-through from the other side. | Must |
+| FR-18 | The eras cover 1400–1900 without gaps, and each has a one-line description. | Must |
+| FR-19 | A corner map (top-left) shows the floor plan, the current room, and the visitor's position and facing direction. | Must |
+| FR-20 | Pressing M shows a bird's-eye view of the whole gallery with each room's era, years and description; M or Esc returns. | Must |
+| FR-21 | In the bird's-eye view, clicking a room moves the visitor into that room. | Should |
 
 ## 2. Non-functional requirements
 
@@ -111,6 +117,10 @@ As a phone user, I want to be told the 3D gallery is desktop-only so that I don'
 | NFR-6, NFR-7 | `tests/purity.test.js` + `npm test` before every merge |
 | NFR-8, NFR-10 | MT-14 on deployed URL |
 | NFR-12 | MT-01 (Network tab: no `three` request before entering) |
+| FR-16, FR-17, FR-18 | `floor-plan.test.js`, `eras.test.js` + MT-02, MT-03, MT-05 (SPEC-05a/b/c) |
+| FR-15 | `load-queue.test.js` + Network tab check (SPEC-05c AC4) |
+| FR-19 | `map-projection.test.js` + SPEC-06 AC2 |
+| FR-20, FR-21 | `map-view-math.test.js` + SPEC-07 AC2–AC4 |
 | NFR-9 | MT-12 |
 
 (MT-xx = manual test cases in `docs/test-plan.md`.)

@@ -151,6 +151,16 @@ Five rooms in a straight line along −Z, entered from the Renaissance end:
 - **Why:** The point of the site is live collection data; GitHub Pages works today with zero extra infrastructure.
 - **Consequences / known risk:** We don't know why AIC accepts GitHub Pages but not other origins, so this can change without notice. Local development can't load artworks (all AIC calls fail from `localhost`), so paintings are verified on the live site after each merge. If AIC stops serving GitHub Pages, the fallback is option 1 (snapshot) or 2 (proxy).
 
+### ADR-009 — Six-room symmetric loop with an intentional gap
+- **Context:** The five rooms in a straight line felt like a tunnel, and long sightlines exposed empty rooms. Options explored with the coordinator: U-turn, central rotunda, courtyard loop, timeline corridor, staggered doorways, baffle walls, and several six-room variants.
+- **Decision (owner):** A mirror-symmetric loop of six rooms in two rows (top 13 × 14, 18 × 14, 13 × 14 m; bottom 15 × 16, 14 × 12, 15 × 16 m), centered doorways, walked clockwise, ending back beside room 1. The owner kept a 14 × 4 m gap between the two middle rooms **on purpose**, so the plan has a distinctive, readable shape on the corner map. The coordinator had suggested closing it; the owner overruled that for design reasons. The owner also rejected an entrance lobby and a return hall as unnecessary.
+- **Consequences:** Rooms are no longer on a single axis, so "which room am I in" and "which rooms are next" become geometry and graph problems (SPEC-05a). Aligned doorways allow views two rooms deep, which is handled by progressive loading (ADR-010). Walls get thickness (0.3 m) and paintings hang 0.05 m off the wall face, fixing the frame flicker and the bleed-through between back-to-back paintings.
+
+### ADR-010 — Progressive loading instead of neighbours-only lazy loading
+- **Context:** The M map view shows all rooms at once, click-to-fly can jump to any room, and aligned doorways show two rooms ahead, so neighbours-only lazy loading would show empty rooms.
+- **Decision:** Load all six rooms, in priority order: current room, its neighbours, then the rest (breadth-first over the doorway graph), at most 2 requests at a time; click-to-fly moves its target to the front.
+- **Consequences:** 6 API requests per visit (well under AIC's 60 per minute per IP), about 75–100 textures at 400 px (roughly 5–8 MB download, about 100 MB of GPU memory, fine for a laptop). The fast start of lazy loading is kept, because the current room still loads first.
+
 ## 7. Technologies
 
 | Tech | Version | Purpose |
