@@ -1,6 +1,5 @@
-// v1's CENTURIES data, copied as-is from the v1.0-2d-timeline tag (ADR-007), plus an `id`.
-// Known issue carried over from v1: the Renaissance and Rococo `dates` labels don't match
-// their `endYear` / query range. Don't "fix" them here without a spec.
+// v1's CENTURIES data from the v1.0-2d-timeline tag (ADR-007), plus an `id`.
+// `dates` follows v1's format but is corrected to match startYear / endYear (BUG-02).
 
 /**
  * @typedef {object} Era
@@ -17,7 +16,7 @@ export const ERAS = Object.freeze([
   {
     id: "renaissance",
     label: "Renaissance",
-    dates: "1400 - 1600",
+    dates: "1400 - 1499",
     startYear: 1400,
     endYear: 1499,
     url: "https://api.artic.edu/api/v1/artworks/search?params=%7B%22query%22%3A%7B%22range%22%3A%7B%22date_start%22%3A%7B%22gte%22%3A1400%2C%22lte%22%3A1499%7D%7D%7D%7D&fields=id,title,date_start,artist_title,image_id&limit=20"
@@ -25,7 +24,7 @@ export const ERAS = Object.freeze([
   {
     id: "baroque",
     label: "Baroque",
-    dates: "1600 - 1700",
+    dates: "1600 - 1699",
     startYear: 1600,
     endYear: 1699,
     url: "https://api.artic.edu/api/v1/artworks/search?params=%7B%22query%22%3A%7B%22range%22%3A%7B%22date_start%22%3A%7B%22gte%22%3A1600%2C%22lte%22%3A1699%7D%7D%7D%7D&fields=id,title,date_start,artist_title,image_id&limit=20"
@@ -33,7 +32,7 @@ export const ERAS = Object.freeze([
   {
     id: "rococo",
     label: "Rococo",
-    dates: "1700 - 1780",
+    dates: "1700 - 1799",
     startYear: 1700,
     endYear: 1799,
     url: "https://api.artic.edu/api/v1/artworks/search?params=%7B%22query%22%3A%7B%22range%22%3A%7B%22date_start%22%3A%7B%22gte%22%3A1700%2C%22lte%22%3A1799%7D%7D%7D%7D&fields=id,title,date_start,artist_title,image_id&limit=20"
@@ -41,7 +40,7 @@ export const ERAS = Object.freeze([
   {
     id: "romanticism",
     label: "Romanticism",
-    dates: "1800 - 1850",
+    dates: "1800 - 1849",
     startYear: 1800,
     endYear: 1849,
     url: "https://api.artic.edu/api/v1/artworks/search?params=%7B%22query%22%3A%7B%22range%22%3A%7B%22date_start%22%3A%7B%22gte%22%3A1800%2C%22lte%22%3A1849%7D%7D%7D%7D&fields=id,title,date_start,artist_title,image_id&limit=20"
