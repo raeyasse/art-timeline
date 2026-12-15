@@ -5,18 +5,22 @@ import { Euler } from "three";
 import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
 import { velocityFromKeys, stepPosition } from "../core/movement.js";
 import { resolveMovement } from "../core/collision.js";
+import { COLLISION_PADDING } from "../core/floor-plan.js";
 
 const MOVEMENT_CODES = new Set([
   "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
 ]);
 const YAW_ORDER = "YXZ";
+const VISITOR_RADIUS = 0.35;
+/** Walls are passed as centerlines, so the radius includes half the wall thickness. */
+const COLLISION_RADIUS = VISITOR_RADIUS + COLLISION_PADDING;
 
 /**
  * Pointer-lock look plus collision-checked WASD/arrow movement on the XZ plane.
  * Movement only happens while the pointer is locked.
  * @param {import("three").PerspectiveCamera} camera Camera to move (its y stays at eye height).
  * @param {HTMLCanvasElement} canvas Renderer canvas (pointer lock target).
- * @param {Array<{start:{x:number,z:number}, end:{x:number,z:number}}>} walls Wall segments from roomLayout().
+ * @param {Array<{start:{x:number,z:number}, end:{x:number,z:number}}>} walls Wall centerlines from collisionWalls().
  * @param {{onLockChange:(locked:boolean) => void}} callbacks Notified when the pointer locks or unlocks.
  * @returns {{requestLock:() => void, update:(dt:number) => void, dispose:() => void}}
  */
@@ -58,7 +62,7 @@ export function createControls(camera, canvas, walls, { onLockChange }) {
     view.setFromQuaternion(camera.quaternion, YAW_ORDER);
     const velocity = velocityFromKeys(keys, view.y);
     const target = stepPosition(camera.position, velocity, dt);
-    const resolved = resolveMovement(camera.position, target, walls);
+    const resolved = resolveMovement(camera.position, target, walls, COLLISION_RADIUS);
     camera.position.x = resolved.x;
     camera.position.z = resolved.z;
   }

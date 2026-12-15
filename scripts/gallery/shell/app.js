@@ -1,11 +1,13 @@
 // Gallery shell entry: wires scene, rooms, paintings, controls and HUD, and runs the
 // render loop (SPEC-02 behavior 9). Loaded by main.js with a dynamic import.
 // SPEC-04b: per-room API errors with Retry, and pause/resume for Exit and re-entry.
+// SPEC-05c: six-room floor plan and progressive loading (ADR-010).
 
 import { fetchEraArtworks } from "../core/aic-api.js";
 import { ERAS } from "../core/eras.js";
-import { roomLayout } from "../core/layout.js";
-import { clampDt, roomIndexAt, roomsInRange } from "../core/rooms-state.js";
+import { collisionWalls, neighbours, roomIndexAt, ROOMS, slotCapacity, spawnPoint } from "../core/floor-plan.js";
+import { loadOrder, prioritize } from "../core/load-queue.js";
+import { clampDt } from "../core/rooms-state.js";
 import { createScene } from "./scene.js";
 import { createRooms } from "./rooms.js";
 import { createPaintings } from "./paintings.js";
@@ -15,6 +17,7 @@ import { createZoom } from "./zoom.js";
 
 const MS_PER_SECOND = 1000;
 const NO_ROOM = -1;
+const MAX_CONCURRENT_FETCHES = 2;
 const ROOM_FETCHING = "fetching";
 const ROOM_LOADED = "loaded";
 const ROOM_FAILED = "failed";
@@ -37,19 +40,19 @@ async function createStats(root) {
  * @param {HTMLElement} root The #gallery-root element (already visible).
  * @param {{debug?:boolean, onExit?:() => void}} [options] `debug` shows the stats.js panel;
  *   `onExit` runs after the visitor clicks "← Exit" (the gallery is already paused).
- * @returns {Promise<{pause:() => void, resume:() => void}>} `pause` releases pointer lock and
- *   stops the render loop; `resume` restarts it with the visitor where they were.
+ * @returns {Promise<{pause:() => void, resume:() => void, requestRoomFirst:(index:number) => void}>}
+ *   `pause` releases pointer lock and stops the render loop; `resume` restarts it with the visitor
+ *   where they were; `requestRoomFirst` moves a room that isn't loaded yet to the front of the queue.
  */
 export async function startGallery(root, { debug = false, onExit = () => {} } = {}) {
-  const layout = roomLayout(ERAS.length);
-  const view = createScene(root.querySelector("#gallery-canvas"), layout.rooms);
-  createRooms(view.scene, layout, ERAS);
+  const view = createScene(root.querySelector("#gallery-canvas"), ROOMS, spawnPoint());
+  const rooms = createRooms(view.scene, ERAS);
 
   const hud = createHud(root.querySelector("#gallery-hud"), root.querySelector("#gallery-crosshair"), {
     onStart: () => controls.requestLock(),
     onExit: handleExit,
   });
-  const controls = createControls(view.camera, view.renderer.domElement, layout.walls, {
+  const controls = createControls(view.camera, view.renderer.domElement, collisionWalls(), {
     onLockChange: hud.setLocked,
   });
   view.renderer.domElement.addEventListener("click", () => {
@@ -61,6 +64,7 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
   const updateLoading = () => hud.setLoading(fetchingRooms + paintingRoomsLoading > 0);
   const paintings = createPaintings(view.scene, ERAS, {
     eraCache,
+    pickBlockers: rooms.wallMeshes,
     onLoadingChange: (loadingRooms) => {
       paintingRoomsLoading = loadingRooms;
       updateLoading();
@@ -71,20 +75,27 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
     root, camera: view.camera, canvas, paintings, detailCache, requestLock: controls.requestLock,
   });
 
-  /** Room index → ROOM_FETCHING | ROOM_LOADED | ROOM_FAILED. */
+  /** Room index → ROOM_FETCHING | ROOM_LOADED | ROOM_FAILED; no entry while still queued. */
   const roomStatus = new Map();
+  /** Rooms not requested yet, in loading order. */
+  let pendingRooms = [];
+
+  /** Start requests from the front of the queue, at most MAX_CONCURRENT_FETCHES at a time. */
+  function fetchNextRooms() {
+    while (fetchingRooms < MAX_CONCURRENT_FETCHES && pendingRooms.length > 0) {
+      fetchRoom(pendingRooms.shift());
+    }
+    updateLoading();
+  }
 
   /**
    * Fetch a room's artworks (one request per room, shared with paintings.js through
    * eraCache), then hang them. A failure shows an error chip whose Retry fetches again.
    */
-  function requestRoom(index) {
-    if (roomStatus.has(index)) return;
+  function fetchRoom(index) {
     roomStatus.set(index, ROOM_FETCHING);
-    hud.clearRoomError(index);
     fetchingRooms += 1;
-    updateLoading();
-    fetchEraArtworks(ERAS[index], { cache: eraCache }).then(
+    fetchEraArtworks(ERAS[index], { cache: eraCache, max: slotCapacity(index) }).then(
       () => {
         roomStatus.set(index, ROOM_LOADED);
         paintings.loadRoom(index);
@@ -101,22 +112,37 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
 
   function finishFetch() {
     fetchingRooms -= 1;
-    updateLoading();
+    fetchNextRooms();
+  }
+
+  /** Load a queued room next. Rooms already requested (loading, loaded or failed) are left alone. */
+  function requestRoomFirst(index) {
+    if (roomStatus.has(index)) return;
+    pendingRooms = prioritize(pendingRooms, index);
+    fetchNextRooms();
   }
 
   function retryRoom(index) {
     if (roomStatus.get(index) !== ROOM_FAILED) return;
+    hud.clearRoomError(index);
     roomStatus.delete(index);
-    requestRoom(index);
+    requestRoomFirst(index);
+  }
+
+  /** Re-order the rooms still to be requested, nearest to `index` first. */
+  function queueRoomsFrom(index) {
+    pendingRooms = loadOrder(index, ROOMS.length, neighbours).filter((i) => !roomStatus.has(i));
+    fetchNextRooms();
   }
 
   let currentRoom = NO_ROOM;
+  /** Follow the visitor; inside a doorway (null) the last room stays current. */
   function trackRoom() {
-    const index = roomIndexAt(view.camera.position.z, ERAS.length);
-    if (index === currentRoom) return;
+    const index = roomIndexAt(view.camera.position.x, view.camera.position.z);
+    if (index === null || index === currentRoom) return;
     currentRoom = index;
-    hud.setRoom(index, ERAS.length, ERAS[index].label);
-    roomsInRange(index, ERAS.length).forEach(requestRoom);
+    hud.setRoom(index, ROOMS.length, ERAS[index].label);
+    queueRoomsFrom(index);
   }
 
   let running = true;
@@ -152,5 +178,5 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
 
   if (debug) stats = await createStats(root);
   if (running) resume();
-  return { pause, resume };
+  return { pause, resume, requestRoomFirst };
 }
