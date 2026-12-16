@@ -27,6 +27,10 @@ IDs are referenced by specs (`docs/specs/`) and tests (`docs/test-plan.md`).
 | FR-19 | A corner map (top-left) shows the floor plan, the current room, and the visitor's position and facing direction. | Must |
 | FR-20 | Pressing M shows a bird's-eye view of the whole gallery with each room's era, years and description; M or Esc returns. | Must |
 | FR-21 | In the bird's-eye view, clicking a room moves the visitor into that room. | Should |
+| FR-22 | Rooms have classic gallery millwork: baseboard, wainscot with panels, chair rail, picture rail, crown molding, door casings and stone thresholds, with herringbone parquet floors. | Should |
+| FR-23 | Each room is lit softly by a laylight, with a brass picture light and a soft glow above every painting; no harsh hotspots. | Should |
+| FR-24 | Paintings hang in molded gilt frames styled per era; works on paper get a cream mat. | Should |
+| FR-25 | Each era room has its own wall colour. | Should |
 
 ## 2. Non-functional requirements
 
@@ -34,7 +38,7 @@ IDs are referenced by specs (`docs/specs/`) and tests (`docs/test-plan.md`).
 |---|---|---|
 | NFR-1 | Performance | ≥ 50 fps average on a mid-range laptop (integrated GPU) while walking a fully loaded room, measured with stats.js. |
 | NFR-2 | Performance | First room is walkable (geometry visible) within 3 s on broadband; paintings stream in afterward. |
-| NFR-3 | Efficiency | ≤ 12 textures per room at ≤ 400 px wide on walls; zoom loads one 843 px image. |
+| NFR-3 | Efficiency | ≤ 16 textures per room at ≤ 400 px wide on walls (room capacity from SPEC-05a, 82 total); zoom loads one 843 px image. *(v2; was ≤ 12)* |
 | NFR-4 | API etiquette | ≤ 1 API search request per room per session (cached); never more than 10 requests/min in normal use. |
 | NFR-5 | Security | No API string is inserted into the DOM as HTML without escaping or sanitizing (see `security.md`). |
 | NFR-6 | Maintainability | All pure logic (API mapping, layout, collision, movement) lives in DOM-free / Three-free ES modules with unit tests. |
@@ -121,6 +125,9 @@ As a phone user, I want to be told the 3D gallery is desktop-only so that I don'
 | FR-15 | `load-queue.test.js` + Network tab check (SPEC-05c AC4) |
 | FR-19 | `map-projection.test.js` + SPEC-06 AC2 |
 | FR-20, FR-21 | `map-view-math.test.js` + SPEC-07 AC2–AC4 |
+| FR-22, FR-25 | `era-style.test.js`, `millwork.test.js` + SPEC-08a AC2–AC4 |
+| FR-23 | SPEC-08b AC2–AC4 |
+| FR-24 | `frame-profiles.test.js` + SPEC-08c AC2–AC4 |
 | NFR-9 | MT-12 |
 
 (MT-xx = manual test cases in `docs/test-plan.md`.)
