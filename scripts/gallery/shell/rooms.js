@@ -143,15 +143,16 @@ function addLabels(group, geometry, labelMaterials) {
  * Build all room surfaces and era labels and add them to the scene.
  * @param {import("three").Scene} scene Target scene.
  * @param {ReadonlyArray<{label:string, dates:string}>} eras One entry per room (ERAS).
- * @returns {{wallMeshes:Mesh[], dispose:() => void}} `wallMeshes` are the walls and lintels, each
- *   with `userData.painting` = null, for createPaintings' `pickBlockers`.
+ * @returns {{wallMeshes:Mesh[], setCeilingOpacity:(opacity:number) => void, dispose:() => void}}
+ *   `wallMeshes` are the walls and lintels, each with `userData.painting` = null, for
+ *   createPaintings' `pickBlockers`; `setCeilingOpacity` fades every ceiling (0 hides them).
  */
 export function createRooms(scene, eras) {
   const group = new Group();
   const plane = new PlaneGeometry(1, 1);
   const box = new BoxGeometry(1, 1, 1);
   const floorMaterial = new MeshLambertMaterial({ color: FLOOR_COLOR });
-  const ceilingMaterial = new MeshLambertMaterial({ color: CEILING_COLOR });
+  const ceilingMaterial = new MeshLambertMaterial({ color: CEILING_COLOR, transparent: true });
   const wallMaterial = new MeshLambertMaterial({ color: WALL_COLOR });
   const labelTextures = eras.map(createLabelTexture);
   const labelMaterials = labelTextures.map((map) => new MeshBasicMaterial({ map }));
@@ -161,6 +162,12 @@ export function createRooms(scene, eras) {
   addLabels(group, plane, labelMaterials);
   scene.add(group);
 
+  /** All ceilings share one material, so they fade together. */
+  function setCeilingOpacity(opacity) {
+    ceilingMaterial.opacity = opacity;
+    ceilingMaterial.visible = opacity > 0;
+  }
+
   function dispose() {
     scene.remove(group);
     plane.dispose();
@@ -169,5 +176,5 @@ export function createRooms(scene, eras) {
     labelTextures.forEach((t) => t.dispose());
   }
 
-  return { wallMeshes, dispose };
+  return { wallMeshes, setCeilingOpacity, dispose };
 }
