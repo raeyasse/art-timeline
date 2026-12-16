@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { headingDegrees, horizontalFovDegrees, mapSize, planBounds, toMap, wedgePath } from "../scripts/gallery/core/map-projection.js";
+import { headingDegrees, horizontalFovDegrees, mapSize, planBounds, toMap, visibleConePolygon } from "../scripts/gallery/core/map-projection.js";
 import { ROOMS } from "../scripts/gallery/core/floor-plan.js";
 
 const BOUNDS = { minX: -10, maxX: 10, minZ: -5, maxZ: 5 };
@@ -79,16 +79,63 @@ test("horizontalFovDegrees grows with aspect and stays below 180°", () => {
   assert.ok(horizontalFovDegrees(75, 100) < 180);
 });
 
-test("wedgePath: a 90° wedge of length 10 points up with its corners at ±45°", () => {
-  const half = 10 * Math.sin(Math.PI / 4);
-  const tip = 10 * Math.cos(Math.PI / 4);
-  const expected = `M0 0 L${-half.toFixed(2)} ${(-tip).toFixed(2)} A10 10 0 0 1 ${half.toFixed(2)} ${(-tip).toFixed(2)} Z`;
-  assert.equal(wedgePath(10, 90), expected);
+const ORIGIN = { x: 0, z: 0 };
+const FOV = Math.PI / 2;
+const LENGTH = 8;
+const WALL_AHEAD = { start: { x: -20, z: -3 }, end: { x: 20, z: -3 } };
+const near = (a, b) => Math.abs(a - b) < 1e-9;
+const distance = (point) => Math.hypot(point.x - ORIGIN.x, point.z - ORIGIN.z);
+
+test("visibleConePolygon with no walls is the full wedge on an arc of the given length", () => {
+  const points = visibleConePolygon(ORIGIN, 0, FOV, LENGTH, []);
+  assert.equal(points.length, 33);
+  for (const point of points) assert.ok(near(distance(point), LENGTH));
+  assert.ok(near(points[16].x, 0) && near(points[16].z, -LENGTH));
+  assert.ok(near(points[0].x, LENGTH * Math.sin(Math.PI / 4)) && near(points[0].z, -LENGTH * Math.cos(Math.PI / 4)));
+  assert.ok(near(points[32].x, -points[0].x) && near(points[32].z, points[0].z));
 });
 
-test("wedgePath: the arc flag is small below 180° and a wide FOV is clamped", () => {
-  assert.match(wedgePath(30, 100), /A30 30 0 0 1 /);
-  const wide = wedgePath(30, 250);
-  assert.match(wide, /A30 30 0 0 1 /);
-  assert.ok(!wide.includes("NaN"));
+test("visibleConePolygon always returns rays + 1 points", () => {
+  for (const rays of [1, 8, 32, 64]) {
+    assert.equal(visibleConePolygon(ORIGIN, 1.2, FOV, LENGTH, [WALL_AHEAD], rays).length, rays + 1);
+  }
+});
+
+test("visibleConePolygon: a wall in front clips the middle of the cone", () => {
+  const points = visibleConePolygon(ORIGIN, 0, FOV, LENGTH, [WALL_AHEAD]);
+  assert.ok(near(points[16].z, -3) && near(points[16].x, 0));
+  for (const point of points) assert.ok(point.z >= -3 - 1e-9 || near(point.z, -3));
+  assert.ok(points.every((point) => distance(point) <= LENGTH + 1e-9));
+});
+
+test("visibleConePolygon: a wall that is too far away does not clip", () => {
+  const far = { start: { x: -20, z: -12 }, end: { x: 20, z: -12 } };
+  const points = visibleConePolygon(ORIGIN, 0, FOV, LENGTH, [far]);
+  for (const point of points) assert.ok(near(distance(point), LENGTH));
+});
+
+test("visibleConePolygon: a doorway gap lets rays pass while the wall clips the rest", () => {
+  const walls = [
+    { start: { x: -20, z: -3 }, end: { x: -1, z: -3 } },
+    { start: { x: 1, z: -3 }, end: { x: 20, z: -3 } },
+  ];
+  const points = visibleConePolygon(ORIGIN, 0, FOV, LENGTH, walls);
+  assert.ok(near(distance(points[16]), LENGTH));
+  assert.ok(distance(points[0]) < LENGTH);
+});
+
+test("visibleConePolygon rotates with yaw (π/2 faces west, −x)", () => {
+  const points = visibleConePolygon(ORIGIN, Math.PI / 2, FOV, LENGTH, []);
+  assert.ok(near(points[16].x, -LENGTH) && near(points[16].z, 0));
+});
+
+test("visibleConePolygon starts from the given position", () => {
+  const points = visibleConePolygon({ x: 5, z: 5 }, 0, FOV, LENGTH, []);
+  assert.ok(near(points[16].x, 5) && near(points[16].z, 5 - LENGTH));
+});
+
+test("visibleConePolygon: a wall parallel to a ray never produces NaN", () => {
+  const along = { start: { x: 0, z: 0 }, end: { x: 0, z: -10 } };
+  const points = visibleConePolygon(ORIGIN, 0, FOV, LENGTH, [along]);
+  for (const point of points) assert.ok(Number.isFinite(point.x) && Number.isFinite(point.z));
 });

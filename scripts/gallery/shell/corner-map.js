@@ -2,13 +2,17 @@
 // highlighted and a "location with view cone" marker for the visitor. The SVG is built once; per frame only
 // attributes change (no DOM creation).
 
-import { headingDegrees, horizontalFovDegrees, mapSize, planBounds, toMap, wedgePath } from "../core/map-projection.js";
+import { collisionWalls } from "../core/floor-plan.js";
+import {
+  headingDegrees, horizontalFovDegrees, mapSize, planBounds, toMap, visibleConePolygon,
+} from "../core/map-projection.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const MAP_WIDTH = 180;
 const MAP_PADDING = 6;
 const DOT_RADIUS = 5;
-const CONE_LENGTH = 30;
+const CONE_LENGTH_METERS = 8;
+const DEGREES_TO_RADIANS = Math.PI / 180;
 const CONE_START_OPACITY = 0.55;
 const CONE_GRADIENT_ID = "gallery-map-cone-gradient";
 const CURRENT_CLASS = "gallery-map-room is-current";
@@ -58,8 +62,12 @@ export function createCornerMap(container, rooms, doorways, camera) {
     const end = toMap({ x: door.center.x + along.x, z: door.center.z + along.z }, bounds, size, MAP_PADDING);
     return svgElement("line", { class: "gallery-map-door", x1: start.x, y1: start.y, x2: end.x, y2: end.y });
   });
-  const gradient = svgElement("linearGradient", {
-    id: CONE_GRADIENT_ID, gradientUnits: "userSpaceOnUse", x1: 0, y1: 0, x2: 0, y2: -CONE_LENGTH,
+  const walls = collisionWalls();
+  const origin = toMap({ x: 0, z: 0 }, bounds, size, MAP_PADDING);
+  const oneMeter = toMap({ x: 1, z: 0 }, bounds, size, MAP_PADDING);
+  const coneRadius = (oneMeter.x - origin.x) * CONE_LENGTH_METERS;
+  const gradient = svgElement("radialGradient", {
+    id: CONE_GRADIENT_ID, gradientUnits: "userSpaceOnUse", cx: 0, cy: 0, r: coneRadius,
   });
   gradient.append(
     svgElement("stop", { class: "gallery-map-cone-stop", offset: 0, "stop-opacity": CONE_START_OPACITY }),
@@ -69,22 +77,36 @@ export function createCornerMap(container, rooms, doorways, camera) {
   defs.append(gradient);
   const cone = svgElement("path", { class: "gallery-map-cone", fill: `url(#${CONE_GRADIENT_ID})` });
   const visitor = svgElement("g", { class: "gallery-map-visitor" });
-  visitor.append(cone, svgElement("circle", { class: "gallery-map-dot", r: DOT_RADIUS }));
-  svg.append(defs, ...roomShapes, ...doorShapes, visitor);
+  visitor.append(svgElement("circle", { class: "gallery-map-dot", r: DOT_RADIUS }));
+  svg.append(defs, ...roomShapes, ...doorShapes, cone, visitor);
   wrapper.append(svg);
   container.append(wrapper);
-
-  /** Redraw the cone for the camera's current horizontal field of view. */
-  function updateCone() {
-    cone.setAttribute("d", wedgePath(CONE_LENGTH, horizontalFovDegrees(camera.fov, camera.aspect)));
-  }
-  updateCone();
-  window.addEventListener("resize", updateCone);
 
   let shownRoom = NO_ROOM;
   let lastX = NaN;
   let lastY = NaN;
   let lastHeading = NaN;
+  let lastWorld = { x: 0, z: 0, yaw: 0 };
+
+  /** Rebuild the cone from what the visitor can see: rays stop at walls, doorways let them through. */
+  function redrawCone() {
+    const { x, z, yaw } = lastWorld;
+    const fov = horizontalFovDegrees(camera.fov, camera.aspect) * DEGREES_TO_RADIANS;
+    const points = visibleConePolygon({ x, z }, yaw, fov, CONE_LENGTH_METERS, walls);
+    const apex = toMap({ x, z }, bounds, size, MAP_PADDING);
+    const path = points.map((point) => {
+      const projected = toMap(point, bounds, size, MAP_PADDING);
+      return `L${roundPixels(projected.x)} ${roundPixels(projected.y)}`;
+    });
+    cone.setAttribute("d", `M${roundPixels(apex.x)} ${roundPixels(apex.y)} ${path.join(" ")} Z`);
+    gradient.setAttribute("cx", roundPixels(apex.x));
+    gradient.setAttribute("cy", roundPixels(apex.y));
+  }
+
+  const handleResize = () => {
+    if (!Number.isNaN(lastX)) redrawCone();
+  };
+  window.addEventListener("resize", handleResize);
 
   /** Move the visitor marker and highlight the current room; writes only what changed. */
   function update(x, z, yaw, roomIndex) {
@@ -96,7 +118,9 @@ export function createCornerMap(container, rooms, doorways, camera) {
       lastX = mapX;
       lastY = mapY;
       lastHeading = heading;
-      visitor.setAttribute("transform", `translate(${mapX} ${mapY}) rotate(${heading})`);
+      lastWorld = { x, z, yaw };
+      visitor.setAttribute("transform", `translate(${mapX} ${mapY})`);
+      redrawCone();
     }
     if (roomIndex !== shownRoom && roomIndex >= 0 && roomIndex < roomShapes.length) {
       roomShapes[shownRoom]?.setAttribute("class", ROOM_CLASS);
@@ -111,7 +135,7 @@ export function createCornerMap(container, rooms, doorways, camera) {
   }
 
   function dispose() {
-    window.removeEventListener("resize", updateCone);
+    window.removeEventListener("resize", handleResize);
     wrapper.remove();
   }
 
