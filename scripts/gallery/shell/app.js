@@ -5,7 +5,7 @@
 
 import { fetchEraArtworks } from "../core/aic-api.js";
 import { ERAS } from "../core/eras.js";
-import { collisionWalls, neighbours, roomIndexAt, ROOMS, slotCapacity, spawnPoint } from "../core/floor-plan.js";
+import { collisionWalls, DOORWAYS, neighbours, roomIndexAt, ROOMS, slotCapacity, spawnPoint } from "../core/floor-plan.js";
 import { loadOrder, prioritize } from "../core/load-queue.js";
 import { clampDt } from "../core/rooms-state.js";
 import { createScene } from "./scene.js";
@@ -13,6 +13,7 @@ import { createRooms } from "./rooms.js";
 import { createPaintings } from "./paintings.js";
 import { createControls } from "./controls.js";
 import { createHud } from "./hud.js";
+import { createCornerMap } from "./corner-map.js";
 import { createZoom } from "./zoom.js";
 
 const MS_PER_SECOND = 1000;
@@ -31,6 +32,10 @@ export const detailCache = new Map();
 async function createStats(root) {
   const { default: Stats } = await import("three/addons/libs/stats.module.js");
   const stats = new Stats();
+  stats.dom.style.top = "auto";
+  stats.dom.style.left = "auto";
+  stats.dom.style.bottom = "0";
+  stats.dom.style.right = "0";
   root.appendChild(stats.dom);
   return stats;
 }
@@ -52,6 +57,7 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
     onStart: () => controls.requestLock(),
     onExit: handleExit,
   });
+  const cornerMap = createCornerMap(root.querySelector("#gallery-hud"), ROOMS, DOORWAYS);
   const controls = createControls(view.camera, view.renderer.domElement, collisionWalls(), {
     onLockChange: hud.setLocked,
   });
@@ -154,6 +160,8 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
     if (!zoom.isActive()) controls.update(dt);
     zoom.update(dt);
     trackRoom();
+    cornerMap.setHidden(zoom.isActive());
+    cornerMap.update(view.camera.position.x, view.camera.position.z, controls.getYaw(), currentRoom);
     view.renderer.render(view.scene, view.camera);
     stats?.update();
   }
