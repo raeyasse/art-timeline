@@ -1,20 +1,34 @@
 // Bird's-eye map view (SPEC-07, FR-20, FR-21): M lifts the camera above the gallery, every room
-// gets an era label, and clicking a room flies there. Camera math is in core/map-view-math.js.
+// gets an era label inlaid on its floor, and clicking a room flies there. A caption bar describes
+// the hovered or keyboard-focused room. Camera math is in core/map-view-math.js.
 // States: closed → opening → open → closing | flying → closed.
 // All text is set with textContent only.
 
 import { Euler, Plane, Raycaster, Vector2, Vector3 } from "three";
 import { roomIndexAt, ROOMS } from "../core/floor-plan.js";
-import { ceilingOpacity, flightPath, lerpView, overviewPose, roomEntryPose } from "../core/map-view-math.js";
+import {
+  ceilingOpacity,
+  flightPath,
+  labelScale,
+  lerpView,
+  overviewPose,
+  roomEntryPose,
+  visibleFloor,
+} from "../core/map-view-math.js";
 
 const FLIGHT_DURATION = 1.2;
 const LOOKING_DOWN = -Math.PI / 2;
 const YAW_ORDER = "YXZ";
 /** Step from a clicked wall face into the room that the face belongs to. */
 const WALL_HIT_OFFSET = 0.05;
+/** Pixels kept free below the plan for the hint and caption bar (see styles/map-view.css). */
+const BOTTOM_BAR_HEIGHT = 100;
 const MAP_KEY = "m";
 const ESCAPE_KEY = "Escape";
 const MAP_VIEW_CLASS = "is-map-view";
+const ACTIVE_LABEL_CLASS = "is-active";
+const DESCRIPTION_ID_PREFIX = "map-view-description-";
+const CAPTION_SEPARATOR = " · ";
 const HERE_TEXT = "You are here";
 const HINT_TEXT = "Click a room to go there · M to return";
 const CLOSED = "closed";
@@ -31,20 +45,22 @@ function createSpan(className, text) {
   return span;
 }
 
-/** One room's label: a button (so it also works from the keyboard) with a hidden "You are here". */
-function createLabel(era) {
+/**
+ * One room's label: a button (so it also works from the keyboard) with a hidden "You are here".
+ * `description` is a hidden element that gives screen readers the caption's text.
+ */
+function createLabel(era, index) {
   const button = document.createElement("button");
   button.type = "button";
   button.className = "map-view-label";
   const here = createSpan("map-view-here", HERE_TEXT);
   here.hidden = true;
-  button.append(
-    here,
-    createSpan("map-view-era", era.label),
-    createSpan("map-view-dates", era.dates),
-    createSpan("map-view-description", era.description),
-  );
-  return { button, here };
+  button.append(createSpan("map-view-era", era.label), createSpan("map-view-dates", era.dates), here);
+  const description = createSpan("map-view-description", era.description);
+  description.id = DESCRIPTION_ID_PREFIX + index;
+  description.hidden = true;
+  button.setAttribute("aria-describedby", description.id);
+  return { button, here, description };
 }
 
 /**
@@ -81,6 +97,13 @@ export function createMapView({
   let path = null;
   let elapsed = 0;
   let overviewAspect = 0;
+  let overviewHeight = 0;
+  /** Visible floor of each room in the current overview. */
+  let floors = [];
+  /** Room shown in the caption bar, or null. */
+  let activeRoom = null;
+  const labelSize = { width: 0, height: 0 };
+  const floorSize = { width: 0, height: 0 };
 
   const layer = document.createElement("div");
   layer.className = "map-view";
@@ -89,11 +112,34 @@ export function createMapView({
   const hint = document.createElement("p");
   hint.className = "map-view-hint";
   hint.textContent = HINT_TEXT;
-  layer.append(...labels.map(({ button }) => button), hint);
+  const caption = document.createElement("p");
+  caption.className = "map-view-caption";
+  caption.setAttribute("aria-hidden", "true");
+  caption.hidden = true;
+  layer.append(...labels.flatMap(({ button, description }) => [button, description]), caption, hint);
   container.append(layer);
+
+  /** Describe a room in the caption bar and brighten its label; null clears both. */
+  function setActiveRoom(index) {
+    if (index === activeRoom) return;
+    if (activeRoom !== null) labels[activeRoom].button.classList.remove(ACTIVE_LABEL_CLASS);
+    activeRoom = index;
+    caption.hidden = index === null;
+    if (index === null) return;
+    const { label, dates, description } = eras[index];
+    caption.textContent = [label, dates, description].join(CAPTION_SEPARATOR);
+    labels[index].button.classList.add(ACTIVE_LABEL_CLASS);
+  }
+
+  /** Room whose label has keyboard focus, or null. */
+  function focusedRoom() {
+    const index = labels.findIndex(({ button }) => button === document.activeElement);
+    return index === -1 ? null : index;
+  }
 
   function setState(nextState) {
     state = nextState;
+    if (state !== OPEN) setActiveRoom(null);
     layer.hidden = state !== OPEN;
     root.classList.toggle(MAP_VIEW_CLASS, state !== CLOSED);
   }
@@ -114,7 +160,9 @@ export function createMapView({
 
   function overviewView() {
     overviewAspect = camera.aspect;
-    const { position } = overviewPose(ROOMS, camera.fov, camera.aspect);
+    overviewHeight = canvas.clientHeight;
+    const { position } = overviewPose(ROOMS, camera.fov, camera.aspect, BOTTOM_BAR_HEIGHT / overviewHeight);
+    floors = ROOMS.map((room) => visibleFloor(room, position));
     return { position, yaw: 0, pitch: LOOKING_DOWN };
   }
 
@@ -168,20 +216,32 @@ export function createMapView({
     if (t >= 1) setState(OPEN);
   }
 
-  /** Move each label to its room's center on screen. */
+  /**
+   * Center each label on its room's visible floor, scaled to fit it. The camera looks straight
+   * down with north up, so two opposite corners give the floor's rectangle on screen.
+   */
   function placeLabels() {
     camera.updateMatrixWorld();
+    const { clientWidth, clientHeight } = canvas;
     labels.forEach(({ button }, index) => {
-      const { center } = ROOMS[index];
-      projected.set(center.x, 0, center.z).project(camera);
-      const x = ((projected.x + 1) / 2) * canvas.clientWidth;
-      const y = ((1 - projected.y) / 2) * canvas.clientHeight;
-      button.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+      const floor = floors[index];
+      projected.set(floor.minX, 0, floor.minZ).project(camera);
+      const left = ((projected.x + 1) / 2) * clientWidth;
+      const top = ((1 - projected.y) / 2) * clientHeight;
+      projected.set(floor.maxX, 0, floor.maxZ).project(camera);
+      floorSize.width = ((projected.x + 1) / 2) * clientWidth - left;
+      floorSize.height = ((1 - projected.y) / 2) * clientHeight - top;
+      labelSize.width = button.offsetWidth;
+      labelSize.height = button.offsetHeight;
+      const x = left + floorSize.width / 2;
+      const y = top + floorSize.height / 2;
+      const scale = labelScale(labelSize, floorSize);
+      button.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${scale})`;
     });
   }
 
-  /** Room under a click: the one a visible wall face belongs to, otherwise the floor's; or null. */
-  function roomAtClick(event) {
+  /** Room under the pointer: the one a visible wall face belongs to, otherwise the floor's; or null. */
+  function roomAtPointer(event) {
     pointer.set((event.offsetX / canvas.clientWidth) * 2 - 1, 1 - (event.offsetY / canvas.clientHeight) * 2);
     raycaster.setFromCamera(pointer, camera);
     const [hit] = raycaster.intersectObjects(wallMeshes, false);
@@ -195,9 +255,14 @@ export function createMapView({
 
   const handleCanvasClick = (event) => {
     if (state !== OPEN) return;
-    const index = roomAtClick(event);
+    const index = roomAtPointer(event);
     if (index !== null) flyToRoom(index);
   };
+  const handlePointerMove = (event) => {
+    if (state === OPEN) setActiveRoom(roomAtPointer(event) ?? focusedRoom());
+  };
+  /** The pointer or keyboard focus left a room: fall back to the focused one, if any. */
+  const handleLeave = () => setActiveRoom(focusedRoom());
   const handleKeyDown = (event) => {
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     const isMapKey = event.key.toLowerCase() === MAP_KEY;
@@ -210,8 +275,17 @@ export function createMapView({
     if (state === OPENING || state === OPEN) close();
   };
 
-  labels.forEach(({ button }, index) => button.addEventListener("click", () => flyToRoom(index)));
+  labels.forEach(({ button }, index) => {
+    const activate = () => setActiveRoom(index);
+    button.addEventListener("click", () => flyToRoom(index));
+    button.addEventListener("pointerenter", activate);
+    button.addEventListener("pointerleave", handleLeave);
+    button.addEventListener("focus", activate);
+    button.addEventListener("blur", handleLeave);
+  });
   canvas.addEventListener("click", handleCanvasClick);
+  canvas.addEventListener("pointermove", handlePointerMove);
+  canvas.addEventListener("pointerleave", handleLeave);
   document.addEventListener("keydown", handleKeyDown);
 
   /**
@@ -222,7 +296,7 @@ export function createMapView({
     if (state === CLOSED) return;
     if (state !== OPEN) stepFlight(dt);
     if (state !== OPEN) return;
-    if (camera.aspect !== overviewAspect) applyView(overviewView());
+    if (camera.aspect !== overviewAspect || canvas.clientHeight !== overviewHeight) applyView(overviewView());
     placeLabels();
   }
 
@@ -234,6 +308,8 @@ export function createMapView({
   function dispose() {
     cancel();
     canvas.removeEventListener("click", handleCanvasClick);
+    canvas.removeEventListener("pointermove", handlePointerMove);
+    canvas.removeEventListener("pointerleave", handleLeave);
     document.removeEventListener("keydown", handleKeyDown);
     layer.remove();
   }
