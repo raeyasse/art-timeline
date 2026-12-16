@@ -10,7 +10,7 @@ import {
 } from "three";
 import { mergeGeometries, toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { CEILING_HEIGHT, ROOMS } from "../core/floor-plan.js";
-import { floorLayouts, floorUv } from "../core/floors.js";
+import { floorUv } from "../core/floors.js";
 import {
   bandStops, casingPieces, doorLinings, mitered, overdoorPieces, panelQuads, profileLight, PROFILES, thresholds,
   trimRuns, wainscotPanels, wallBands, wallCores,
@@ -110,23 +110,19 @@ function roomPlane({ center, minX, maxX, minZ, maxZ }, y, rotationX) {
 }
 
 /** Floor of one room with the UVs of floorUv(). */
-function floorPlane(layout) {
-  const geometry = roomPlane(ROOMS[layout.roomIndex], 0, -Math.PI / 2);
+function floorPlane(room) {
+  const geometry = roomPlane(room, 0, -Math.PI / 2);
   const { position, uv } = geometry.attributes;
   for (let i = 0; i < position.count; i++) {
-    const { u, v } = floorUv(layout, position.getX(i), position.getZ(i));
+    const { u, v } = floorUv(room, position.getX(i), position.getZ(i));
     uv.setXY(i, u, v);
   }
   return geometry;
 }
 
-/**
- * Floors of all rooms with one pattern.
- * @param {"versailles"|"planks"} pattern VERSAILLES or PLANKS of core/floors.js.
- * @returns {import("three").BufferGeometry}
- */
-export function createFloorGeometry(pattern) {
-  return mergeGeometries(floorLayouts().filter((layout) => layout.pattern === pattern).map(floorPlane));
+/** Floors of all rooms. @returns {import("three").BufferGeometry} */
+export function createFloorGeometry() {
+  return mergeGeometries(ROOMS.map(floorPlane));
 }
 
 /** Ceilings of all rooms. @returns {import("three").BufferGeometry} */

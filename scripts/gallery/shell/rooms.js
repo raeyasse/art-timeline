@@ -20,7 +20,7 @@ import {
   ROOMS,
   WALL_THICKNESS,
 } from "../core/floor-plan.js";
-import { INSCRIPTION, inscriptionRects, PLANKS, VERSAILLES } from "../core/floors.js";
+import { INSCRIPTION, inscriptionRects } from "../core/floors.js";
 import { createLaylightGeometry, createLaylightSurroundGeometry } from "./lighting.js";
 import {
   createCeilingGeometry,
@@ -33,7 +33,7 @@ import {
   createWainscotPanels,
   createWallCoreGeometry,
 } from "./millwork.js";
-import { createInscriptionTexture, createPlankTexture, createVersaillesTexture } from "./textures.js";
+import { createInscriptionTexture, createVersaillesTexture } from "./textures.js";
 
 const WALL_ROUGHNESS = 0.9;
 const TRIM_ROUGHNESS = 0.6;
@@ -89,8 +89,7 @@ function addLintelBlockers(group, geometry, material) {
  */
 function createMaterials(eras, textures) {
   return {
-    versailles: new MeshStandardMaterial({ map: textures.versailles, roughness: FLOOR_ROUGHNESS }),
-    planks: new MeshStandardMaterial({ map: textures.planks, roughness: FLOOR_ROUGHNESS }),
+    floor: new MeshStandardMaterial({ map: textures.floor, roughness: FLOOR_ROUGHNESS }),
     inscription: new MeshStandardMaterial({
       map: textures.inscription, color: GILT_COLOR, metalness: GILT_METALNESS, roughness: GILT_ROUGHNESS,
       transparent: true, depthWrite: false,
@@ -124,8 +123,7 @@ function createInscriptionGeometry(eraCount) {
 /** Add the visible surfaces, merged so each material needs at most one draw call per room. */
 function addSurfaces(group, materials, eraCount) {
   group.add(
-    new Mesh(createFloorGeometry(VERSAILLES), materials.versailles),
-    new Mesh(createFloorGeometry(PLANKS), materials.planks),
+    new Mesh(createFloorGeometry(), materials.floor),
     new Mesh(createCeilingGeometry(), materials.ceiling),
     new Mesh(createLaylightGeometry(), materials.laylight),
     new Mesh(createLaylightSurroundGeometry(), materials.laylightSurround),
@@ -159,8 +157,7 @@ export function createRooms(scene, eras) {
   const box = new BoxGeometry(1, 1, 1);
   const blockerMaterial = new MeshBasicMaterial();
   const textures = {
-    versailles: createVersaillesTexture(),
-    planks: createPlankTexture(),
+    floor: createVersaillesTexture(),
     inscription: createInscriptionTexture(eras),
   };
   const materials = createMaterials(eras, textures);
