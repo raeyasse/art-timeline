@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { headingDegrees, mapSize, planBounds, toMap } from "../scripts/gallery/core/map-projection.js";
+import { headingDegrees, horizontalFovDegrees, mapSize, planBounds, toMap, wedgePath } from "../scripts/gallery/core/map-projection.js";
 import { ROOMS } from "../scripts/gallery/core/floor-plan.js";
 
 const BOUNDS = { minX: -10, maxX: 10, minZ: -5, maxZ: 5 };
@@ -64,4 +64,31 @@ test("headingDegrees stays within [0, 360) for any yaw", () => {
     const degrees = headingDegrees(yaw);
     assert.ok(degrees >= 0 && degrees < 360, `yaw ${yaw} gave ${degrees}`);
   }
+});
+
+test("horizontalFovDegrees: a square view keeps the vertical angle", () => {
+  assert.ok(Math.abs(horizontalFovDegrees(60, 1) - 60) < 1e-9);
+});
+
+test("horizontalFovDegrees: 16:9 at a 75° vertical FOV is about 107.5°", () => {
+  assert.ok(Math.abs(horizontalFovDegrees(75, 16 / 9) - 107.5) < 0.1);
+});
+
+test("horizontalFovDegrees grows with aspect and stays below 180°", () => {
+  assert.ok(horizontalFovDegrees(75, 2) > horizontalFovDegrees(75, 1));
+  assert.ok(horizontalFovDegrees(75, 100) < 180);
+});
+
+test("wedgePath: a 90° wedge of length 10 points up with its corners at ±45°", () => {
+  const half = 10 * Math.sin(Math.PI / 4);
+  const tip = 10 * Math.cos(Math.PI / 4);
+  const expected = `M0 0 L${-half.toFixed(2)} ${(-tip).toFixed(2)} A10 10 0 0 1 ${half.toFixed(2)} ${(-tip).toFixed(2)} Z`;
+  assert.equal(wedgePath(10, 90), expected);
+});
+
+test("wedgePath: the arc flag is small below 180° and a wide FOV is clamped", () => {
+  assert.match(wedgePath(30, 100), /A30 30 0 0 1 /);
+  const wide = wedgePath(30, 250);
+  assert.match(wide, /A30 30 0 0 1 /);
+  assert.ok(!wide.includes("NaN"));
 });

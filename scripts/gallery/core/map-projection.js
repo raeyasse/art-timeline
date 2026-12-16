@@ -64,3 +64,30 @@ export function headingDegrees(yaw) {
   const degrees = (-yaw * HALF_TURN_DEGREES) / Math.PI;
   return ((degrees % FULL_TURN_DEGREES) + FULL_TURN_DEGREES) % FULL_TURN_DEGREES;
 }
+
+const MAX_WEDGE_DEGREES = 170;
+const PATH_PRECISION = 2;
+
+/**
+ * Horizontal field of view of a perspective camera.
+ * @param {number} verticalFovDegrees Vertical FOV in degrees (three.js `camera.fov`).
+ * @param {number} aspect Width divided by height.
+ * @returns {number} Horizontal FOV in degrees, below 180.
+ */
+export function horizontalFovDegrees(verticalFovDegrees, aspect) {
+  const halfVertical = (verticalFovDegrees * Math.PI) / HALF_TURN_DEGREES / 2;
+  return (2 * Math.atan(Math.tan(halfVertical) * aspect) * HALF_TURN_DEGREES) / Math.PI;
+}
+
+/**
+ * SVG path of a view-cone wedge with its tip at (0, 0), pointing up (−y).
+ * @param {number} length Wedge length in pixels.
+ * @param {number} fovDegrees Angle of the wedge; clamped to 170° so the arc stays a minor arc.
+ * @returns {string} Path data (`d` attribute).
+ */
+export function wedgePath(length, fovDegrees) {
+  const half = (Math.min(fovDegrees, MAX_WEDGE_DEGREES) * Math.PI) / HALF_TURN_DEGREES / 2;
+  const x = (length * Math.sin(half)).toFixed(PATH_PRECISION);
+  const y = (-length * Math.cos(half)).toFixed(PATH_PRECISION);
+  return `M0 0 L-${x} ${y} A${length} ${length} 0 0 1 ${x} ${y} Z`;
+}
