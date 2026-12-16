@@ -1,10 +1,10 @@
-// Millwork of the gallery rooms (SPEC-08a, SPEC-09b, FR-22, FR-27): molding profiles, where they
-// run, wall finishes, wainscot panels, baked contact shadows, door casings and linings, thresholds
-// and the parquet pattern.
+// Millwork of the gallery rooms (SPEC-08a, SPEC-09b, SPEC-11, FR-22, FR-27, FR-32): molding
+// profiles, where they run, wall finishes, wainscot panels, baked contact shadows, door casings,
+// overdoor cornices and linings, and thresholds.
 // Pure numbers in meters, world coordinates; shell/millwork.js turns them into geometry.
 
 import {
-  CEILING_HEIGHT, collisionWalls, DOOR_HEIGHT, DOORWAYS, ROOMS, wallFaces, WALL_THICKNESS,
+  CEILING_HEIGHT, collisionWalls, DOOR_HEIGHT, DOOR_WIDTH, DOORWAYS, ROOMS, wallFaces, WALL_THICKNESS,
 } from "./floor-plan.js";
 
 const BASEBOARD_TOP = 0.16;
@@ -15,6 +15,16 @@ const ARCHITRAVE_TOP = 3.67;
 const CROWN_BOTTOM = 4.3;
 /** Width of a door casing, measured away from the opening. */
 export const CASING_WIDTH = 0.18;
+
+/** The overdoor starts this far inside the casing, which hides the joint. */
+const OVERDOOR_BOTTOM = DOOR_HEIGHT + CASING_WIDTH - 0.005;
+const OVERDOOR_TOP = 3.4;
+const OVERDOOR_BOARD_DEPTH = 0.02;
+/** The overdoor's board ends this far inside the casing's outer edge, so the two never flicker. */
+const OVERDOOR_BOARD_INSET = 0.003;
+const OVERDOOR_HALF_WIDTH = DOOR_WIDTH / 2 + CASING_WIDTH - OVERDOOR_BOARD_INSET - OVERDOOR_BOARD_DEPTH;
+/** How far the overdoor's side returns continue into the wall. */
+const OVERDOOR_RETURN_DEPTH = 0.05;
 
 /** Wall finishes change behind the middle of a rail, so the rail hides the joint. */
 const WAINSCOT_TOP = (CHAIR_RAIL_BOTTOM + CHAIR_RAIL_TOP) / 2;
@@ -83,9 +93,10 @@ const BOTH_SIDES = [1, -1];
 /**
  * A straight length of molding or wall. A profile point (x, y) at distance d along it is at
  * origin + x·out + y·across + d·along. The axes are unit vectors with along = out × across.
- * With `miterStart` / `miterEnd` that end is cut at 45°, see mitered().
+ * With `miterStart` / `miterEnd` that end is cut at 45°, see mitered(); `miterBy` names the profile
+ * coordinate the cut follows: "y" for joints in the wall's plane, "x" for outside corners.
  * @typedef {{origin:Point, out:Point, across:Point, along:Point, length:number,
- *   miterStart:boolean, miterEnd:boolean}} Piece
+ *   miterStart:boolean, miterEnd:boolean, miterBy:"x"|"y"}} Piece
  */
 /** An axis-aligned box. @typedef {{center:Point, size:Point}} Box */
 
@@ -105,7 +116,7 @@ function point(x, y) {
  * Molding cross-sections: closed outlines (last point joins the first), counter-clockwise, with
  * x = distance out from the wall face. For `casing`, y is the distance from the door opening;
  * for all others it is the height above the floor.
- * @type {Readonly<Record<"baseboard"|"chairRail"|"architrave"|"crown"|"casing", ReadonlyArray<ProfilePoint>>>}
+ * @type {Readonly<Record<"baseboard"|"chairRail"|"architrave"|"crown"|"casing"|"overdoor", ReadonlyArray<ProfilePoint>>>}
  */
 export const PROFILES = Object.freeze({
   baseboard: Object.freeze([
@@ -133,10 +144,16 @@ export const PROFILES = Object.freeze({
     ...arc(0.018, 0.13, 0.012, 0.02, -90, 0),
     point(0.035, 0.14), point(0.035, CASING_WIDTH), point(0, CASING_WIDTH),
   ]),
+  overdoor: Object.freeze([
+    point(0, OVERDOOR_BOTTOM), point(OVERDOOR_BOARD_DEPTH, OVERDOOR_BOTTOM), point(OVERDOOR_BOARD_DEPTH, 3.31),
+    point(0.026, 3.31), point(0.026, 3.322),
+    ...arc(0.06, 3.322, 0.03, 0.05, 180, 90),
+    point(0.07, 3.372), point(0.07, OVERDOOR_TOP), point(0, OVERDOOR_TOP),
+  ]),
 });
 
-function makePiece(origin, out, across, along, length, miterStart = false, miterEnd = false) {
-  return { origin, out, across, along, length, miterStart, miterEnd };
+function makePiece(origin, out, across, along, length, miterStart = false, miterEnd = false, miterBy = "y") {
+  return { origin, out, across, along, length, miterStart, miterEnd, miterBy };
 }
 
 /** The point `distance` from `origin` in direction `axis`. */
@@ -378,11 +395,38 @@ export function casingPieces(roomIndex) {
   return roomDoors(roomIndex).flatMap(doorCasing);
 }
 
+/** A cornice front above one side of a doorway, and the two returns that carry it back to the wall. */
+function doorOverdoor({ door, normal }) {
+  const center = doorFaceCenter(door, normal);
+  const along = runDirection(normal);
+  const against = { x: 0 - along.x, y: 0, z: 0 - along.z };
+  const intoWall = { x: 0 - normal.x, y: 0, z: 0 - normal.z };
+  const start = offset(center, along, -OVERDOOR_HALF_WIDTH);
+  const end = offset(center, along, OVERDOOR_HALF_WIDTH);
+  const startInWall = offset(start, intoWall, OVERDOOR_RETURN_DEPTH);
+  return [
+    makePiece(start, normal, UP, along, 2 * OVERDOOR_HALF_WIDTH, true, true, "x"),
+    makePiece(startInWall, against, UP, normal, OVERDOOR_RETURN_DEPTH, false, true, "x"),
+    makePiece(end, along, UP, intoWall, OVERDOOR_RETURN_DEPTH, true, false, "x"),
+  ];
+}
+
+/**
+ * Cornices above a room's side of each of its doorways; extrude PROFILES.overdoor along them.
+ * @param {number} roomIndex Room index, 0–5.
+ * @returns {Piece[]} Front, start return and end return per doorway.
+ * @throws {RangeError} If roomIndex is out of range.
+ */
+export function overdoorPieces(roomIndex) {
+  if (!ROOMS[roomIndex]) throw new RangeError(`Unknown roomIndex ${String(roomIndex)}`);
+  return roomDoors(roomIndex).flatMap(doorOverdoor);
+}
+
 /**
  * Cut the mitered ends of an extruded piece at 45°.
  * @param {{length:number, miterStart:boolean, miterEnd:boolean}} piece Piece being extruded.
  * @param {number} distance Distance of a vertex along the piece: 0 or piece.length.
- * @param {number} across The vertex's profile y.
+ * @param {number} across The vertex's profile coordinate named by the piece's `miterBy`.
  * @returns {number} The vertex's new distance along the piece.
  */
 export function mitered({ length, miterStart, miterEnd }, distance, across) {
@@ -445,29 +489,4 @@ export function thresholds() {
     axis, { x: center.x, y: (THRESHOLD_TOP + THRESHOLD_BOTTOM) / 2, z: center.z },
     width, THRESHOLD_TOP - THRESHOLD_BOTTOM, WALL_THICKNESS + 2 * THRESHOLD_OVERHANG,
   ));
-}
-
-/**
- * Herringbone planks of a square tile that repeats seamlessly. Units are plank widths. A plank
- * that crosses the right or bottom edge continues at the opposite edge.
- * @param {number} cells Tile size; a multiple of 2 × ratio.
- * @param {number} ratio Plank length / plank width.
- * @returns {{column:number, row:number, columns:number, rows:number}[]} Start cell (in the tile)
- *   and size of every plank.
- * @throws {RangeError} If the pattern would not repeat at that tile size.
- */
-export function parquetPlanks(cells, ratio) {
-  const period = 2 * ratio;
-  if (cells <= 0 || cells % period !== 0) {
-    throw new RangeError(`cells must be a positive multiple of ${period}, got ${String(cells)}`);
-  }
-  const planks = [];
-  for (let row = 0; row < cells; row++) {
-    for (let column = 0; column < cells; column++) {
-      const phase = (column - row + cells) % period;
-      if (phase === 0) planks.push({ column, row, columns: ratio, rows: 1 });
-      if (phase === period - 1) planks.push({ column, row, columns: 1, rows: ratio });
-    }
-  }
-  return planks;
 }
