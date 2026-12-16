@@ -108,6 +108,18 @@ The 2D timeline existed before this project; it was built while learning REST AP
 | D14 | Screenshot: light harsh and bunched in one spot; wainscot a flat white block | Coordinator traced it in the code: round additive glow centred on the frame top, wall-tinted; exposure 1.5 clipping the trim; trim and panel nearly the same colour |
 | D15 | Suggested a moulding strip under the frieze for a classical entablature | Coordinator found a picture rail already there but too small and blown out; upgrade it to a 12 cm architrave instead of adding a second strip |
 | D16 | Questioned warming the main light: "main light is usually cooler" | **Owner corrected the coordinator's plan**: room light stays neutral; warmth from picture lights and materials (ADR-012) |
+| D17 | Live check: works shrank at 1:1 real scale; then at ×1.6, uneven gaps and tall frames near the ceiling | **Owner reverted real sizes**; kept the no-stretch fix, hanging band, frame shadows and zoom step-back |
+
+## Phase 09 — Round 5 design (Claude Opus 5.5, claude.ai)
+
+| # | Prompt (summary) | Decision |
+|---|---|---|
+| D18 | Asked for a museum label next to each painting; then proposed scribbled text that only becomes real on click, reusing fetched data | Owner's idea adopted: one shared scribble texture, one live label |
+| D19 | The black info panel hides paintings; asked how the white card could replace it | Coordinator compared three options and calculated that a readable 3D label fails at zoom distance; owner chose a composed zoom plus a card lifting off the wall |
+| D20 | Pointed out labels sit bottom-right; then that reading bottom-right in zoom is awkward; asked for a small card | Wall: 15 × 10 cm, bottom-right; zoom: card glides to a vertically centred reading position (ADR-013) |
+| D21 | Picked Versailles parquet and plain oak planks from image search | Option B: Versailles in the three large rooms, planks in the small ones (symmetric) |
+| D22 | The black room plaque looks out of place; wanted a crown moulding above the doors | Coordinator sketched gilt lettering in the frieze plus an overdoor cornice; owner approved (FR-32) |
+| D23 | The start card breaks immersion; wanted the controls out of sight and as icons (WASD keycaps), strip at the top, spawn unchanged | Coordinator noted browsers need one click for mouse-look; card removed, faint hint, top-centre icon strip that tucks away and avoids the map and room chip (FR-33) |
 
 ## AI mistakes, failures & corrections (running list for README §4)
 | # | Phase | What the AI did wrong / misleading | How it was caught | Outcome |
@@ -123,6 +135,7 @@ The 2D timeline existed before this project; it was built while learning REST AP
 | X9 | Deployment | Coordinator over-generalized from a 2026 article ("AIC blocks automated requests") to "AIC blocks all browsers" and recommended a static data snapshot | Owner: the gallery had shown artwork when served from GitHub Pages | Kept live API, hosting on GitHub Pages (ADR-008); snapshot kept as documented fallback |
 | X13 | Design | Coordinator placed the side doorways off-center with no design reason | Owner asked why they were "aligned oddly" | Re-drawn centered |
 | X15 | Round 2 | Coordinator's SPEC-05a removed functions the live shell still used, so merging it alone would break the live gallery | Lane G, at plan stage | Owner accepted the temporary break; merged G → H → I |
+| X18 | Round 4 | Coordinator's SPEC-09c asked for 1:1 real artwork sizes without checking how they'd look with evenly spaced slots and a wide-angle camera | Owner's live check | Tried ×1.6, then reverted to uniform slot sizes (D17) |
 | X17 | Round 3 | Coordinator's SPEC-08b asked for a round glow "above and around" each painting, tinted by the wall, and then proposed warming the whole room light | Owner's live check and question | Downward fan from the fixture, no wall tint; neutral room light (SPEC-09b) |
 | X16 | Round 2 | Coordinator told Lane K to anchor labels at the floor center (they already were) and set years to 55% opacity (fails WCAG AA) | Lane K, at plan stage | Visible-floor anchor; 75% opacity |
 | X14 | Design | Coordinator presented its own ideas (grass in the courtyard, the landing video as "the grass field") as if they were part of the project | Owner pushed back | Coordinator separated facts from suggestions; ideas dropped |

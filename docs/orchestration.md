@@ -159,6 +159,30 @@ Wave 1 (parallel)   O furniture     ─► merge first if Q needs app.js
 
 | Lane | Spec | Status | PR | Notes |
 |---|---|---|---|---|
-| O | 09a | not started | | |
-| P | 09b | not started | | |
-| Q | 09c | not started | | |
+| O | 09a | merged | #30 | Room-1 sidestep at the bench accepted |
+| P | 09b | merged | #31 | Fill 0.7 and deeper amber (owner changes at plan stage) |
+| Q | 09c | merged | #29, #32, #33 | Real sizes tried (1:1, then ×1.6) and reverted by the owner; kept no-stretch (F7), hanging band, frame shadows, zoom step-back |
+
+---
+
+# Round 5 — wall labels and floors (lanes R–S)
+
+Same rules as before. Decisions in ADR-013.
+
+| Lane | Spec | Branch | Model | Owns (may edit) |
+|---|---|---|---|---|
+| R | 10 wall labels + lifting card | `feature/wall-labels` | Opus | `core/wall-labels.js` + test, `shell/wall-labels.js`, `core/zoom-math.js` + test, `shell/zoom.js`, `shell/info-panel.js`, `styles/info-panel.css`, `shell/app.js` (wiring) |
+| T | 12 immersive entry | `feature/immersive-entry` | Sonnet | `core/hud-layout.js` + test, `shell/hud.js`, `styles/gallery.css`; after R merges: `shell/app.js` wiring |
+| S | 11 floors + doorways | `feature/floors` | Opus | `core/floors.js` + test, `shell/textures.js`, `shell/rooms.js` (floors, era labels), `shell/millwork.js` (floor geometry, overdoor), `core/millwork.js` + test (overdoor profile, remove `parquetPlanks`) |
+
+```
+Wave 1 (parallel)   R wall labels ─┐
+                    S floors      ─┴─► merge in either order, the other rebases
+                    T entry       ───► built in parallel; rebases after R, adds app.js wiring, merges last
+```
+
+| Lane | Spec | Status | PR | Notes |
+|---|---|---|---|---|
+| R | 10 | not started | | |
+| S | 11 | not started | | |
+| T | 12 | not started | | |

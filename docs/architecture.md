@@ -174,6 +174,12 @@ Five rooms in a straight line along −Z, entered from the Renaissance end:
 - **Decision (owner):** room light stays neutral, as in real museums; warmth comes from warm picture light falling downward onto the art, plus warm materials. Exposure lowered so the ivory trim isn't clipped. Depth from baked contact shadows, a darker wainscot panel field, and the picture rail upgraded to an architrave (cornice, frieze, architrave). A tufted bench on an era-coloured rug in the three largest rooms only (1, 3, 5), keeping the symmetry; they fade out in map view so the floor labels stay readable. Paintings sized from the artworks' real dimensions, hung clear of the wainscot.
 - **Consequences:** no extra render passes; a few more instanced meshes; the floor labels in map view never compete with furniture; real sizes depend on AIC data quality, with a deterministic fallback.
 
+### ADR-013 — Museum wall labels instead of an overlay panel (round 5)
+- **Context:** The dark info panel covered the painting depending on frame and window size. Round 4 also tried real artwork sizes; uneven gaps and near-ceiling frames made the walls feel odd, so the owner reverted to uniform slot sizes.
+- **Options:** keep the overlay and place it smartly; read a real label in 3D; a scribbled wall label that lifts into an HTML card beside a left-composed painting.
+- **Decision (owner):** scribbled wall labels (15 × 10 cm, right of the frame, bottom-aligned), one shared texture; on click the label lifts into an ivory HTML card, vertically centred in free space; zoom composes the painting left of centre. Reading a real 3D label was rejected: at zoom distance its text would be a few pixels high. Floors: Versailles parquet in the three large rooms, oak planks in the three small ones (symmetric, matches the furniture). Doorways: the black era plaques are replaced by gilt lettering in the frieze and each doorway gets an overdoor cornice, echoing the wall's cornice, frieze and architrave. Entry: the start card is removed (one click on the canvas starts pointer lock, which browsers require); controls become an icon strip at top centre that tucks into a keyboard icon.
+- **Consequences:** the painting is never covered; ≤ 3 extra draw calls and one live label texture; wide works shrink slightly in zoom; no new API data.
+
 ## 7. Technologies
 
 | Tech | Version | Purpose |
