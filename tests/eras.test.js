@@ -3,10 +3,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ERAS, eraSearchUrl } from "../scripts/gallery/core/eras.js";
 
-const v1Url = (gte, lte) =>
-  "https://api.artic.edu/api/v1/artworks/search?params=%7B%22query%22%3A%7B%22range%22%3A%7B%22date_start%22%3A%7B%22gte%22%3A" +
-  gte + "%2C%22lte%22%3A" + lte + "%7D%7D%7D%7D&fields=id,title,date_start,artist_title,image_id&limit=20";
-
 const TABLE = [
   ["early-renaissance", "Early Renaissance", "1400 - 1499", 1400, 1499, "Artists rediscover perspective and the human figure, mostly in religious works."],
   ["high-renaissance", "High Renaissance", "1500 - 1599", 1500, 1599, "The age of Leonardo, Raphael and Titian, followed by Mannerism's elongated, expressive figures."],
@@ -39,9 +35,12 @@ test("each era's dates label matches its years (BUG-02)", () => {
   ERAS.forEach((era) => assert.equal(era.dates, `${era.startYear} - ${era.endYear}`, era.label));
 });
 
-test("eraSearchUrl is byte-identical to v1 for unchanged ranges", () => {
-  [[1400, 1499], [1600, 1699], [1700, 1799], [1860, 1900]].forEach(([a, b]) => {
-    assert.equal(eraSearchUrl(a, b), v1Url(a, b));
+test("era URLs request the artwork fields the gallery uses, including artwork_type_title (SPEC-08c)", () => {
+  ERAS.forEach((era) => {
+    assert.ok(
+      era.url.endsWith("&fields=id,title,date_start,artist_title,image_id,artwork_type_title&limit=20"),
+      era.id
+    );
   });
 });
 
