@@ -2,28 +2,25 @@
 // Artworks come from core/aic-api.js; slots and sizing from core/floor-plan.js.
 
 import {
-  BoxGeometry,
   CanvasTexture,
   Group,
   Mesh,
   MeshBasicMaterial,
-  MeshLambertMaterial,
   PlaneGeometry,
   SRGBColorSpace,
   TextureLoader,
 } from "three";
 import { fetchEraArtworks, iiifUrl } from "../core/aic-api.js";
+import { ERA_STYLES } from "../core/era-style.js";
 import { fitInSlot, hangingSlots, slotCapacity } from "../core/floor-plan.js";
+import { needsMat, paintingLayout } from "../core/frame-profiles.js";
+import { PICTURE_Z, createFrames } from "./frames.js";
 
 const IMAGE_SIZE = "400,";
 const ZOOM_IMAGE_SIZE = "843,";
 const CROSS_ORIGIN = "anonymous";
 const LOADING_COLOR = 0x8a8378;
 const LOADED_COLOR = 0xffffff;
-const FRAME_COLOR = 0x3a2a1c;
-const FRAME_BORDER = 0.06;
-const FRAME_DEPTH = 0.04;
-const PICTURE_OFFSET = FRAME_DEPTH / 2 + 0.001;
 const PLACEHOLDER_CANVAS_WIDTH = 512;
 const PLACEHOLDER_CANVAS_HEIGHT = 358;
 const PLACEHOLDER_BACKGROUND = "#2a2724";
@@ -49,10 +46,24 @@ function createPlaceholderTexture() {
   return texture;
 }
 
-/** Scale picture and frame to a painting size in meters. */
-function setPaintingSize(painting, size) {
-  painting.picture.scale.set(size.width, size.height, 1);
-  painting.frame.scale.set(size.width + 2 * FRAME_BORDER, size.height + 2 * FRAME_BORDER, FRAME_DEPTH);
+/**
+ * Size a painting: lay out picture, mat and frame, hang it at its final height and publish the result.
+ * `painting.placement` is the final outer rect (see createPaintings); `painting.slot` follows the
+ * hanging height so zooming aims at the picture's center.
+ */
+function setPaintingSize(painting, size, shared) {
+  const layout = paintingLayout({
+    style: painting.style,
+    hasMat: needsMat(painting.artwork.artworkType),
+    pictureWidth: size.width,
+    pictureHeight: size.height,
+    preferredY: painting.baseSlot.y,
+  });
+  painting.picture.scale.set(layout.pictureWidth, layout.pictureHeight, 1);
+  shared.frames.apply(painting.parts, layout);
+  painting.group.position.y = layout.centerY;
+  painting.slot = { ...painting.baseSlot, y: layout.centerY };
+  painting.placement = layout;
 }
 
 /**
@@ -60,7 +71,7 @@ function setPaintingSize(painting, size) {
  * Fetch and texture errors are contained here; they never reach the render loop.
  * @param {object} options
  * @param {import("three").Scene} options.scene Target scene.
- * @param {{id:string,url:string}} options.era ERAS entry for the room.
+ * @param {{id:string,url:string}} options.era ERAS entry for the room (its id picks the frame style).
  * @param {number} options.roomIndex Room index.
  * @param {Map<string, Promise<object[]>>} options.eraCache Long-lived promise cache for fetchEraArtworks.
  * @param {object} options.shared Geometries, materials, loader and placeholder shared by all paintings.
@@ -73,7 +84,7 @@ async function loadRoomPaintings({ scene, era, roomIndex, eraCache, shared, isDi
   if (isDisposed()) return;
   const slots = hangingSlots(roomIndex, Math.min(capacity, artworks.length));
   const loads = slots.map((slot, k) => {
-    const painting = createPainting(slot, artworks[k], shared);
+    const painting = createPainting(slot, artworks[k], era, shared);
     scene.add(painting.group);
     shared.paintings.push(painting);
     shared.pickables.push(painting.picture);
@@ -83,21 +94,22 @@ async function loadRoomPaintings({ scene, era, roomIndex, eraCache, shared, isDi
 }
 
 /** Frame + picture plane at slot size with a neutral loading color. */
-function createPainting(slot, artwork, shared) {
+function createPainting(slot, artwork, era, shared) {
   const group = new Group();
   group.position.set(slot.x, slot.y, slot.z);
   group.rotation.y = slot.rotationY;
-  const frame = new Mesh(shared.box, shared.frameMaterial);
+  const parts = shared.frames.create();
   const material = new MeshBasicMaterial({ color: LOADING_COLOR, toneMapped: false });
   const picture = new Mesh(shared.plane, material);
-  picture.position.z = PICTURE_OFFSET;
-  group.add(frame, picture);
+  picture.position.z = PICTURE_Z;
+  group.add(parts.group, picture);
   const painting = {
-    group, frame, picture, material, texture: null, artwork, slot,
+    group, frame: parts.group, parts, picture, material, texture: null, artwork, slot, baseSlot: slot,
+    style: ERA_STYLES[era.id].frameStyle, placement: null,
     zoomTexture: null, zoomRequest: 0, baseMap: null, baseColor: LOADING_COLOR,
   };
   picture.userData.painting = painting;
-  setPaintingSize(painting, { width: slot.maxWidth, height: slot.maxHeight });
+  setPaintingSize(painting, { width: slot.maxWidth, height: slot.maxHeight }, shared);
   return painting;
 }
 
@@ -117,7 +129,8 @@ function loadTexture(painting, url, slot, shared, isDisposed) {
         painting.material.map = texture;
         painting.material.color.setHex(LOADED_COLOR);
         painting.material.needsUpdate = true;
-        setPaintingSize(painting, fitInSlot(texture.image.width / texture.image.height, slot));
+        setPaintingSize(painting, fitInSlot(texture.image.width / texture.image.height, slot), shared);
+        shared.onSized(painting);
         resolve();
       },
       undefined,
@@ -126,6 +139,7 @@ function loadTexture(painting, url, slot, shared, isDisposed) {
           painting.material.map = shared.placeholder;
           painting.material.color.setHex(LOADED_COLOR);
           painting.material.needsUpdate = true;
+          shared.onSized(painting);
         }
         resolve();
       },
@@ -140,6 +154,8 @@ function loadTexture(painting, url, slot, shared, isDisposed) {
  * @param {object} options
  * @param {Map<string, Promise<object[]>>} options.eraCache Long-lived promise cache passed to every fetchEraArtworks call.
  * @param {(loadingRooms:number) => void} options.onLoadingChange Called with the number of rooms still loading.
+ * @param {(painting:object) => void} [options.onSized] Called once per painting when its final size is known
+ *   (texture loaded, or the placeholder shown after a failure); read `painting.placement` or getPlacement().
  * @param {import("three").Mesh[]} options.pickBlockers Wall meshes with `userData.painting` = null: a pick
  *   that hits one first finds no painting, so paintings can't be picked through walls.
  * @returns {{loadRoom:(index:number) => void, getPickables:() => import("three").Mesh[],
@@ -147,7 +163,7 @@ function loadTexture(painting, url, slot, shared, isDisposed) {
  *   Each picture mesh in getPickables() has `userData.painting` = {artwork, slot, frame, picture, …};
  *   the pick blockers in it have `userData.painting` = null.
  */
-export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBlockers }) {
+export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBlockers, onSized = () => {} }) {
   let disposed = false;
   const requested = new Set();
   const loading = new Set();
@@ -156,8 +172,8 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBl
   const shared = {
     loader,
     plane: new PlaneGeometry(1, 1),
-    box: new BoxGeometry(1, 1, 1),
-    frameMaterial: new MeshLambertMaterial({ color: FRAME_COLOR }),
+    frames: createFrames(),
+    onSized,
     placeholder: createPlaceholderTexture(),
     paintings: [],
     pickables: [...pickBlockers],
@@ -187,6 +203,11 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBl
   /** Pick blockers and the picture meshes of every painting created so far (live array; do not mutate). */
   function getPickables() {
     return shared.pickables;
+  }
+
+  /** Final outer rect of a painting (see the function JSDoc). */
+  function getPlacement(painting) {
+    return painting.placement;
   }
 
   /**
@@ -232,16 +253,16 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBl
     disposed = true;
     for (const painting of shared.paintings) {
       scene.remove(painting.group);
+      shared.frames.release(painting.parts);
       painting.material.dispose();
       painting.texture?.dispose();
       painting.zoomTexture?.dispose();
     }
     shared.pickables.length = 0;
     shared.plane.dispose();
-    shared.box.dispose();
-    shared.frameMaterial.dispose();
+    shared.frames.dispose();
     shared.placeholder.dispose();
   }
 
-  return { loadRoom, getPickables, swapTexture, restoreTexture, dispose };
+  return { loadRoom, getPickables, getPlacement, swapTexture, restoreTexture, dispose };
 }

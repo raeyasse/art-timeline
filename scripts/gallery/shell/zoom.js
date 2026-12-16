@@ -74,10 +74,11 @@ export function createZoom({ root, camera, canvas, paintings, detailCache, reque
     if (painting) painting.group.add(outline);
   }
 
-  /** Keep the shared outline on the hovered frame (the frame can be resized after its texture loads). */
+  /** Keep the shared outline on the hovered frame's outer edge (the frame is resized after its texture loads). */
   function syncOutline() {
-    outline.position.copy(hovered.frame.position);
-    outline.scale.copy(hovered.frame.scale).multiplyScalar(OUTLINE_GROW);
+    const { outerWidth, outerHeight, depth } = hovered.placement;
+    outline.position.set(0, 0, depth / 2);
+    outline.scale.set(outerWidth, outerHeight, depth).multiplyScalar(OUTLINE_GROW);
   }
 
   function pick() {
