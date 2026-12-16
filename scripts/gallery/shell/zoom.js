@@ -1,14 +1,18 @@
 // Click a painting to zoom in and read its info; Esc/Back returns (SPEC-03, FR-8, FR-9).
 // States: idle → zooming-in → zoomed → zooming-out → idle. Poses come from core/zoom-math.js.
 
-import { MeshLambertMaterial, Quaternion, Raycaster, Vector2, Vector3 } from "three";
+import {
+  BoxGeometry, EdgesGeometry, LineBasicMaterial, LineSegments, Quaternion, Raycaster, Vector2, Vector3,
+} from "three";
 import { fetchArtworkDetail } from "../core/aic-api.js";
 import { lerpPose, zoomTarget } from "../core/zoom-math.js";
 import { createInfoPanel } from "./info-panel.js";
 
 const PICK_DISTANCE = 12;
 const ZOOM_DURATION = 0.6;
-const HOVER_FRAME_COLOR = 0x7a5a3c;
+const OUTLINE_COLOR = 0xc8a96a;
+const OUTLINE_GROW = 1.01;
+const HOVER_CLASS = "is-painting-hover";
 const ZOOMED_CLASS = "is-zoomed";
 const ESCAPE_KEY = "Escape";
 const IDLE = "idle";
@@ -44,13 +48,15 @@ export function createZoom({ root, camera, canvas, paintings, detailCache, reque
   const lookTarget = new Vector3();
   const forward = new Vector3();
   const savedQuaternion = new Quaternion();
-  const hoverMaterial = new MeshLambertMaterial({ color: HOVER_FRAME_COLOR });
+  const outlineGeometry = new EdgesGeometry(new BoxGeometry(1, 1, 1));
+  const outlineMaterial = new LineBasicMaterial({ color: OUTLINE_COLOR });
+  const outline = new LineSegments(outlineGeometry, outlineMaterial);
+  outline.visible = false;
 
   const panel = createInfoPanel(root, { onBack: handleBack });
 
   let state = IDLE;
   let hovered = null;
-  let hoveredFrameMaterial = null;
   let active = null;
   let savedPose = null;
   let tweenFrom = null;
@@ -61,12 +67,17 @@ export function createZoom({ root, camera, canvas, paintings, detailCache, reque
 
   function setHovered(painting) {
     if (painting === hovered) return;
-    if (hovered) hovered.frame.material = hoveredFrameMaterial;
+    outline.removeFromParent();
     hovered = painting;
-    if (painting) {
-      hoveredFrameMaterial = painting.frame.material;
-      painting.frame.material = hoverMaterial;
-    }
+    outline.visible = painting !== null;
+    root.classList.toggle(HOVER_CLASS, painting !== null);
+    if (painting) painting.group.add(outline);
+  }
+
+  /** Keep the shared outline on the hovered frame (the frame can be resized after its texture loads). */
+  function syncOutline() {
+    outline.position.copy(hovered.frame.position);
+    outline.scale.copy(hovered.frame.scale).multiplyScalar(OUTLINE_GROW);
   }
 
   function pick() {
@@ -164,7 +175,9 @@ export function createZoom({ root, camera, canvas, paintings, detailCache, reque
       stepTween(dt);
       return;
     }
-    if (state === IDLE) setHovered(isLocked() ? pick() : null);
+    if (state !== IDLE) return;
+    setHovered(isLocked() ? pick() : null);
+    if (hovered) syncOutline();
   }
 
   /** True from the zoom click until the camera is back at the saved pose. */
@@ -179,7 +192,8 @@ export function createZoom({ root, camera, canvas, paintings, detailCache, reque
     if (active) paintings.restoreTexture(active);
     root.classList.remove(ZOOMED_CLASS);
     panel.dispose();
-    hoverMaterial.dispose();
+    outlineGeometry.dispose();
+    outlineMaterial.dispose();
   }
 
   return { update, isActive, dispose };

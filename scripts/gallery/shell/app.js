@@ -59,7 +59,7 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
     onStart: () => controls.requestLock(),
     onExit: handleExit,
   });
-  const cornerMap = createCornerMap(root.querySelector("#gallery-hud"), ROOMS, DOORWAYS);
+  const cornerMap = createCornerMap(root.querySelector("#gallery-hud"), ROOMS, DOORWAYS, view.camera);
   const controls = createControls(view.camera, view.renderer.domElement, collisionWalls(), {
     onLockChange: hud.setLocked,
   });
