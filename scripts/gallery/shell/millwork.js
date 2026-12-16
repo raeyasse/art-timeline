@@ -1,4 +1,5 @@
-// Turns the plain data of core/millwork.js into merged geometries (SPEC-08a behaviors 1 and 2).
+// Turns the plain data of core/millwork.js and core/floors.js into merged geometries (SPEC-08a
+// behaviors 1 and 2, SPEC-11).
 // Every function returns geometry in world coordinates that the caller disposes. Walls and
 // millwork have positions, normals and colours (the baked contact shadows of SPEC-09b), so they
 // can all be merged; their materials need `vertexColors`.
@@ -9,9 +10,10 @@ import {
 } from "three";
 import { mergeGeometries, toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { CEILING_HEIGHT, ROOMS } from "../core/floor-plan.js";
+import { floorLayouts, floorUv } from "../core/floors.js";
 import {
-  bandStops, casingPieces, doorLinings, mitered, panelQuads, profileLight, PROFILES, thresholds, trimRuns,
-  wainscotPanels, wallBands, wallCores,
+  bandStops, casingPieces, doorLinings, mitered, overdoorPieces, panelQuads, profileLight, PROFILES, thresholds,
+  trimRuns, wainscotPanels, wallBands, wallCores,
 } from "../core/millwork.js";
 
 /** Profile edges that turn by less than this (radians) are shaded as one smooth curve. */
@@ -72,7 +74,8 @@ function extrudePiece(profile, piece) {
   const light = PROFILE_LIGHT.get(profile);
   setLight(geometry, (i) => light[nearestPoint(profile, position.getX(i), position.getY(i))]);
   for (let i = 0; i < position.count; i++) {
-    position.setZ(i, mitered(piece, position.getZ(i), position.getY(i)));
+    const across = piece.miterBy === "x" ? position.getX(i) : position.getY(i);
+    position.setZ(i, mitered(piece, position.getZ(i), across));
   }
   return toCreasedNormals(geometry, CREASE_ANGLE)
     .applyMatrix4(basisMatrix(piece.out, piece.across, piece.along, piece.origin));
@@ -101,26 +104,34 @@ function boxGeometries(boxes) {
     toPlainGeometry(new BoxGeometry(size.x, size.y, size.z)).translate(center.x, center.y, center.z));
 }
 
-/** One horizontal plane per room up to its wall centerlines, so doorways have no gap. */
-function roomPlanes(y, rotationX) {
-  return ROOMS.map(({ center, minX, maxX, minZ, maxZ }) =>
-    new PlaneGeometry(maxX - minX, maxZ - minZ).rotateX(rotationX).translate(center.x, y, center.z));
+/** Horizontal plane of one room up to its wall centerlines, so doorways have no gap. */
+function roomPlane({ center, minX, maxX, minZ, maxZ }, y, rotationX) {
+  return new PlaneGeometry(maxX - minX, maxZ - minZ).rotateX(rotationX).translate(center.x, y, center.z);
+}
+
+/** Floor of one room with the UVs of floorUv(). */
+function floorPlane(layout) {
+  const geometry = roomPlane(ROOMS[layout.roomIndex], 0, -Math.PI / 2);
+  const { position, uv } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const { u, v } = floorUv(layout, position.getX(i), position.getZ(i));
+    uv.setXY(i, u, v);
+  }
+  return geometry;
 }
 
 /**
- * Floors of all rooms. UVs are world (x, z) in meters, as createParquetTexture() expects.
+ * Floors of all rooms with one pattern.
+ * @param {"versailles"|"planks"} pattern VERSAILLES or PLANKS of core/floors.js.
  * @returns {import("three").BufferGeometry}
  */
-export function createFloorGeometry() {
-  const geometry = mergeGeometries(roomPlanes(0, -Math.PI / 2));
-  const { position, uv } = geometry.attributes;
-  for (let i = 0; i < position.count; i++) uv.setXY(i, position.getX(i), position.getZ(i));
-  return geometry;
+export function createFloorGeometry(pattern) {
+  return mergeGeometries(floorLayouts().filter((layout) => layout.pattern === pattern).map(floorPlane));
 }
 
 /** Ceilings of all rooms. @returns {import("three").BufferGeometry} */
 export function createCeilingGeometry() {
-  return mergeGeometries(roomPlanes(CEILING_HEIGHT, Math.PI / 2));
+  return mergeGeometries(ROOMS.map((room) => roomPlane(room, CEILING_HEIGHT, Math.PI / 2)));
 }
 
 /**
@@ -139,7 +150,7 @@ export function createFriezeGeometry() {
 
 /**
  * All ivory woodwork of one room except the crown: wainscot wall, baseboard, chair rail,
- * architrave and door casings.
+ * architrave, door casings and overdoor cornices.
  * @param {number} roomIndex Room index.
  * @returns {import("three").BufferGeometry}
  */
@@ -150,6 +161,7 @@ export function createTrimGeometry(roomIndex) {
     ...low.flatMap((run) => [extrudePiece(PROFILES.baseboard, run), extrudePiece(PROFILES.chairRail, run)]),
     ...high.map((run) => extrudePiece(PROFILES.architrave, run)),
     ...casingPieces(roomIndex).map((piece) => extrudePiece(PROFILES.casing, piece)),
+    ...overdoorPieces(roomIndex).map((piece) => extrudePiece(PROFILES.overdoor, piece)),
   ]);
 }
 

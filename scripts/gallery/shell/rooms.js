@@ -1,16 +1,16 @@
-// Floors, ceilings, walls, millwork and era labels built from core/floor-plan.js and
-// core/millwork.js (SPEC-05c behavior 1, SPEC-08a), and the laylight panels in the ceilings (SPEC-08b).
+// Floors, ceilings, walls, millwork and gilt era inscriptions built from core/floor-plan.js,
+// core/millwork.js and core/floors.js (SPEC-05c behavior 1, SPEC-08a, SPEC-11), and the laylight
+// panels in the ceilings (SPEC-08b).
 
 import {
   BoxGeometry,
-  CanvasTexture,
   Group,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
-  SRGBColorSpace,
 } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ERA_STYLES, PALETTE } from "../core/era-style.js";
 import {
   CEILING_HEIGHT,
@@ -20,6 +20,7 @@ import {
   ROOMS,
   WALL_THICKNESS,
 } from "../core/floor-plan.js";
+import { INSCRIPTION, inscriptionRects, PLANKS, VERSAILLES } from "../core/floors.js";
 import { createLaylightGeometry, createLaylightSurroundGeometry } from "./lighting.js";
 import {
   createCeilingGeometry,
@@ -32,52 +33,19 @@ import {
   createWainscotPanels,
   createWallCoreGeometry,
 } from "./millwork.js";
-import { createParquetTexture } from "./textures.js";
+import { createInscriptionTexture, createPlankTexture, createVersaillesTexture } from "./textures.js";
 
 const WALL_ROUGHNESS = 0.9;
 const TRIM_ROUGHNESS = 0.6;
-const PARQUET_ROUGHNESS = 0.45;
+/** Matte enough that the laylights leave no white haze, with a soft sheen. */
+const FLOOR_ROUGHNESS = 0.7;
 const STONE_ROUGHNESS = 0.5;
 const LAYLIGHT_COLOR = 0xfff3df;
-const LABEL_WIDTH = 2.2;
-const LABEL_HEIGHT = 0.6;
-/** Centered between the architrave (top 3.67 m) and the crown molding (bottom 4.3 m). */
-const LABEL_Y = 3.985;
-const LABEL_WALL_OFFSET = 0.03;
-const LABEL_CENTER_OFFSET = WALL_THICKNESS / 2 + LABEL_WALL_OFFSET;
-const LABEL_CANVAS_WIDTH = 1024;
-const LABEL_CANVAS_HEIGHT = 280;
-const LABEL_BACKGROUND = "#1c1a17";
-const LABEL_TEXT_COLOR = "#f2ece0";
-const LABEL_MUTED_COLOR = "#b9ae9a";
-const LABEL_TITLE_FONT = "500 112px 'Cormorant Garamond', Georgia, serif";
-const LABEL_DATES_FONT = "300 64px 'Jost', Arial, sans-serif";
-const BOTH_SIDES = [1, -1];
-
-/**
- * Draw an era's name and dates on a canvas texture.
- * @param {{label:string, dates:string}} era Entry of ERAS.
- * @returns {CanvasTexture}
- */
-function createLabelTexture(era) {
-  const canvas = document.createElement("canvas");
-  canvas.width = LABEL_CANVAS_WIDTH;
-  canvas.height = LABEL_CANVAS_HEIGHT;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = LABEL_BACKGROUND;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillStyle = LABEL_TEXT_COLOR;
-  ctx.font = LABEL_TITLE_FONT;
-  ctx.fillText(era.label, canvas.width / 2, canvas.height * 0.4);
-  ctx.fillStyle = LABEL_MUTED_COLOR;
-  ctx.font = LABEL_DATES_FONT;
-  ctx.fillText(era.dates, canvas.width / 2, canvas.height * 0.78);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  return texture;
-}
+/** The frames' gold: GILT_COLOR and GILT_METALNESS of shell/frames.js; keep them in step. */
+const GILT_COLOR = 0xc9a24a;
+const GILT_METALNESS = 1;
+/** A little rougher than the frames, so flat letters catch the light from more directions. */
+const GILT_ROUGHNESS = 0.4;
 
 /** Add an invisible wall box. `userData.painting` = null makes it block picking (see zoom.js). */
 function addPickBlocker(group, geometry, material, { x, y, z, sizeX, sizeY, sizeZ }) {
@@ -119,9 +87,14 @@ function addLintelBlockers(group, geometry, material) {
  * Materials of all visible surfaces; `paint` has one wall colour per room. `vertexColors` adds the
  * contact shadows baked into walls and millwork, and the panels' own colours.
  */
-function createMaterials(eras, parquet) {
+function createMaterials(eras, textures) {
   return {
-    floor: new MeshStandardMaterial({ map: parquet, roughness: PARQUET_ROUGHNESS }),
+    versailles: new MeshStandardMaterial({ map: textures.versailles, roughness: FLOOR_ROUGHNESS }),
+    planks: new MeshStandardMaterial({ map: textures.planks, roughness: FLOOR_ROUGHNESS }),
+    inscription: new MeshStandardMaterial({
+      map: textures.inscription, color: GILT_COLOR, metalness: GILT_METALNESS, roughness: GILT_ROUGHNESS,
+      transparent: true, depthWrite: false,
+    }),
     ceiling: new MeshStandardMaterial({ color: PALETTE.ceiling, roughness: WALL_ROUGHNESS, transparent: true }),
     frieze: new MeshStandardMaterial({ color: PALETTE.frieze, roughness: WALL_ROUGHNESS, vertexColors: true }),
     trim: new MeshStandardMaterial({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS, vertexColors: true }),
@@ -138,16 +111,28 @@ function createMaterials(eras, parquet) {
   };
 }
 
+/** All inscriptions in one draw call; each shows its era's row of createInscriptionTexture(). */
+function createInscriptionGeometry(eraCount) {
+  return mergeGeometries(inscriptionRects().map(({ center, rotationY, roomIndex }) => {
+    const geometry = new PlaneGeometry(INSCRIPTION.width, INSCRIPTION.height);
+    const { uv } = geometry.attributes;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (roomIndex + 1 - uv.getY(i)) / eraCount);
+    return geometry.rotateY(rotationY).translate(center.x, center.y, center.z);
+  }));
+}
+
 /** Add the visible surfaces, merged so each material needs at most one draw call per room. */
-function addSurfaces(group, materials) {
+function addSurfaces(group, materials, eraCount) {
   group.add(
-    new Mesh(createFloorGeometry(), materials.floor),
+    new Mesh(createFloorGeometry(VERSAILLES), materials.versailles),
+    new Mesh(createFloorGeometry(PLANKS), materials.planks),
     new Mesh(createCeilingGeometry(), materials.ceiling),
     new Mesh(createLaylightGeometry(), materials.laylight),
     new Mesh(createLaylightSurroundGeometry(), materials.laylightSurround),
     new Mesh(createFriezeGeometry(), materials.frieze),
     new Mesh(createWallCoreGeometry(), materials.trim),
     new Mesh(createThresholdGeometry(), materials.stone),
+    new Mesh(createInscriptionGeometry(eraCount), materials.inscription),
     createWainscotPanels(materials.panel, PALETTE),
   );
   for (const { index } of ROOMS) {
@@ -160,30 +145,7 @@ function addSurfaces(group, materials) {
 }
 
 /**
- * Era labels above both sides of every doorway. Both name the room the doorway leads to on the
- * clockwise walk, so each room shows the next room's name ahead and its own name behind.
- */
-function addLabels(group, geometry, labelMaterials) {
-  for (const door of DOORWAYS) {
-    const material = labelMaterials[door.rooms[1]];
-    for (const side of BOTH_SIDES) {
-      const normalX = door.axis === "z" ? side : 0;
-      const normalZ = door.axis === "x" ? side : 0;
-      const label = new Mesh(geometry, material);
-      label.position.set(
-        door.center.x + normalX * LABEL_CENTER_OFFSET,
-        LABEL_Y,
-        door.center.z + normalZ * LABEL_CENTER_OFFSET,
-      );
-      label.rotation.y = Math.atan2(normalX, normalZ);
-      label.scale.set(LABEL_WIDTH, LABEL_HEIGHT, 1);
-      group.add(label);
-    }
-  }
-}
-
-/**
- * Build all room surfaces, millwork and era labels and add them to the scene.
+ * Build all room surfaces, millwork and era inscriptions and add them to the scene.
  * @param {import("three").Scene} scene Target scene.
  * @param {ReadonlyArray<{id:string, label:string, dates:string}>} eras One entry per room (ERAS).
  * @returns {{wallMeshes:Mesh[], setCeilingOpacity:(opacity:number) => void, dispose:() => void}}
@@ -194,20 +156,20 @@ function addLabels(group, geometry, labelMaterials) {
  */
 export function createRooms(scene, eras) {
   const group = new Group();
-  const plane = new PlaneGeometry(1, 1);
   const box = new BoxGeometry(1, 1, 1);
   const blockerMaterial = new MeshBasicMaterial();
-  const parquet = createParquetTexture();
-  const materials = createMaterials(eras, parquet);
-  const labelTextures = eras.map(createLabelTexture);
-  const labelMaterials = labelTextures.map((map) => new MeshBasicMaterial({ map, toneMapped: false }));
+  const textures = {
+    versailles: createVersaillesTexture(),
+    planks: createPlankTexture(),
+    inscription: createInscriptionTexture(eras),
+  };
+  const materials = createMaterials(eras, textures);
 
-  addSurfaces(group, materials);
+  addSurfaces(group, materials, eras.length);
   const wallMeshes = [
     ...addWallBlockers(group, box, blockerMaterial),
     ...addLintelBlockers(group, box, blockerMaterial),
   ];
-  addLabels(group, plane, labelMaterials);
   scene.add(group);
 
   /** Ceilings, laylights and crowns each share their materials, so all rooms fade together. */
@@ -225,8 +187,8 @@ export function createRooms(scene, eras) {
       mesh.geometry.dispose();
       if (mesh.isInstancedMesh) mesh.dispose();
     }
-    [blockerMaterial, ...Object.values(materials).flat(), ...labelMaterials].forEach((m) => m.dispose());
-    [parquet, ...labelTextures].forEach((t) => t.dispose());
+    [blockerMaterial, ...Object.values(materials).flat()].forEach((m) => m.dispose());
+    Object.values(textures).forEach((t) => t.dispose());
   }
 
   return { wallMeshes, setCeilingOpacity, dispose };

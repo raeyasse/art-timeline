@@ -5,7 +5,7 @@ import {
 } from "../scripts/gallery/core/floor-plan.js";
 import {
   bandStops, casingPieces, CASING_WIDTH, CONTACT_LIGHT, doorLinings, mitered, PANEL_BOTTOM, PANEL_TOP,
-  panelQuads, parquetPlanks, profileLight, PROFILES, thresholds, trimRuns, wainscotPanels, wallBands, wallCores,
+  overdoorPieces, panelQuads, profileLight, PROFILES, thresholds, trimRuns, wainscotPanels, wallBands, wallCores,
 } from "../scripts/gallery/core/millwork.js";
 
 const EPSILON = 1e-9;
@@ -16,6 +16,7 @@ const PROFILE_BOUNDS = {
   architrave: { bottom: 3.55, top: 3.67, depth: 0.04 },
   crown: { bottom: 4.3, top: 4.5, depth: 0.12 },
   casing: { bottom: 0, top: 0.18, depth: 0.035 },
+  overdoor: { bottom: 3.175, top: 3.4, depth: 0.07 },
 };
 
 const near = (actual, expected, message) =>
@@ -313,30 +314,60 @@ test("each doorway has one thin threshold slab across the wall", () => {
   });
 });
 
-test("parquet planks cover a repeating tile exactly once", () => {
-  for (const [cells, ratio] of [[8, 4], [32, 4], [20, 5]]) {
-    const covered = new Map();
-    for (const { column, row, columns, rows } of parquetPlanks(cells, ratio)) {
-      assert.deepEqual([columns, rows].sort((a, b) => a - b), [1, ratio]);
-      assert.ok(column >= 0 && column < cells && row >= 0 && row < cells);
-      for (let i = column; i < column + columns; i++) {
-        for (let j = row; j < row + rows; j++) {
-          const key = `${i % cells},${j % cells}`;
-          covered.set(key, (covered.get(key) ?? 0) + 1);
+test("the overdoor cornice starts inside the casing and ends below the architrave", () => {
+  const ys = PROFILES.overdoor.map(({ y }) => y);
+  const casingTop = DOOR_HEIGHT + CASING_WIDTH;
+  assert.ok(Math.min(...ys) < casingTop && Math.min(...ys) > casingTop - 0.02);
+  assert.ok(Math.max(...ys) < PROFILE_BOUNDS.architrave.bottom);
+  const board = Math.max(...PROFILES.overdoor.filter(({ y }) => y < casingTop).map(({ x }) => x));
+  assert.ok(board < PROFILE_BOUNDS.casing.depth, "the casing covers the joint");
+});
+
+/** World position of a profile point at a piece's start or end, after mitering. */
+function sweptPoint(piece, { x, y }, atEnd) {
+  const distance = mitered(piece, atEnd ? piece.length : 0, piece.miterBy === "x" ? x : y);
+  const at = along(piece, distance);
+  return {
+    x: at.x + piece.out.x * x + piece.across.x * y,
+    y: at.y + piece.out.y * x + piece.across.y * y,
+    z: at.z + piece.out.z * x + piece.across.z * y,
+  };
+}
+
+test("each doorway side has an overdoor cornice, wider than the casing and returned to the wall", () => {
+  const casingHalf = DOOR_WIDTH / 2 + CASING_WIDTH;
+  for (const index of ROOM_INDEXES) {
+    const doors = doorsOf(index);
+    const pieces = overdoorPieces(index);
+    assert.equal(pieces.length, 3 * doors.length);
+    pieces.forEach(assertRightHanded);
+    doors.forEach((door, d) => {
+      const [front, startReturn, endReturn] = pieces.slice(3 * d, 3 * d + 3);
+      const across = door.axis === "x" ? "z" : "x";
+      const fromDoor = (p) => Math.abs(p[door.axis] - door.center[door.axis]);
+      const toRoom = Math.sign(ROOMS[index].center[across] - door.center[across]);
+      const fromWall = (p) => (p[across] - door.center[across]) * toRoom - WALL_THICKNESS / 2;
+      for (const profilePoint of PROFILES.overdoor) {
+        const corners = [sweptPoint(front, profilePoint, false), sweptPoint(front, profilePoint, true)];
+        near(fromWall(corners[0]), profilePoint.x, "projection");
+        near(fromDoor(corners[0]), fromDoor(corners[1]), "centred");
+        for (const [corner, joined] of [
+          [corners[0], sweptPoint(startReturn, profilePoint, true)],
+          [corners[1], sweptPoint(endReturn, profilePoint, false)],
+        ]) {
+          for (const axis of ["x", "y", "z"]) near(joined[axis], corner[axis], "corner joint");
         }
+        assert.ok(fromWall(sweptPoint(startReturn, profilePoint, false)) < 0, "return starts in the wall");
+        assert.ok(fromWall(sweptPoint(endReturn, profilePoint, true)) < 0, "return ends in the wall");
       }
-    }
-    assert.equal(covered.size, cells * cells);
-    assert.ok([...covered.values()].every((count) => count === 1));
+      const widest = Math.max(...PROFILES.overdoor.map((p) => fromDoor(sweptPoint(front, p, true))));
+      assert.ok(widest > casingHalf + 0.03 && widest < casingHalf + 0.08, `half width ${widest}`);
+    });
   }
 });
 
-test("parquetPlanks rejects tiles that would not repeat seamlessly", () => {
-  assert.throws(() => parquetPlanks(10, 4), RangeError);
-});
-
 test("room functions reject unknown rooms", () => {
-  for (const fn of [trimRuns, wallBands, wainscotPanels, casingPieces]) {
+  for (const fn of [trimRuns, wallBands, wainscotPanels, casingPieces, overdoorPieces]) {
     assert.throws(() => fn(6), RangeError);
   }
 });
