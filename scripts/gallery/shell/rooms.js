@@ -1,5 +1,5 @@
 // Floors, ceilings, walls, millwork and era labels built from core/floor-plan.js and
-// core/millwork.js (SPEC-05c behavior 1, SPEC-08a).
+// core/millwork.js (SPEC-05c behavior 1, SPEC-08a), and the laylight panels in the ceilings (SPEC-08b).
 
 import {
   BoxGeometry,
@@ -20,6 +20,7 @@ import {
   ROOMS,
   WALL_THICKNESS,
 } from "../core/floor-plan.js";
+import { createLaylightGeometry, createLaylightSurroundGeometry } from "./lighting.js";
 import {
   createCeilingGeometry,
   createCrownGeometry,
@@ -37,6 +38,7 @@ const WALL_ROUGHNESS = 0.9;
 const TRIM_ROUGHNESS = 0.6;
 const PARQUET_ROUGHNESS = 0.45;
 const STONE_ROUGHNESS = 0.5;
+const LAYLIGHT_COLOR = 0xfff3df;
 const LABEL_WIDTH = 2.2;
 const LABEL_HEIGHT = 0.6;
 /** Centered between the picture rail and the crown molding. */
@@ -121,6 +123,8 @@ function createMaterials(eras, parquet) {
     frieze: new MeshStandardMaterial({ color: PALETTE.ceiling, roughness: WALL_ROUGHNESS }),
     trim: new MeshStandardMaterial({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS }),
     crown: new MeshStandardMaterial({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS, transparent: true }),
+    laylight: new MeshBasicMaterial({ color: LAYLIGHT_COLOR, transparent: true }),
+    laylightSurround: new MeshStandardMaterial({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS, transparent: true }),
     panel: new MeshStandardMaterial({ color: PALETTE.panel, roughness: TRIM_ROUGHNESS }),
     stone: new MeshStandardMaterial({ color: PALETTE.stone, roughness: STONE_ROUGHNESS }),
     paint: eras.map(({ id }) => new MeshStandardMaterial({ color: ERA_STYLES[id].wallColor, roughness: WALL_ROUGHNESS })),
@@ -132,6 +136,8 @@ function addSurfaces(group, materials) {
   group.add(
     new Mesh(createFloorGeometry(), materials.floor),
     new Mesh(createCeilingGeometry(), materials.ceiling),
+    new Mesh(createLaylightGeometry(), materials.laylight),
+    new Mesh(createLaylightSurroundGeometry(), materials.laylightSurround),
     new Mesh(createFriezeGeometry(), materials.frieze),
     new Mesh(createWallCoreGeometry(), materials.trim),
     new Mesh(createThresholdGeometry(), materials.stone),
@@ -176,8 +182,8 @@ function addLabels(group, geometry, labelMaterials) {
  * @returns {{wallMeshes:Mesh[], setCeilingOpacity:(opacity:number) => void, dispose:() => void}}
  *   `wallMeshes` are invisible boxes matching the walls and lintels, each with
  *   `userData.painting` = null, for createPaintings' `pickBlockers` and the map view's raycast
- *   (a Raycaster ignores `visible`); `setCeilingOpacity` fades every ceiling and crown molding
- *   (0 hides them).
+ *   (a Raycaster ignores `visible`); `setCeilingOpacity` fades every ceiling, laylight and
+ *   crown molding (0 hides them).
  */
 export function createRooms(scene, eras) {
   const group = new Group();
@@ -197,9 +203,10 @@ export function createRooms(scene, eras) {
   addLabels(group, plane, labelMaterials);
   scene.add(group);
 
-  /** Ceilings and crowns each share one material, so all rooms fade together. */
+  /** Ceilings, laylights and crowns each share their materials, so all rooms fade together. */
   function setCeilingOpacity(opacity) {
-    for (const material of [materials.ceiling, materials.crown]) {
+    const { ceiling, laylight, laylightSurround, crown } = materials;
+    for (const material of [ceiling, laylight, laylightSurround, crown]) {
       material.opacity = opacity;
       material.visible = opacity > 0;
     }
