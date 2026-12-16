@@ -3,6 +3,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_OUTER_TOP,
+  MAX_OUTER_WIDTH,
+  SHADOW,
+  shadowRect,
   MIN_OUTER_BOTTOM,
   frameProfile,
   frameScale,
@@ -14,7 +17,9 @@ import {
   sweepFrame,
 } from "../scripts/gallery/core/frame-profiles.js";
 import { FRAME_STYLES } from "../scripts/gallery/core/era-style.js";
-import { fitInSlot } from "../scripts/gallery/core/layout.js";
+import { fitInSlot, pictureSize } from "../scripts/gallery/core/layout.js";
+import { hangingSlots, ROOMS } from "../scripts/gallery/core/floor-plan.js";
+import { lightPool, outerRect } from "../scripts/gallery/core/picture-lights.js";
 
 const SLOT = { maxWidth: 2.0, maxHeight: 1.4 };
 const SLOT_Y = 1.6;
@@ -114,7 +119,7 @@ test("hangCenterY reports a frame taller than the wall band", () => {
   assert.ok(Math.abs(result.centerY - (MIN_OUTER_BOTTOM + MAX_OUTER_TOP) / 2) < EPS);
 });
 
-test("every fitted painting keeps its outer edge between 0.82 m and 3.45 m, for every style, mat and aspect", () => {
+test("every fitted painting keeps its outer edge between 1.0 m and 3.45 m, for every style, mat and aspect", () => {
   for (const style of FRAME_STYLES) {
     for (const hasMat of [false, true]) {
       for (let aspect = 0.2; aspect <= 5; aspect += 0.1) {
@@ -227,4 +232,70 @@ test("sweepFrame leaves out the back face", () => {
     if (sweep.normals[i + 2] < -0.99) backNormals.push(i);
   }
   assert.equal(backNormals.length, 0);
+});
+
+// SPEC-09c: hanging band, outer width cap and drop shadow.
+
+/** Every style and mat, for very tall, very wide, tiny and huge works. */
+const REAL_LAYOUTS = FRAME_STYLES.flatMap((style) => [false, true].flatMap((hasMat) =>
+  [0.1, 0.4, 0.8, 1, 1.43, 2.5, 10].flatMap((aspect) => [5, 60, 200, 900, null].map((longSideCm) => {
+    const picture = pictureSize({ aspect, slot: SLOT, longSideCm, id: 3 });
+    const layout = paintingLayout({
+      style, hasMat, pictureWidth: picture.width, pictureHeight: picture.height, preferredY: SLOT_Y,
+    });
+    return { aspect, layout, label: `${style} mat=${hasMat} aspect=${aspect} cm=${longSideCm}` };
+  }))));
+
+test("frames hang between 1.0 m and 3.45 m", () => {
+  assert.equal(MIN_OUTER_BOTTOM, 1.0);
+  assert.equal(MAX_OUTER_TOP, 3.45);
+  for (const { aspect, layout, label } of REAL_LAYOUTS) {
+    assert.ok(layout.bottom >= MIN_OUTER_BOTTOM - EPS, `${label} bottom ${layout.bottom}`);
+    assert.ok(layout.top <= MAX_OUTER_TOP + EPS, `${label} top ${layout.top}`);
+    assert.ok(Math.abs(layout.pictureWidth / layout.pictureHeight / aspect - 1) < 1e-9, `${label} aspect`);
+  }
+});
+
+test("a small work stays centred at eye level", () => {
+  const layout = paintingLayout({ style: "slim", hasMat: true, pictureWidth: 0.45, pictureHeight: 0.3, preferredY: SLOT_Y });
+  assert.equal(layout.centerY, SLOT_Y);
+});
+
+test("no frame is wider than SPEC-08c allowed at the 2.0 m picture cap", () => {
+  assert.ok(Math.abs(MAX_OUTER_WIDTH - (2 + 2 * (0.1 + 0.14 * 1.3))) < EPS);
+  for (const { layout, label } of REAL_LAYOUTS) {
+    assert.ok(layout.outerWidth <= MAX_OUTER_WIDTH + EPS, `${label} ${layout.outerWidth}`);
+  }
+  const widest = paintingLayout({ style: "gilt-ornate", hasMat: true, pictureWidth: 2, pictureHeight: 1.4, preferredY: SLOT_Y });
+  assert.equal(widest.pictureWidth, 2, "the widest allowed picture is not shrunk");
+  const tooWide = paintingLayout({ style: "gilt-ornate", hasMat: true, pictureWidth: 3, pictureHeight: 1, preferredY: SLOT_Y });
+  assert.ok(tooWide.outerWidth <= MAX_OUTER_WIDTH + EPS);
+});
+
+test("neighbouring wall glows never overlap at the widest size", () => {
+  const rect = outerRect({ centerY: SLOT_Y, outerWidth: MAX_OUTER_WIDTH, outerHeight: 1.5 });
+  for (const { index } of ROOMS) {
+    const pools = hangingSlots(index).map((slot) => ({ slot, pool: lightPool(slot, rect) }));
+    pools.forEach((a, i) => pools.slice(i + 1).forEach((b) => {
+      if (a.slot.rotationY !== b.slot.rotationY) return;
+      const out = { x: Math.sin(a.slot.rotationY), z: Math.cos(a.slot.rotationY) };
+      const dx = b.pool.center.x - a.pool.center.x;
+      const dz = b.pool.center.z - a.pool.center.z;
+      if (Math.abs(dx * out.x + dz * out.z) > 0.01) return;
+      assert.ok(Math.hypot(dx, dz) >= (a.pool.width + b.pool.width) / 2 - EPS, `room ${index}`);
+    }));
+  }
+});
+
+test("the shadow is slightly larger than the frame, dropped 2-3 cm, 0.01 m off the wall", () => {
+  assert.ok(SHADOW.drop >= 0.02 && SHADOW.drop <= 0.03);
+  assert.equal(SHADOW.wallOffset, 0.01);
+  assert.equal(SHADOW.opacity, 0.25);
+  for (const { layout, label } of REAL_LAYOUTS) {
+    const rect = shadowRect(layout);
+    assert.ok(rect.width > layout.outerWidth && rect.width < layout.outerWidth + 0.35, label);
+    assert.ok(rect.height > layout.outerHeight && rect.height < layout.outerHeight + 0.35, label);
+    assert.ok(Math.abs(rect.centerY - (layout.centerY - SHADOW.drop)) < EPS, label);
+    assert.ok(rect.centerY - rect.height / 2 > 0.8, `${label} stays above the chair rail`);
+  }
 });

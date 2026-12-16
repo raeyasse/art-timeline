@@ -7,10 +7,12 @@ const GILT_ORNATE = "gilt-ornate";
 const GILT_CLASSIC = "gilt-classic";
 const SLIM = "slim";
 
-/** Lowest allowed outer frame edge (chair rail top is 0.78 m, SPEC-08a). */
-export const MIN_OUTER_BOTTOM = 0.82;
+/** Lowest allowed outer frame edge, clear of the wainscot (chair rail top is 0.78 m, SPEC-09c). */
+export const MIN_OUTER_BOTTOM = 1.0;
 /** Highest allowed outer frame edge (picture rail is 3.55 m, SPEC-08a). */
 export const MAX_OUTER_TOP = 3.45;
+/** Height available to a framed painting. */
+export const HANGING_BAND = MAX_OUTER_TOP - MIN_OUTER_BOTTOM;
 
 const REFERENCE_SHORT_SIDE = 0.4;
 const REFERENCE_LONG_SIDE = 2.0;
@@ -18,11 +20,20 @@ const MIN_SCALE = 0.7;
 const MAX_SCALE = 1.3;
 const MAT_MIN_BORDER = 0.06;
 const MAT_MAX_BORDER = 0.1;
+const WIDEST_PICTURE = 2.0;
 const SHRINK_STEPS = 12;
 const SHRINK_MARGIN = 0.98;
 const SMOOTH_DOT = Math.cos((35 * Math.PI) / 180);
 const BACK_EPSILON = 1e-9;
+const FIT_EPSILON = 1e-9;
+const PROFILES_MAX_WIDTH = 0.14;
 const WORKS_ON_PAPER = new Set(["print", "drawing and watercolor", "photograph", "book"]);
+
+/** Widest outer frame: a 2.0 m picture with the widest mat and frame (SPEC-08c), so wall glows never touch. */
+export const MAX_OUTER_WIDTH = WIDEST_PICTURE + 2 * (MAT_MAX_BORDER + PROFILES_MAX_WIDTH * MAX_SCALE);
+
+/** Drop shadow behind each frame (SPEC-09c). `spread` and `feather` are shares of the shorter outer side. */
+export const SHADOW = Object.freeze({ spread: 0.06, feather: 0.12, drop: 0.025, wallOffset: 0.01, opacity: 0.25 });
 
 /**
  * @typedef {object} FrameProfile
@@ -33,7 +44,7 @@ const WORKS_ON_PAPER = new Set(["print", "drawing and watercolor", "photograph",
 
 const PROFILES = Object.freeze({
   [GILT_ORNATE]: Object.freeze({
-    width: 0.14,
+    width: PROFILES_MAX_WIDTH,
     depth: 0.07,
     points: [
       [0, 0], [0.14, 0], [0.14, 0.04], [0.125, 0.05], [0.112, 0.05], [0.108, 0.036],
@@ -170,7 +181,7 @@ function measure(style, hasMat, pictureWidth, pictureHeight) {
 /**
  * Final size and height of a framed painting. The fitted picture size is kept; the center is raised
  * (or lowered) from `preferredY` only as much as needed to keep the outer edge in the wall band.
- * The picture shrinks only when even the whole band is too small.
+ * The picture shrinks only when the band is too small or the frame would pass MAX_OUTER_WIDTH.
  * @param {object} options
  * @param {string} options.style Frame style.
  * @param {boolean} options.hasMat True for works on paper.
@@ -180,12 +191,13 @@ function measure(style, hasMat, pictureWidth, pictureHeight) {
  * @returns {PaintingLayout} The layout.
  */
 export function paintingLayout({ style, hasMat, pictureWidth, pictureHeight, preferredY }) {
-  const band = MAX_OUTER_TOP - MIN_OUTER_BOTTOM;
+  const tooBig = ({ outerWidth, outerHeight }) =>
+    outerHeight > HANGING_BAND + FIT_EPSILON || outerWidth > MAX_OUTER_WIDTH + FIT_EPSILON;
   let width = pictureWidth;
   let height = pictureHeight;
   let sizes = measure(style, hasMat, width, height);
-  for (let step = 0; step < SHRINK_STEPS && sizes.outerHeight > band; step += 1) {
-    const factor = (band / sizes.outerHeight) * SHRINK_MARGIN;
+  for (let step = 0; step < SHRINK_STEPS && tooBig(sizes); step += 1) {
+    const factor = Math.min(HANGING_BAND / sizes.outerHeight, MAX_OUTER_WIDTH / sizes.outerWidth) * SHRINK_MARGIN;
     width *= factor;
     height *= factor;
     sizes = measure(style, hasMat, width, height);
@@ -205,6 +217,17 @@ export function paintingLayout({ style, hasMat, pictureWidth, pictureHeight, pre
     bottom: centerY - sizes.outerHeight / 2,
     top: centerY + sizes.outerHeight / 2,
   };
+}
+
+/**
+ * Size and center height of the soft shadow behind a painting: a little larger than its outer
+ * frame and shifted down, as the light comes from the fixture above.
+ * @param {{outerWidth:number, outerHeight:number, centerY:number}} layout The painting's final layout.
+ * @returns {{width:number, height:number, centerY:number}} Meters.
+ */
+export function shadowRect({ outerWidth, outerHeight, centerY }) {
+  const spread = SHADOW.spread * Math.min(outerWidth, outerHeight);
+  return { width: outerWidth + 2 * spread, height: outerHeight + 2 * spread, centerY: centerY - SHADOW.drop };
 }
 
 /** Unit outward normal [nu, nz] of the profile edge a → b (counter-clockwise outline), or null if it has no length. */

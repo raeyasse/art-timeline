@@ -2,6 +2,8 @@
 // A pose is { position:{x,y,z}, lookAt:{x,y,z} } in meters.
 
 const DEFAULT_ZOOM_DISTANCE = 1.2;
+/** Visible size relative to the frame, so it doesn't touch the screen edges. */
+const FIT_MARGIN = 1.08;
 
 /** @typedef {{x:number,y:number,z:number}} Point */
 /** @typedef {{position:Point, lookAt:Point}} Pose */
@@ -36,6 +38,22 @@ export function zoomTarget(slot, distance = DEFAULT_ZOOM_DISTANCE) {
     position: { x: slot.x + nx * distance, y: slot.y, z: slot.z + nz * distance },
     lookAt: { x: slot.x, y: slot.y, z: slot.z },
   };
+}
+
+/**
+ * Distance from a painting's slot at which its whole outer frame is in view, never closer than 1.2 m.
+ * @param {{outerWidth:number, outerHeight:number, depth:number}} [placement] The painting's final layout.
+ * @param {number} fovDegrees Camera vertical field of view.
+ * @param {number} aspect Viewport width / height.
+ * @returns {number} Meters.
+ */
+export function fitDistance(placement, fovDegrees, aspect) {
+  if (!placement) return DEFAULT_ZOOM_DISTANCE;
+  const { outerWidth, outerHeight, depth } = placement;
+  const halfTan = Math.tan((fovDegrees * Math.PI) / 360);
+  const halfSize = Math.max(outerHeight, outerWidth / aspect) / 2;
+  const distance = depth + (halfSize * FIT_MARGIN) / halfTan;
+  return Number.isFinite(distance) ? Math.max(DEFAULT_ZOOM_DISTANCE, distance) : DEFAULT_ZOOM_DISTANCE;
 }
 
 /**
