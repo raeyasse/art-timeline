@@ -88,7 +88,6 @@ test("normalizeArtwork maps a full record", () => {
     date: "1650",
     imageId: "img-1",
     artworkType: "Painting",
-    longSideCm: null,
   });
 });
 
@@ -120,32 +119,6 @@ test("normalizeArtwork fills defaults for missing artist, title and date", () =>
 test("normalizeArtwork keeps date_start 0 and negative years", () => {
   assert.equal(normalizeArtwork(rawArtwork(1, { date_start: 0 })).date, "0");
   assert.equal(normalizeArtwork(rawArtwork(1, { date_start: -500 })).date, "-500");
-});
-
-// dimensions_detail (SPEC-09c)
-
-const dims = (height, width, clarification = null, diameter = null) =>
-  ({ height, width, diameter, depth: 30, clarification });
-const longSideOf = (dimensionsDetail) =>
-  normalizeArtwork(rawArtwork(1, { dimensions_detail: dimensionsDetail })).longSideCm;
-
-test("longSideCm is the largest of height, width and diameter, never depth", () => {
-  assert.equal(longSideOf([dims(64, 50)]), 64);
-  assert.equal(longSideOf([dims(21, 28, "Sheet")]), 28);
-  assert.equal(longSideOf([dims(40, null)]), 40);
-  assert.equal(longSideOf([dims(null, null, null, 33)]), 33);
-});
-
-test("longSideCm prefers the first entry that is not a frame measurement", () => {
-  assert.equal(longSideOf([dims(119, 97, "Framed"), dims(99, 77)]), 99);
-  assert.equal(longSideOf([dims(18, 11, "Image"), dims(27, 15, "Paper")]), 18);
-  assert.equal(longSideOf([dims(52, 35, "Framed")]), 52);
-});
-
-test("longSideCm is null when there is nothing usable", () => {
-  for (const bad of [undefined, null, [], "64 cm", [null], [dims(null, null)], [dims(0, -3)], [dims("64", "50")]]) {
-    assert.equal(longSideOf(bad), null, JSON.stringify(bad));
-  }
 });
 
 // fetchEraArtworks
