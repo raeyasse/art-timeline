@@ -33,7 +33,12 @@ IDs are referenced by specs (`docs/specs/`) and tests (`docs/test-plan.md`).
 | FR-25 | Each era room has its own wall colour. | Should |
 | FR-26 | The three largest rooms have a bench on a rug in the room's era colours; visitors can't walk through the bench; furniture hides in the map view. | Could |
 | FR-27 | Walls show depth: readable wainscot panels, an architrave below the frieze, and soft contact shadows where mouldings meet. | Should |
-| FR-28 | Paintings are sized from the artworks' real dimensions (fallback: stable variation), never stretched, and hung clear of the wainscot with a soft shadow behind each frame. | Should |
+| FR-28 | Paintings fill their slot without stretching, hang clear of the wainscot, and have a soft shadow behind each frame. (Real artwork sizes were tried and reverted, ADR-013.) | Should |
+| FR-29 | Every painting has a small museum wall label (unreadable at rest) to the right of its frame, bottom-aligned. | Should |
+| FR-30 | In zoom, the painting is composed left of centre and its details appear in a card lifted from its wall label, never covering the painting. | Must |
+| FR-31 | The three large rooms have Versailles parquet and the three small rooms oak planks, without glare. | Could |
+| FR-33 | The gallery opens with no start card: one click anywhere starts mouse-look, and the controls appear as an icon strip at top centre that tucks away and never overlaps other HUD elements. | Should |
+| FR-32 | Each doorway names the room it leads to in gilt lettering inscribed in the frieze (no plaque) and has an overdoor cornice. | Should |
 
 ## 2. Non-functional requirements
 
@@ -134,6 +139,10 @@ As a phone user, I want to be told the 3D gallery is desktop-only so that I don'
 | FR-23 (rev.), FR-27 | `picture-lights.test.js`, `millwork.test.js` + SPEC-09b AC2–AC5 |
 | FR-26 | `furniture.test.js` + SPEC-09a AC2–AC4 |
 | FR-28 | `layout.test.js`, `frame-profiles.test.js` + SPEC-09c AC2–AC4 |
+| FR-29, FR-30 | `wall-labels.test.js`, `zoom-math.test.js` + SPEC-10 AC2–AC5 |
+| FR-31 | `floors.test.js` + SPEC-11 AC2–AC4 |
+| FR-33 | `hud-layout.test.js` + SPEC-12 AC2–AC6 |
+| FR-32 | `millwork.test.js`, `floors.test.js` (inscription rects) + SPEC-11 AC5–AC6 |
 | NFR-9 | MT-12 |
 
 (MT-xx = manual test cases in `docs/test-plan.md`.)
