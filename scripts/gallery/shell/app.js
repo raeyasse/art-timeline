@@ -4,11 +4,13 @@
 // SPEC-05c: six-room floor plan and progressive loading (ADR-010).
 // SPEC-07: map view (M); walking, click-to-lock and room tracking pause while it is active.
 // SPEC-08b: each painting gets its picture light once its final size is known.
+// SPEC-09a: benches and rugs; the benches collide, and all of it fades with the ceilings.
 
 import { fetchEraArtworks } from "../core/aic-api.js";
 import { ERAS } from "../core/eras.js";
 import { collisionWalls, DOORWAYS, neighbours, roomIndexAt, ROOMS, slotCapacity, spawnPoint } from "../core/floor-plan.js";
 import { loadOrder, prioritize } from "../core/load-queue.js";
+import { benchWalls } from "../core/furniture.js";
 import { clampDt } from "../core/rooms-state.js";
 import { createScene } from "./scene.js";
 import { createRooms } from "./rooms.js";
@@ -18,6 +20,7 @@ import { createHud } from "./hud.js";
 import { createCornerMap } from "./corner-map.js";
 import { createZoom } from "./zoom.js";
 import { createMapView } from "./map-view.js";
+import { createFurniture } from "./furniture.js";
 
 const MS_PER_SECOND = 1000;
 const NO_ROOM = -1;
@@ -55,13 +58,18 @@ async function createStats(root) {
 export async function startGallery(root, { debug = false, onExit = () => {} } = {}) {
   const view = createScene(root.querySelector("#gallery-canvas"), ROOMS, spawnPoint());
   const rooms = createRooms(view.scene, ERAS);
+  const furniture = createFurniture(view.scene);
+  const setCeilingOpacity = (opacity) => {
+    rooms.setCeilingOpacity(opacity);
+    furniture.setOpacity(opacity);
+  };
 
   const hud = createHud(root.querySelector("#gallery-hud"), root.querySelector("#gallery-crosshair"), {
     onStart: () => controls.requestLock(),
     onExit: handleExit,
   });
   const cornerMap = createCornerMap(root.querySelector("#gallery-hud"), ROOMS, DOORWAYS, view.camera);
-  const controls = createControls(view.camera, view.renderer.domElement, collisionWalls(), {
+  const controls = createControls(view.camera, view.renderer.domElement, [...collisionWalls(), ...benchWalls()], {
     onLockChange: hud.setLocked,
   });
   view.renderer.domElement.addEventListener("click", () => {
@@ -91,7 +99,7 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
     canvas,
     eras: ERAS,
     wallMeshes: rooms.wallMeshes,
-    setCeilingOpacity: rooms.setCeilingOpacity,
+    setCeilingOpacity,
     getCurrentRoom: () => currentRoom,
     canOpen: () => running && !zoom.isActive() && !hud.isStartCardShown(),
     onSelectRoom: requestRoomFirst,
