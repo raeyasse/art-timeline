@@ -5,11 +5,13 @@ import {
   ceilingOpacity,
   EYE_HEIGHT,
   flightPath,
+  labelScale,
   lerpView,
   overviewPose,
   roomEntryPose,
+  visibleFloor,
 } from "../scripts/gallery/core/map-view-math.js";
-import { CEILING_HEIGHT, COLLISION_PADDING, DOORWAYS, roomIndexAt, ROOMS, spawnPoint } from "../scripts/gallery/core/floor-plan.js";
+import { CEILING_HEIGHT, COLLISION_PADDING, DOORWAYS, roomIndexAt, ROOMS, spawnPoint, WALL_THICKNESS } from "../scripts/gallery/core/floor-plan.js";
 
 const FOV = 70;
 const ASPECTS = [0.6, 1, 4 / 3, 16 / 9, 21 / 9];
@@ -194,4 +196,63 @@ test("ceilingOpacity: solid at eye height, gone once the camera reaches the ceil
   assert.equal(ceilingOpacity(30), 0);
   const middle = ceilingOpacity((EYE_HEIGHT + CEILING_HEIGHT) / 2);
   close(middle, 0.5);
+});
+
+test("overviewPose keeps the plan above a reserved strip at the bottom of the view", () => {
+  const tan = Math.tan((FOV * Math.PI) / 360);
+  for (const aspect of ASPECTS) {
+    for (const bottomMargin of [0, 0.1, 0.16, 0.3]) {
+      const { position, lookAt } = overviewPose(ROOMS, FOV, aspect, bottomMargin);
+      assert.equal(lookAt.z, position.z);
+      for (const room of ROOMS) {
+        const depth = position.y - CEILING_HEIGHT;
+        const top = (position.z - room.minZ) / (depth * tan);
+        const bottom = (position.z - room.maxZ) / (depth * tan);
+        assert.ok(top < 1, `top ${top} at aspect ${aspect}`);
+        assert.ok(bottom > -1 + 2 * bottomMargin - EPSILON, `bottom ${bottom} with margin ${bottomMargin}`);
+        assert.ok(Math.max(Math.abs(room.minX), Math.abs(room.maxX)) < depth * tan * aspect);
+      }
+    }
+  }
+});
+
+test("visibleFloor is the whole floor when the camera is above the room", () => {
+  const room = ROOMS[1];
+  const floor = visibleFloor(room, { x: room.center.x, y: 28, z: room.center.z });
+  const half = WALL_THICKNESS / 2;
+  close(floor.minX, room.minX + half);
+  close(floor.maxX, room.maxX - half);
+  close(floor.minZ, room.minZ + half);
+  close(floor.maxZ, room.maxZ - half);
+});
+
+test("visibleFloor starts where the sight line over the near wall reaches the floor", () => {
+  const camera = { x: 0, y: 20, z: 0 };
+  const floor = visibleFloor({ minX: 10, maxX: 30, minZ: -30, maxZ: -10 }, camera);
+  const half = WALL_THICKNESS / 2;
+  const hiddenTo = ((10 + half) * 20) / (20 - CEILING_HEIGHT);
+  close(floor.minX, hiddenTo);
+  close(floor.maxX, 30 - half);
+  close(floor.maxZ, -hiddenTo);
+  close(floor.minZ, -30 + half);
+});
+
+test("visibleFloor of every room in the overview is inside that room and centered further out", () => {
+  const { position } = overviewPose(ROOMS, FOV, 16 / 9, 0.11);
+  for (const room of ROOMS) {
+    const floor = visibleFloor(room, position);
+    assert.ok(floor.minX < floor.maxX && floor.minZ < floor.maxZ);
+    assert.equal(roomIndexAt(floor.minX + EPSILON, floor.minZ + EPSILON), room.index);
+    assert.equal(roomIndexAt(floor.maxX - EPSILON, floor.maxZ - EPSILON), room.index);
+    const centerX = (floor.minX + floor.maxX) / 2;
+    assert.ok(Math.abs(centerX - position.x) >= Math.abs(room.center.x - position.x) - EPSILON);
+  }
+});
+
+test("labelScale caps a label at 70% of the floor, and never enlarges it", () => {
+  const floor = { width: 200, height: 100 };
+  assert.equal(labelScale({ width: 100, height: 40 }, floor), 1);
+  close(labelScale({ width: 280, height: 40 }, floor), 0.5);
+  close(labelScale({ width: 100, height: 140 }, floor), 0.5);
+  assert.equal(labelScale({ width: 0, height: 0 }, floor), 1);
 });

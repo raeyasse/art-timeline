@@ -1,7 +1,7 @@
 // Camera math for the bird's-eye map view (SPEC-07). Pure: numbers/objects in and out.
 // Coordinates: meters, +Y up, north is −Z. Yaw 0 looks along −Z; pitch −π/2 looks straight down.
 
-import { CEILING_HEIGHT, DOORWAYS, ROOMS } from "./floor-plan.js";
+import { CEILING_HEIGHT, DOORWAYS, ROOMS, WALL_THICKNESS } from "./floor-plan.js";
 import { lerpPose } from "./zoom-math.js";
 
 /** Visitor eye height in meters. Must match EYE_HEIGHT in shell/scene.js. */
@@ -11,6 +11,11 @@ export const EYE_HEIGHT = 1.6;
 const TRAVEL_HEIGHT = CEILING_HEIGHT + 1;
 /** Extra height so the plan doesn't touch the edges of the view. */
 const OVERVIEW_MARGIN = 1.12;
+/** Largest share of the view height that can be kept free below the plan. */
+const MAX_BOTTOM_MARGIN = 0.4;
+/** Largest share of a room's visible floor that its label may cover, in width and in height. */
+const LABEL_FLOOR_SHARE = 0.7;
+const HALF_THICKNESS = WALL_THICKNESS / 2;
 /** Distance inside a room from the doorway's wall centerline. */
 const ENTRY_DISTANCE = 1.2;
 const DEGREES_TO_RADIANS = Math.PI / 180;
@@ -24,26 +29,65 @@ const FULL_TURN = Math.PI * 2;
  */
 
 /**
- * Camera pose above the center of the plan, looking straight down (north up), high enough that
- * every room fits the view from floor to wall top.
+ * Camera pose above the plan, looking straight down (north up), high enough that every room fits
+ * the view from floor to wall top. With a bottom margin the camera sits higher and further south,
+ * so the plan stays above that strip of the view.
  * @param {ReadonlyArray<{minX:number,maxX:number,minZ:number,maxZ:number}>} rooms ROOMS.
  * @param {number} fovDegrees Vertical field of view in degrees.
  * @param {number} aspect View width / height.
+ * @param {number} [bottomMargin=0] Share of the view height to keep free at the bottom (at most 0.4).
  * @returns {{position:Point, lookAt:Point}}
  */
-export function overviewPose(rooms, fovDegrees, aspect) {
+export function overviewPose(rooms, fovDegrees, aspect, bottomMargin = 0) {
   const minX = Math.min(...rooms.map((room) => room.minX));
   const maxX = Math.max(...rooms.map((room) => room.maxX));
   const minZ = Math.min(...rooms.map((room) => room.minZ));
   const maxZ = Math.max(...rooms.map((room) => room.maxZ));
   const tan = Math.tan((fovDegrees * DEGREES_TO_RADIANS) / 2);
-  const fitHeight = Math.max((maxZ - minZ) / 2 / tan, (maxX - minX) / 2 / (tan * aspect));
+  // Limits for the wall tops, as shares of half the view: `edge` at the top and sides.
+  const edge = 1 / OVERVIEW_MARGIN;
+  const bottomEdge = Math.min(edge, 1 - 2 * Math.min(bottomMargin, MAX_BOTTOM_MARGIN));
+  const fitHeight = Math.max((maxZ - minZ) / (tan * (edge + bottomEdge)), (maxX - minX) / 2 / (tan * aspect * edge));
   const x = (minX + maxX) / 2;
-  const z = (minZ + maxZ) / 2;
+  const z = (minZ + maxZ) / 2 + ((edge - bottomEdge) / 2) * fitHeight * tan;
   return {
-    position: { x, y: CEILING_HEIGHT + fitHeight * OVERVIEW_MARGIN, z },
+    position: { x, y: CEILING_HEIGHT + fitHeight, z },
     lookAt: { x, y: 0, z },
   };
+}
+
+/**
+ * Visible stretch of floor between two walls, along one axis. A wall between the camera and the
+ * floor hides the floor up to where the sight line over its top lands.
+ */
+function visibleSpan(lo, hi, cameraAlong, cameraY) {
+  const stretch = cameraY / (cameraY - CEILING_HEIGHT);
+  const overWall = (edge) => cameraAlong + (edge - cameraAlong) * stretch;
+  return [lo > cameraAlong ? overWall(lo) : lo, hi < cameraAlong ? overWall(hi) : hi];
+}
+
+/**
+ * The part of a room's floor that a camera looking straight down sees past the walls.
+ * @param {{minX:number,maxX:number,minZ:number,maxZ:number}} room Entry of ROOMS (wall centerlines).
+ * @param {Point} cameraPosition Camera position, above the ceilings.
+ * @returns {{minX:number,maxX:number,minZ:number,maxZ:number}} Floor rectangle at y = 0, in meters.
+ */
+export function visibleFloor(room, cameraPosition) {
+  const { x, y, z } = cameraPosition;
+  const [minX, maxX] = visibleSpan(room.minX + HALF_THICKNESS, room.maxX - HALF_THICKNESS, x, y);
+  const [minZ, maxZ] = visibleSpan(room.minZ + HALF_THICKNESS, room.maxZ - HALF_THICKNESS, z, y);
+  return { minX, maxX, minZ, maxZ };
+}
+
+/**
+ * Scale that keeps a label within 70% of its room's visible floor, in width and in height.
+ * @param {{width:number, height:number}} label Unscaled label size in pixels.
+ * @param {{width:number, height:number}} floor Visible floor size on screen in pixels.
+ * @returns {number} Scale of at most 1; 1 for a label without a size.
+ */
+export function labelScale(label, floor) {
+  if (!(label.width > 0) || !(label.height > 0)) return 1;
+  return Math.min(1, (floor.width * LABEL_FLOOR_SHARE) / label.width, (floor.height * LABEL_FLOOR_SHARE) / label.height);
 }
 
 /**
