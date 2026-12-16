@@ -14,7 +14,6 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
-  PointLight,
   Quaternion,
   RectAreaLight,
   Vector3,
@@ -31,14 +30,7 @@ const FILL_SKY_COLOR = 0xfff4e4;
 const FILL_GROUND_COLOR = 0x9a8468;
 
 const AREA_LIGHT_INTENSITY = 1.6;
-const AREA_FILL_INTENSITY = 0.5;
-
-const SOFT_FILL_INTENSITY = 0.9;
-const SOFT_LIGHT_INTENSITY = 4;
-const SOFT_LIGHT_HEIGHT = 3.2;
-const SOFT_LIGHT_RANGE = 18;
-/** 1 instead of the physical 2: the light stays even from the middle of the room to its walls. */
-const SOFT_LIGHT_DECAY = 1;
+const FILL_INTENSITY = 0.5;
 
 const PANEL_Y = CEILING_HEIGHT - 0.01;
 const AREA_LIGHT_Y = CEILING_HEIGHT - 0.02;
@@ -69,27 +61,18 @@ function createAreaLight(room) {
   return light;
 }
 
-/** Cheaper stand-in for an area light. Its brightest spot on the ceiling is behind the panel. */
-function createSoftLight({ center }) {
-  const light = new PointLight(LIGHT_COLOR, SOFT_LIGHT_INTENSITY, SOFT_LIGHT_RANGE, SOFT_LIGHT_DECAY);
-  light.position.set(center.x, SOFT_LIGHT_HEIGHT, center.z);
-  return light;
-}
-
 /**
  * Add the room lights and the soft fill to the scene.
  * @param {import("three").Scene} scene Target scene.
  * @param {ReadonlyArray<import("../core/floor-plan.js").Room>} rooms ROOMS; one light each.
- * @param {{soft:boolean}} options `soft` uses point lights and a stronger fill instead of area lights.
  * @returns {{dispose:() => void}}
  */
-export function createRoomLights(scene, rooms, { soft }) {
-  if (!soft) RectAreaLightUniformsLib.init();
+export function createRoomLights(scene, rooms) {
+  RectAreaLightUniformsLib.init();
   const lights = new Group();
-  const fillIntensity = soft ? SOFT_FILL_INTENSITY : AREA_FILL_INTENSITY;
   lights.add(
-    new HemisphereLight(FILL_SKY_COLOR, FILL_GROUND_COLOR, fillIntensity),
-    ...rooms.map(soft ? createSoftLight : createAreaLight),
+    new HemisphereLight(FILL_SKY_COLOR, FILL_GROUND_COLOR, FILL_INTENSITY),
+    ...rooms.map(createAreaLight),
   );
   scene.add(lights);
 
