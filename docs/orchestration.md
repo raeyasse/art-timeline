@@ -102,12 +102,39 @@ Wave 3 (parallel)   J corner map ─► merge first
                     K map view   ─► rebase on main after J, wire, merge
 ```
 
-### Status board (round 2)
+### Status board (round 2, final)
 
-| Lane | Spec | Status | PR | Tests | Owner check (live) | Notes |
-|---|---|---|---|---|---|---|
-| G | 05a | not started | | | — | |
-| H | 05b | not started | | | — | |
-| I | 05c | blocked (G, H) | | | | |
-| J | 06 | blocked (I) | | | | |
-| K | 07 | blocked (I) | | | | |
+| Lane | Spec | Model | Status | PR | Notes |
+|---|---|---|---|---|---|
+| G | 05a | Opus | merged | #15 | Flagged that merging alone breaks the live gallery; owner accepted the gap |
+| H | 05b | Sonnet | merged | #16 | |
+| I | 05c | Opus | merged | #17 | Found and fixed clicking paintings through walls |
+| J | 06 | Sonnet | merged | #18 | Reads yaw from the quaternion (not `rotation.y`) |
+| K | 07 | Opus | merged | #19, #20, #21 | Phase 1 merged before wiring (harmless); floor-inlay labels after owner feedback |
+| — | owner fixes | Sonnet | merged | #22, #23 | Gold hover outline and view-cone icon; view cone stops at walls |
+
+Tag: `v2.1-six-room-gallery`.
+
+---
+
+# Round 3 — elegant redesign (lanes L–N)
+
+Same rules as before. Baseline: tag `v2.1-six-room-gallery`.
+
+| Lane | Spec | Branch | Model | Owns (may edit) |
+|---|---|---|---|---|
+| L | 08a architecture + materials | `feature/architecture` | Opus | `core/{era-style,millwork}.js` + tests, `shell/{millwork,textures}.js`, `shell/rooms.js`, `shell/scene.js` (renderer, environment), `shell/paintings.js` (`toneMapped: false` only) |
+| M | 08b lighting | `feature/lighting` | Opus | `shell/lighting.js`, optional `core/picture-lights.js` + test, `shell/scene.js` (lights), `shell/rooms.js` (laylight panels); after N merges: `shell/app.js` wiring |
+| N | 08c frames | `feature/frames` | Sonnet | `core/frame-profiles.js` + test, `shell/frames.js`, `shell/paintings.js`, `shell/zoom.js` (outline size), `core/{eras,aic-api}.js` + tests (fields, artworkType) |
+
+```
+Wave 1   L architecture + materials ─► merge, owner checks live
+Wave 2   N frames   ─► merge first (exposes final painting sizes)
+         M lighting ─► rebase after N, wire picture lights to final sizes, merge
+```
+
+| Lane | Spec | Status | PR | Notes |
+|---|---|---|---|---|
+| L | 08a | not started | | |
+| N | 08c | blocked (L) | | |
+| M | 08b | blocked (L) | | |

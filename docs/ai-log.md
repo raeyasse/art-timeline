@@ -83,6 +83,23 @@ The 2D timeline existed before this project; it was built while learning REST AP
 | D9 | Asked whether lazy loading still works | No: the map view and click-to-fly expose unloaded rooms | Progressive loading (ADR-010) |
 | D10 | Asked about agent swarms | Explained lead-agent swarms vs. manual lanes; noted usage cost and less visibility | **Kept manual orchestration with worktrees** for control |
 
+## Phase 06 — Round 2 implementation (Claude Code)
+
+| # | Lane | What happened | Owner decision |
+|---|---|---|---|
+| R2-1 | G | Plan flagged that removing old core functions would break the live gallery until 05c | Accepted a temporary broken gallery instead of an integration branch |
+| R2-2 | I | Smoke test found paintings could be clicked through walls (344 of 6,250 sampled views) | Fixed: walls block picking |
+| R2-3 | J | Coordinator told the lane to read the camera heading; coordinator then caught that `rotation.y` is wrong when looking up/down | Uses `getYaw()` from the quaternion |
+| R2-4 | K | Corrected two coordinator instructions: labels were already at the floor center (the visible floor was the issue), and 55% opacity failed AA contrast | Visible-floor anchor, 75% opacity |
+| R2-5 | Owner | Live testing: API outage/rate limit during testing; brown hover looked bad; wanted a Google Maps-style view cone; cone passed through walls | Gold outline + ring crosshair; cone icon; ray-cast cone that stops at walls |
+
+## Phase 07 — Round 3 design (Claude Opus 5.5, claude.ai)
+
+| # | Prompt (summary) | Decision |
+|---|---|---|
+| D11 | "Colors and rooms look bad; I want elegant, high-class: trim, millwork, molding, better lights and frames" | Coordinator proposed classic picture-gallery design; owner took the defaults: wall colour per era, classic and rich, frames per era (ADR-011) |
+| D12 | Asked to tag the current state first; asked whether a release is needed | Tag `v2.1-six-room-gallery`, no release |
+
 ## AI mistakes, failures & corrections (running list for README §4)
 | # | Phase | What the AI did wrong / misleading | How it was caught | Outcome |
 |---|---|---|---|---|
@@ -96,6 +113,8 @@ The 2D timeline existed before this project; it was built while learning REST AP
 | X8 | Deployment | Coordinator told the owner to deploy `main` to GitHub Pages without asking whether Pages already served the v1 site (the owner's resume link) | Owner | Resume link pointed at a `v1-site` branch temporarily; later switched to the 3D gallery by choice (ADR-008) |
 | X9 | Deployment | Coordinator over-generalized from a 2026 article ("AIC blocks automated requests") to "AIC blocks all browsers" and recommended a static data snapshot | Owner: the gallery had shown artwork when served from GitHub Pages | Kept live API, hosting on GitHub Pages (ADR-008); snapshot kept as documented fallback |
 | X13 | Design | Coordinator placed the side doorways off-center with no design reason | Owner asked why they were "aligned oddly" | Re-drawn centered |
+| X15 | Round 2 | Coordinator's SPEC-05a removed functions the live shell still used, so merging it alone would break the live gallery | Lane G, at plan stage | Owner accepted the temporary break; merged G → H → I |
+| X16 | Round 2 | Coordinator told Lane K to anchor labels at the floor center (they already were) and set years to 55% opacity (fails WCAG AA) | Lane K, at plan stage | Visible-floor anchor; 75% opacity |
 | X14 | Design | Coordinator presented its own ideas (grass in the courtyard, the landing video as "the grass field") as if they were part of the project | Owner pushed back | Coordinator separated facts from suggestions; ideas dropped |
 | X10 | Implementation | `architecture.md` module map still showed older function signatures than SPEC-01 | Lane B, during planning | Followed the spec; architecture.md updated in the final docs pass |
 | X11 | Implementation | Automated Chrome could not load AIC resources from `localhost`; the spike's binary AC4 pushed toward a wrong "fall back" decision | Lane A flagged it as inconclusive rather than forcing it | Owner decision + live testing on GitHub Pages |

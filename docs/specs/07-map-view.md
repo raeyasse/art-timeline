@@ -22,7 +22,7 @@ export function roomEntryPose(roomIndex, fromRoomIndex): { position:{x,y,z}, yaw
 
 ## Behavior
 1. **Open (M):** only when walking (not zoomed, not mid-tween). Save the current pose, release pointer lock, fade out every ceiling, tween to `overviewPose` over about 1.2 s. Movement keys are ignored while in map view.
-2. **Labels:** an HTML overlay label per room, positioned each frame by projecting the room center to the screen. Each shows the era label, years, and the one-line `description` (SPEC-05b). Text via `textContent` only. A "You are here" marker sits on the visitor's current room.
+2. **Labels (as built, after owner feedback):** "floor inlay" labels with no box: era name (Cormorant Garamond, 82% cream) and years (Jost, 75%, meets AA), centered on each room's **visible** floor (walls hide part of the floor in perspective) and capped at 70% of its width and height; long names wrap to two lines in smaller windows. A small "You are here" mark under the current room's years. The one-line `description` moved to a single **caption bar** at the bottom ("Era · years · description") for the hovered or keyboard-focused room; hovering anywhere in a room counts. The overview leaves ~96 px below the plan for the caption bar and the hint. Text via `textContent` only.
 3. **Click a room** (its label or its floor area): call `requestRoomFirst(index)` (SPEC-05c), tween to `roomEntryPose(index, previous room in the loop)` over about 1.2 s, fade ceilings back in, then show the small "Click to continue" hint (same as after zoom). The saved pose is discarded.
 4. **Close (M again or Esc):** tween back to the saved pose, fade ceilings in, show the resume hint.
 5. The corner map (SPEC-06) hides while in map view.

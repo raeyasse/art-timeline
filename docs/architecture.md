@@ -161,6 +161,13 @@ Five rooms in a straight line along −Z, entered from the Renaissance end:
 - **Decision:** Load all six rooms, in priority order: current room, its neighbours, then the rest (breadth-first over the doorway graph), at most 2 requests at a time; click-to-fly moves its target to the front.
 - **Consequences:** 6 API requests per visit (well under AIC's 60 per minute per IP), about 75–100 textures at 400 px (roughly 5–8 MB download, about 100 MB of GPU memory, fine for a laptop). The fast start of lazy loading is kept, because the current room still loads first.
 
+### ADR-011 — Classic picture-gallery design (round 3)
+- **Context:** After round 2 the owner judged the rooms' colours and lighting as not elegant enough: flat walls, one harsh point light per room, plain box frames.
+- **Options:** classic rich gallery (deep walls, ivory millwork, laylights, gilt frames) vs. a modern white-cube museum with minimal trim.
+- **Decision (owner, from the coordinator's defaults):** classic and rich; a different deep wall colour per era; frames matched to each era; mats for works on paper.
+- **How, within the performance budget:** millwork and frames are swept 2D profiles built in code (no model downloads) and merged per room; soft reflections from a static `RoomEnvironment`; one laylight per room instead of point lights; picture-light glows faked with one shared texture instead of 82 spotlights; artworks rendered unlit and not tone mapped, so their colours stay true. No real-time shadows or post-processing unless fps allows.
+- **Consequences:** more geometry and draw calls (merged to stay low); a design baseline tag `v2.1-six-room-gallery` exists to compare against.
+
 ## 7. Technologies
 
 | Tech | Version | Purpose |
