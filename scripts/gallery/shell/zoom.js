@@ -5,7 +5,7 @@ import {
   BoxGeometry, EdgesGeometry, LineBasicMaterial, LineSegments, Quaternion, Raycaster, Vector2, Vector3,
 } from "three";
 import { fetchArtworkDetail } from "../core/aic-api.js";
-import { lerpPose, zoomTarget } from "../core/zoom-math.js";
+import { fitDistance, lerpPose, zoomTarget } from "../core/zoom-math.js";
 import { createInfoPanel } from "./info-panel.js";
 
 const PICK_DISTANCE = 12;
@@ -114,7 +114,7 @@ export function createZoom({ root, camera, canvas, paintings, detailCache, reque
     savedQuaternion.copy(camera.quaternion);
     root.classList.add(ZOOMED_CLASS);
     document.exitPointerLock();
-    startTween(ZOOMING_IN, zoomTarget(painting.slot));
+    startTween(ZOOMING_IN, zoomTarget(painting.slot, fitDistance(painting.placement, camera.fov, camera.aspect)));
     const { artwork } = painting;
     panel.open(artwork, () => fetchArtworkDetail(artwork.id, { cache: detailCache }));
     paintings.swapTexture(painting);

@@ -1,7 +1,7 @@
 // SPEC-03 AC1: zoom target in front of a painting, eased pose interpolation.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { zoomTarget, lerpPose } from "../scripts/gallery/core/zoom-math.js";
+import { zoomTarget, lerpPose, fitDistance } from "../scripts/gallery/core/zoom-math.js";
 
 const EPS = 1e-9;
 
@@ -92,4 +92,41 @@ test("lerpPose does not mutate its inputs", () => {
   lerpPose(from, to, 0.3);
   assert.deepEqual(from, FROM);
   assert.deepEqual(to, TO);
+});
+
+// SPEC-09c: stand far enough back to see the whole outer frame.
+
+const FOV = 70;
+const HALF_TAN = Math.tan((FOV / 2) * (Math.PI / 180));
+const WIDE_SCREEN = 16 / 9;
+const frame = (outerWidth, outerHeight, depth = 0.09) => ({ outerWidth, outerHeight, depth });
+
+/** Visible size at the frame's front face. */
+function view(size, aspect) {
+  const height = 2 * (fitDistance(size, FOV, aspect) - size.depth) * HALF_TAN;
+  return { width: height * aspect, height };
+}
+
+test("fitDistance keeps the 1.2 m default for frames that already fit", () => {
+  assert.equal(fitDistance(frame(0.6, 0.7), FOV, WIDE_SCREEN), 1.2);
+  assert.equal(fitDistance(frame(1.8, 1.3), FOV, WIDE_SCREEN), 1.2);
+});
+
+test("fitDistance steps back until a tall frame fits, with a little air around it", () => {
+  const tall = frame(1.4, 2.45);
+  assert.ok(fitDistance(tall, FOV, WIDE_SCREEN) > 1.2);
+  const { height } = view(tall, WIDE_SCREEN);
+  assert.ok(height > 2.45 * 1.05 && height < 2.45 * 1.2, `visible ${height}`);
+});
+
+test("fitDistance also fits the width on a narrow window", () => {
+  const wide = frame(2.56, 1.2);
+  const { width } = view(wide, 0.6);
+  assert.ok(width >= 2.56 * 1.05, `visible ${width}`);
+});
+
+test("fitDistance falls back to 1.2 m for unusable input", () => {
+  assert.equal(fitDistance(undefined, FOV, WIDE_SCREEN), 1.2);
+  assert.equal(fitDistance(frame(1, 2), FOV, 0), 1.2);
+  assert.equal(fitDistance(frame(NaN, NaN), FOV, WIDE_SCREEN), 1.2);
 });
