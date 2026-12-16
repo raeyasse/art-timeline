@@ -395,6 +395,6 @@ test("fitInSlot is available from floor-plan.js", () => {
 });
 
 test("the old straight-line layout is gone", () => {
-  assert.deepEqual(Object.keys(layout), ["fitInSlot"]);
+  assert.deepEqual(Object.keys(layout), ["fitInSlot", "pictureSize", "sizeVariation"]);
   assert.deepEqual(Object.keys(roomsState), ["clampDt"]);
 });

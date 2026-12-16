@@ -12,8 +12,10 @@ import {
 } from "three";
 import { fetchEraArtworks, iiifUrl } from "../core/aic-api.js";
 import { ERA_STYLES } from "../core/era-style.js";
-import { fitInSlot, hangingSlots, slotCapacity } from "../core/floor-plan.js";
+import { hangingSlots, ROOMS, slotCapacity } from "../core/floor-plan.js";
 import { needsMat, paintingLayout } from "../core/frame-profiles.js";
+import { pictureSize } from "../core/layout.js";
+import { createFrameShadows } from "./frame-shadows.js";
 import { PICTURE_Z, createFrames } from "./frames.js";
 
 const IMAGE_SIZE = "400,";
@@ -47,11 +49,14 @@ function createPlaceholderTexture() {
 }
 
 /**
- * Size a painting: lay out picture, mat and frame, hang it at its final height and publish the result.
+ * Size a painting for an image shape (real scale from the artwork's dimensions, SPEC-09c), lay out
+ * picture, mat and frame, hang it at its final height, place its shadow and publish the result.
  * `painting.placement` is the final outer rect (see createPaintings); `painting.slot` follows the
  * hanging height so zooming aims at the picture's center.
  */
-function setPaintingSize(painting, size, shared) {
+function setPaintingSize(painting, aspect, shared) {
+  const { longSideCm, id } = painting.artwork;
+  const size = pictureSize({ aspect, slot: painting.baseSlot, longSideCm, id });
   const layout = paintingLayout({
     style: painting.style,
     hasMat: needsMat(painting.artwork.artworkType),
@@ -64,6 +69,7 @@ function setPaintingSize(painting, size, shared) {
   painting.group.position.y = layout.centerY;
   painting.slot = { ...painting.baseSlot, y: layout.centerY };
   painting.placement = layout;
+  shared.shadows.set(painting.shadowIndex, painting.baseSlot, layout);
 }
 
 /**
@@ -88,12 +94,12 @@ async function loadRoomPaintings({ scene, era, roomIndex, eraCache, shared, isDi
     scene.add(painting.group);
     shared.paintings.push(painting);
     shared.pickables.push(painting.picture);
-    return loadTexture(painting, iiifUrl(artworks[k].imageId, IMAGE_SIZE), slot, shared, isDisposed);
+    return loadTexture(painting, iiifUrl(artworks[k].imageId, IMAGE_SIZE), shared, isDisposed);
   });
   await Promise.all(loads);
 }
 
-/** Frame + picture plane at slot size with a neutral loading color. */
+/** Frame + picture plane in the slot's shape, at the artwork's scale, with a neutral loading color. */
 function createPainting(slot, artwork, era, shared) {
   const group = new Group();
   group.position.set(slot.x, slot.y, slot.z);
@@ -107,14 +113,15 @@ function createPainting(slot, artwork, era, shared) {
     group, frame: parts.group, parts, picture, material, texture: null, artwork, slot, baseSlot: slot,
     style: ERA_STYLES[era.id].frameStyle, placement: null,
     zoomTexture: null, zoomRequest: 0, baseMap: null, baseColor: LOADING_COLOR,
+    shadowIndex: shared.shadows.add(),
   };
   picture.userData.painting = painting;
-  setPaintingSize(painting, { width: slot.maxWidth, height: slot.maxHeight }, shared);
+  setPaintingSize(painting, slot.maxWidth / slot.maxHeight, shared);
   return painting;
 }
 
 /** Load one image; on success fit the painting to it, on failure show the placeholder. */
-function loadTexture(painting, url, slot, shared, isDisposed) {
+function loadTexture(painting, url, shared, isDisposed) {
   return new Promise((resolve) => {
     shared.loader.load(
       url,
@@ -129,7 +136,7 @@ function loadTexture(painting, url, slot, shared, isDisposed) {
         painting.material.map = texture;
         painting.material.color.setHex(LOADED_COLOR);
         painting.material.needsUpdate = true;
-        setPaintingSize(painting, fitInSlot(texture.image.width / texture.image.height, slot), shared);
+        setPaintingSize(painting, texture.image.width / texture.image.height, shared);
         shared.onSized(painting);
         resolve();
       },
@@ -173,6 +180,7 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBl
     loader,
     plane: new PlaneGeometry(1, 1),
     frames: createFrames(),
+    shadows: createFrameShadows(scene, ROOMS.reduce((sum, room) => sum + slotCapacity(room.index), 0)),
     onSized,
     placeholder: createPlaceholderTexture(),
     paintings: [],
@@ -261,6 +269,7 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBl
     shared.pickables.length = 0;
     shared.plane.dispose();
     shared.frames.dispose();
+    shared.shadows.dispose();
     shared.placeholder.dispose();
   }
 

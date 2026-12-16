@@ -38,7 +38,7 @@ test("each era's dates label matches its years (BUG-02)", () => {
 test("era URLs request the artwork fields the gallery uses, including artwork_type_title (SPEC-08c)", () => {
   ERAS.forEach((era) => {
     assert.ok(
-      era.url.endsWith("&fields=id,title,date_start,artist_title,image_id,artwork_type_title&limit=20"),
+      era.url.endsWith("&fields=id,title,date_start,artist_title,image_id,artwork_type_title,dimensions_detail&limit=20"),
       era.id
     );
   });

@@ -1,7 +1,8 @@
 // SPEC-01 AC2: paintings keep their aspect ratio inside a slot. Room geometry: floor-plan.test.js.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fitInSlot } from "../scripts/gallery/core/layout.js";
+import { fitInSlot, pictureSize, sizeVariation } from "../scripts/gallery/core/layout.js";
+import { MAX_OUTER_TOP, MIN_OUTER_BOTTOM } from "../scripts/gallery/core/frame-profiles.js";
 
 const EPS = 1e-9;
 
@@ -16,17 +17,73 @@ test("fitInSlot preserves aspect within 1% and never exceeds the slot", () => {
   }
 });
 
-test("fitInSlot clamps extreme aspects to [0.3, 3]", () => {
+test("fitInSlot never changes the aspect, however extreme (F7)", () => {
   const slot = { maxWidth: 2, maxHeight: 1.4 };
-  const thin = fitInSlot(0.1, slot);
-  assert.ok(Math.abs(thin.width / thin.height - 0.3) < 1e-6);
-  const wide = fitInSlot(10, slot);
-  assert.ok(Math.abs(wide.width / wide.height - 3) < 1e-6);
+  for (const aspect of [0.1, 0.2, 5, 10]) {
+    const { width, height } = fitInSlot(aspect, slot);
+    assert.ok(Math.abs(width / height - aspect) / aspect < EPS, `aspect ${aspect}`);
+    assert.ok(width <= slot.maxWidth + EPS && height <= slot.maxHeight + EPS);
+  }
 });
 
 test("fitInSlot treats NaN, 0 and negative aspects as 1", () => {
   const slot = { maxWidth: 2, maxHeight: 1.4 };
   for (const bad of [NaN, 0, -2, Infinity, undefined]) {
     assert.deepEqual(fitInSlot(bad, slot), { width: 1.4, height: 1.4 }, `aspect ${bad}`);
+  }
+});
+
+// SPEC-09c: real sizes.
+
+const SLOT = { maxWidth: 2, maxHeight: 1.4 };
+const BAND = MAX_OUTER_TOP - MIN_OUTER_BOTTOM;
+const longSide = ({ width, height }) => Math.max(width, height);
+const sized = (aspect, longSideCm, id = 1) => pictureSize({ aspect, slot: SLOT, longSideCm, id });
+const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < EPS, `${label}: ${actual} ≠ ${expected}`);
+
+test("centimetres become metres 1:1 on the image's longer side", () => {
+  near(sized(0.8, 64).height, 0.64, "portrait height");
+  near(sized(0.8, 64).width, 0.512, "portrait width");
+  near(sized(1.25, 150).width, 1.5, "landscape width");
+  near(sized(1.25, 150).height, 1.2, "landscape height");
+  near(sized(0.5, 180).height, 1.8, "may be taller than the slot");
+});
+
+test("small works are enlarged to a 0.45 m longest side", () => {
+  near(longSide(sized(0.6, 17)), 0.45, "tiny portrait");
+  near(longSide(sized(1.5, 3)), 0.45, "tiny landscape");
+});
+
+test("large works are capped at 2.0 m wide and the hanging band high", () => {
+  near(sized(1.5, 600).width, 2, "wide");
+  near(sized(0.6, 403).height, BAND, "tall");
+});
+
+test("the image aspect is never altered, including 0.1 and 10 (F7)", () => {
+  for (const aspect of [0.1, 0.5, 1, 3, 10]) {
+    for (const longSideCm of [5, 100, 900, null]) {
+      const { width, height } = sized(aspect, longSideCm);
+      near(width / height / aspect, 1, `aspect ${aspect}, ${longSideCm} cm`);
+    }
+  }
+});
+
+test("without dimensions the size is 75-100% of the slot fit, fixed per artwork id", () => {
+  const fit = fitInSlot(1.2, SLOT);
+  const factors = [];
+  for (let id = 1; id <= 500; id += 1) {
+    const factor = sizeVariation(id);
+    factors.push(factor);
+    assert.equal(sizeVariation(id), factor);
+    assert.ok(factor >= 0.75 && factor <= 1, `id ${id}: ${factor}`);
+    near(sized(1.2, null, id).width, fit.width * factor, `id ${id}`);
+  }
+  assert.ok(Math.min(...factors) < 0.78 && Math.max(...factors) > 0.97, "uses the whole range");
+});
+
+test("unusable dimensions use the fallback", () => {
+  const fallback = sized(1, null, 7);
+  for (const bad of [undefined, 0, -20, NaN, Infinity]) {
+    assert.deepEqual(sized(1, bad, 7), fallback, String(bad));
   }
 });

@@ -11,7 +11,7 @@ const UNKNOWN_ARTIST = "Unknown artist";
 const UNKNOWN_DATE = "Date unknown";
 const UNKNOWN_DETAIL = "Unknown";
 
-/** @typedef {{id:number,title:string,artist:string,date:string,imageId:string,artworkType:string}} Artwork */
+/** @typedef {{id:number,title:string,artist:string,date:string,imageId:string,artworkType:string,longSideCm:number|null}} Artwork */
 /** @typedef {{title:string,artist:string,date:string,medium:string,origin:string}} ArtworkDetail */
 
 /**
@@ -41,9 +41,29 @@ function textOr(value, fallback) {
   return value === null || value === undefined || value === "" ? fallback : String(value);
 }
 
+const FRAME_MEASUREMENT = /^\s*(framed?|with frame)\b/i;
+
+/** Largest of an entry's height, width and diameter in cm, or 0 (depth is ignored). */
+function largestSide(entry) {
+  const sides = [entry?.height, entry?.width, entry?.diameter].filter((v) => Number.isFinite(v) && v > 0);
+  return Math.max(0, ...sides);
+}
+
+/**
+ * Longest side from `dimensions_detail`: the first measurement of the work itself, else a framed one.
+ * @param {unknown} detail Raw `dimensions_detail`.
+ * @returns {number|null} Centimetres, or null when nothing is usable.
+ */
+function longSideCm(detail) {
+  const usable = (Array.isArray(detail) ? detail : []).filter((entry) => largestSide(entry) > 0);
+  const own = usable.find((entry) => !FRAME_MEASUREMENT.test(entry.clarification ?? ""));
+  const chosen = own ?? usable[0];
+  return chosen ? largestSide(chosen) : null;
+}
+
 /**
  * Map a raw AIC search record to an Artwork.
- * @param {object|null|undefined} raw Record with v1's fields (id, title, date_start, artist_title, image_id).
+ * @param {object|null|undefined} raw Record with v1's fields (id, title, date_start, artist_title, image_id, dimensions_detail).
  * @returns {Artwork|null} `null` when there is no `image_id`.
  */
 export function normalizeArtwork(raw) {
@@ -55,6 +75,7 @@ export function normalizeArtwork(raw) {
     date: textOr(raw.date_start, UNKNOWN_DATE),
     imageId: raw.image_id,
     artworkType: typeof raw.artwork_type_title === "string" ? raw.artwork_type_title : "",
+    longSideCm: longSideCm(raw.dimensions_detail),
   };
 }
 
