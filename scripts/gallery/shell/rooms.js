@@ -1,5 +1,5 @@
-// Floors, ceilings, thick walls, doorway lintels and era labels built from core/floor-plan.js
-// (SPEC-05c behavior 1).
+// Floors, ceilings, walls, millwork and era labels built from core/floor-plan.js and
+// core/millwork.js (SPEC-05c behavior 1, SPEC-08a).
 
 import {
   BoxGeometry,
@@ -7,10 +7,11 @@ import {
   Group,
   Mesh,
   MeshBasicMaterial,
-  MeshLambertMaterial,
+  MeshStandardMaterial,
   PlaneGeometry,
   SRGBColorSpace,
 } from "three";
+import { ERA_STYLES, PALETTE } from "../core/era-style.js";
 import {
   CEILING_HEIGHT,
   collisionWalls,
@@ -19,13 +20,27 @@ import {
   ROOMS,
   WALL_THICKNESS,
 } from "../core/floor-plan.js";
+import {
+  createCeilingGeometry,
+  createCrownGeometry,
+  createFloorGeometry,
+  createFriezeGeometry,
+  createPaintGeometry,
+  createThresholdGeometry,
+  createTrimGeometry,
+  createWainscotPanels,
+  createWallCoreGeometry,
+} from "./millwork.js";
+import { createParquetTexture } from "./textures.js";
 
-const FLOOR_COLOR = 0x5b4a3c;
-const CEILING_COLOR = 0xe8e4dc;
-const WALL_COLOR = 0xd9d3c7;
+const WALL_ROUGHNESS = 0.9;
+const TRIM_ROUGHNESS = 0.6;
+const PARQUET_ROUGHNESS = 0.45;
+const STONE_ROUGHNESS = 0.5;
 const LABEL_WIDTH = 2.2;
 const LABEL_HEIGHT = 0.6;
-const LABEL_Y = 3.75;
+/** Centered between the picture rail and the crown molding. */
+const LABEL_Y = 3.95;
 const LABEL_WALL_OFFSET = 0.03;
 const LABEL_CENTER_OFFSET = WALL_THICKNESS / 2 + LABEL_WALL_OFFSET;
 const LABEL_CANVAS_WIDTH = 1024;
@@ -62,22 +77,20 @@ function createLabelTexture(era) {
   return texture;
 }
 
-/**
- * Add a wall box to the group. `userData.painting` = null makes it block picking (see zoom.js).
- * @returns {Mesh}
- */
-function addWallBox(group, geometry, material, { x, y, z, sizeX, sizeY, sizeZ }) {
+/** Add an invisible wall box. `userData.painting` = null makes it block picking (see zoom.js). */
+function addPickBlocker(group, geometry, material, { x, y, z, sizeX, sizeY, sizeZ }) {
   const mesh = new Mesh(geometry, material);
   mesh.position.set(x, y, z);
   mesh.scale.set(sizeX, sizeY, sizeZ);
+  mesh.visible = false;
   mesh.userData.painting = null;
   group.add(mesh);
   return mesh;
 }
 
 /** One full-height box per wall centerline; shared walls are a single box. */
-function addWalls(group, geometry, material) {
-  return collisionWalls().map(({ start, end }) => addWallBox(group, geometry, material, {
+function addWallBlockers(group, geometry, material) {
+  return collisionWalls().map(({ start, end }) => addPickBlocker(group, geometry, material, {
     x: (start.x + end.x) / 2,
     y: CEILING_HEIGHT / 2,
     z: (start.z + end.z) / 2,
@@ -88,9 +101,9 @@ function addWalls(group, geometry, material) {
 }
 
 /** Wall above each doorway, from DOOR_HEIGHT to the ceiling. */
-function addLintels(group, geometry, material) {
+function addLintelBlockers(group, geometry, material) {
   const height = CEILING_HEIGHT - DOOR_HEIGHT;
-  return DOORWAYS.map((door) => addWallBox(group, geometry, material, {
+  return DOORWAYS.map((door) => addPickBlocker(group, geometry, material, {
     x: door.center.x,
     y: DOOR_HEIGHT + height / 2,
     z: door.center.z,
@@ -100,19 +113,36 @@ function addLintels(group, geometry, material) {
   }));
 }
 
-/** One horizontal surface covering a room up to its wall centerlines, so doorways have no gap. */
-function addSurface(group, geometry, material, room, y, rotationX) {
-  const mesh = new Mesh(geometry, material);
-  mesh.rotation.x = rotationX;
-  mesh.position.set(room.center.x, y, room.center.z);
-  mesh.scale.set(room.maxX - room.minX, room.maxZ - room.minZ, 1);
-  group.add(mesh);
+/** Materials of all visible surfaces; `paint` has one wall colour per room. */
+function createMaterials(eras, parquet) {
+  return {
+    floor: new MeshStandardMaterial({ map: parquet, roughness: PARQUET_ROUGHNESS }),
+    ceiling: new MeshStandardMaterial({ color: PALETTE.ceiling, roughness: WALL_ROUGHNESS, transparent: true }),
+    frieze: new MeshStandardMaterial({ color: PALETTE.ceiling, roughness: WALL_ROUGHNESS }),
+    trim: new MeshStandardMaterial({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS }),
+    crown: new MeshStandardMaterial({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS, transparent: true }),
+    panel: new MeshStandardMaterial({ color: PALETTE.panel, roughness: TRIM_ROUGHNESS }),
+    stone: new MeshStandardMaterial({ color: PALETTE.stone, roughness: STONE_ROUGHNESS }),
+    paint: eras.map(({ id }) => new MeshStandardMaterial({ color: ERA_STYLES[id].wallColor, roughness: WALL_ROUGHNESS })),
+  };
 }
 
-function addFloorsAndCeilings(group, geometry, floorMaterial, ceilingMaterial) {
-  for (const room of ROOMS) {
-    addSurface(group, geometry, floorMaterial, room, 0, -Math.PI / 2);
-    addSurface(group, geometry, ceilingMaterial, room, CEILING_HEIGHT, Math.PI / 2);
+/** Add the visible surfaces, merged so each material needs at most one draw call per room. */
+function addSurfaces(group, materials) {
+  group.add(
+    new Mesh(createFloorGeometry(), materials.floor),
+    new Mesh(createCeilingGeometry(), materials.ceiling),
+    new Mesh(createFriezeGeometry(), materials.frieze),
+    new Mesh(createWallCoreGeometry(), materials.trim),
+    new Mesh(createThresholdGeometry(), materials.stone),
+    createWainscotPanels(materials.panel),
+  );
+  for (const { index } of ROOMS) {
+    group.add(
+      new Mesh(createPaintGeometry(index), materials.paint[index]),
+      new Mesh(createTrimGeometry(index), materials.trim),
+      new Mesh(createCrownGeometry(index), materials.crown),
+    );
   }
 }
 
@@ -140,40 +170,49 @@ function addLabels(group, geometry, labelMaterials) {
 }
 
 /**
- * Build all room surfaces and era labels and add them to the scene.
+ * Build all room surfaces, millwork and era labels and add them to the scene.
  * @param {import("three").Scene} scene Target scene.
- * @param {ReadonlyArray<{label:string, dates:string}>} eras One entry per room (ERAS).
+ * @param {ReadonlyArray<{id:string, label:string, dates:string}>} eras One entry per room (ERAS).
  * @returns {{wallMeshes:Mesh[], setCeilingOpacity:(opacity:number) => void, dispose:() => void}}
- *   `wallMeshes` are the walls and lintels, each with `userData.painting` = null, for
- *   createPaintings' `pickBlockers`; `setCeilingOpacity` fades every ceiling (0 hides them).
+ *   `wallMeshes` are invisible boxes matching the walls and lintels, each with
+ *   `userData.painting` = null, for createPaintings' `pickBlockers` and the map view's raycast
+ *   (a Raycaster ignores `visible`); `setCeilingOpacity` fades every ceiling and crown molding
+ *   (0 hides them).
  */
 export function createRooms(scene, eras) {
   const group = new Group();
   const plane = new PlaneGeometry(1, 1);
   const box = new BoxGeometry(1, 1, 1);
-  const floorMaterial = new MeshLambertMaterial({ color: FLOOR_COLOR });
-  const ceilingMaterial = new MeshLambertMaterial({ color: CEILING_COLOR, transparent: true });
-  const wallMaterial = new MeshLambertMaterial({ color: WALL_COLOR });
+  const blockerMaterial = new MeshBasicMaterial();
+  const parquet = createParquetTexture();
+  const materials = createMaterials(eras, parquet);
   const labelTextures = eras.map(createLabelTexture);
-  const labelMaterials = labelTextures.map((map) => new MeshBasicMaterial({ map }));
+  const labelMaterials = labelTextures.map((map) => new MeshBasicMaterial({ map, toneMapped: false }));
 
-  addFloorsAndCeilings(group, plane, floorMaterial, ceilingMaterial);
-  const wallMeshes = [...addWalls(group, box, wallMaterial), ...addLintels(group, box, wallMaterial)];
+  addSurfaces(group, materials);
+  const wallMeshes = [
+    ...addWallBlockers(group, box, blockerMaterial),
+    ...addLintelBlockers(group, box, blockerMaterial),
+  ];
   addLabels(group, plane, labelMaterials);
   scene.add(group);
 
-  /** All ceilings share one material, so they fade together. */
+  /** Ceilings and crowns each share one material, so all rooms fade together. */
   function setCeilingOpacity(opacity) {
-    ceilingMaterial.opacity = opacity;
-    ceilingMaterial.visible = opacity > 0;
+    for (const material of [materials.ceiling, materials.crown]) {
+      material.opacity = opacity;
+      material.visible = opacity > 0;
+    }
   }
 
   function dispose() {
     scene.remove(group);
-    plane.dispose();
-    box.dispose();
-    [floorMaterial, ceilingMaterial, wallMaterial, ...labelMaterials].forEach((m) => m.dispose());
-    labelTextures.forEach((t) => t.dispose());
+    for (const mesh of group.children) {
+      mesh.geometry.dispose();
+      if (mesh.isInstancedMesh) mesh.dispose();
+    }
+    [blockerMaterial, ...Object.values(materials).flat(), ...labelMaterials].forEach((m) => m.dispose());
+    [parquet, ...labelTextures].forEach((t) => t.dispose());
   }
 
   return { wallMeshes, setCeilingOpacity, dispose };

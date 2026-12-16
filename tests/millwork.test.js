@@ -1,0 +1,273 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  CEILING_HEIGHT, DOOR_HEIGHT, DOOR_WIDTH, DOORWAYS, hangingSlots, ROOMS, wallFaces, WALL_THICKNESS,
+} from "../scripts/gallery/core/floor-plan.js";
+import {
+  casingPieces, CASING_WIDTH, doorLinings, mitered, PANEL_BOTTOM, PANEL_TOP, parquetPlanks, PROFILES,
+  thresholds, trimRuns, wainscotPanels, wallBands, wallCores,
+} from "../scripts/gallery/core/millwork.js";
+
+const EPSILON = 1e-9;
+const ROOM_INDEXES = ROOMS.map(({ index }) => index);
+const PROFILE_BOUNDS = {
+  baseboard: { bottom: 0, top: 0.16, depth: 0.02 },
+  chairRail: { bottom: 0.72, top: 0.78, depth: 0.03 },
+  pictureRail: { bottom: 3.55, top: 3.6, depth: 0.022 },
+  crown: { bottom: 4.3, top: 4.5, depth: 0.12 },
+  casing: { bottom: 0, top: 0.18, depth: 0.035 },
+};
+
+const near = (actual, expected, message) =>
+  assert.ok(Math.abs(actual - expected) < 1e-6, `${message ?? "value"}: ${actual} ≠ ${expected}`);
+const sum = (values) => values.reduce((total, value) => total + value, 0);
+const cross = (a, b) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+const along = (piece, distance) => ({
+  x: piece.origin.x + piece.along.x * distance,
+  y: piece.origin.y + piece.along.y * distance,
+  z: piece.origin.z + piece.along.z * distance,
+});
+const perimeter = ({ minX, maxX, minZ, maxZ }) => 2 * (maxX - minX + maxZ - minZ) - 4 * WALL_THICKNESS;
+const doorsOf = (roomIndex) => DOORWAYS.filter(({ rooms }) => rooms.includes(roomIndex));
+
+function signedArea(points) {
+  return sum(points.map((p, k) => {
+    const q = points[(k + 1) % points.length];
+    return (p.x * q.y - q.x * p.y) / 2;
+  }));
+}
+
+/** True if segments ab and cd cross at an interior point of both. */
+function segmentsCross(a, b, c, d) {
+  const side = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+  return side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0;
+}
+
+function assertRightHanded(piece) {
+  const expected = cross(piece.out, piece.across);
+  for (const axis of ["x", "y", "z"]) near(piece.along[axis], expected[axis], `along.${axis}`);
+}
+
+test("profiles have the heights and depths of the spec", () => {
+  assert.deepEqual(Object.keys(PROFILES).sort(), Object.keys(PROFILE_BOUNDS).sort());
+  for (const [name, { bottom, top, depth }] of Object.entries(PROFILE_BOUNDS)) {
+    const xs = PROFILES[name].map(({ x }) => x);
+    const ys = PROFILES[name].map(({ y }) => y);
+    near(Math.min(...xs), 0, `${name} back`);
+    near(Math.max(...xs), depth, `${name} depth`);
+    near(Math.min(...ys), bottom, `${name} bottom`);
+    near(Math.max(...ys), top, `${name} top`);
+  }
+});
+
+test("profiles are simple closed outlines, counter-clockwise, without repeated points", () => {
+  for (const [name, points] of Object.entries(PROFILES)) {
+    assert.ok(points.length >= 4, name);
+    assert.ok(signedArea(points) > 0, `${name} is counter-clockwise`);
+    points.forEach((a, i) => {
+      const b = points[(i + 1) % points.length];
+      assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 1e-5, `${name} repeats point ${i}`);
+      for (let j = i + 1; j < points.length; j++) {
+        assert.ok(!segmentsCross(a, b, points[j], points[(j + 1) % points.length]), `${name} crosses itself`);
+      }
+    });
+  }
+});
+
+test("paintings stay clear of the chair rail and the picture rail", () => {
+  for (const index of ROOM_INDEXES) {
+    for (const { y, maxHeight } of hangingSlots(index)) {
+      assert.ok(y - maxHeight / 2 > PROFILE_BOUNDS.chairRail.top);
+      assert.ok(y + maxHeight / 2 < PROFILE_BOUNDS.pictureRail.bottom);
+    }
+  }
+});
+
+test("trim runs are right-handed, lie on the room's wall faces and point into the room", () => {
+  for (const index of ROOM_INDEXES) {
+    const { minX, maxX, minZ, maxZ, center } = ROOMS[index];
+    const { low, high } = trimRuns(index);
+    for (const run of [...low, ...high]) {
+      assertRightHanded(run);
+      for (const p of [along(run, 0), along(run, run.length)]) {
+        assert.ok(p.x > minX && p.x < maxX && p.z > minZ && p.z < maxZ);
+      }
+      const inward = (center.x - run.origin.x) * run.out.x + (center.z - run.origin.z) * run.out.z;
+      assert.ok(inward > 0);
+    }
+  }
+});
+
+test("high trim runs cover the whole perimeter, across doorways too", () => {
+  for (const index of ROOM_INDEXES) {
+    near(sum(trimRuns(index).high.map(({ length }) => length)), perimeter(ROOMS[index]), `room ${index}`);
+  }
+});
+
+test("low trim runs stop just under the casings", () => {
+  for (const index of ROOM_INDEXES) {
+    const { low } = trimRuns(index);
+    assert.equal(low.length, wallFaces(index).length);
+    for (const door of doorsOf(index)) {
+      const onWall = low.filter(({ origin }) => {
+        const across = door.axis === "x" ? "z" : "x";
+        return Math.abs(origin[across] - door.center[across]) < WALL_THICKNESS;
+      });
+      const distances = onWall.flatMap((run) => [along(run, 0), along(run, run.length)])
+        .map((p) => Math.abs(p[door.axis] - door.center[door.axis]) - DOOR_WIDTH / 2)
+        .sort((a, b) => a - b);
+      for (const distance of distances.slice(0, 2)) {
+        assert.ok(distance < CASING_WIDTH && distance > CASING_WIDTH - 0.03, `room ${index}: ${distance}`);
+      }
+    }
+  }
+});
+
+test("wall bands tile every wall from floor to ceiling, minus the doorways", () => {
+  for (const index of ROOM_INDEXES) {
+    const bands = wallBands(index);
+    const area = sum(bands.map(({ run, bottom, top }) => run.length * (top - bottom)));
+    const doors = doorsOf(index).length * DOOR_WIDTH * DOOR_HEIGHT;
+    near(area, perimeter(ROOMS[index]) * CEILING_HEIGHT - doors, `room ${index}`);
+    assert.deepEqual(new Set(bands.map(({ finish }) => finish)), new Set(["wainscot", "paint", "frieze"]));
+  }
+});
+
+test("wall bands change finish behind the chair rail and the picture rail", () => {
+  for (const { finish, bottom, top } of wallBands(0)) {
+    if (finish === "wainscot") assert.ok(bottom === 0 && top > 0.72 && top < 0.78);
+    if (finish === "paint") assert.ok(top > 3.55 && top < 3.6);
+    if (finish === "frieze") assert.ok(bottom > 3.55 && bottom < 3.6 && top === CEILING_HEIGHT);
+  }
+});
+
+test("wainscot panels are about 1.1 m wide, evenly spaced and between baseboard and chair rail", () => {
+  assert.ok(PANEL_BOTTOM > 0.16 && PANEL_TOP < 0.72 && PANEL_TOP > PANEL_BOTTOM);
+  for (const index of ROOM_INDEXES) {
+    const { low } = trimRuns(index);
+    const panels = wainscotPanels(index);
+    assert.ok(panels.length >= low.length);
+    for (const run of low) {
+      const offsets = panels
+        .filter(({ origin, out }) => out.x === run.out.x && out.z === run.out.z
+          && Math.abs((origin.x - run.origin.x) * run.out.x + (origin.z - run.origin.z) * run.out.z) < EPSILON)
+        .map((panel) => ({
+          width: panel.width,
+          at: (panel.origin.x - run.origin.x) * run.along.x + (panel.origin.z - run.origin.z) * run.along.z,
+        }))
+        .filter(({ at }) => at > 0 && at < run.length)
+        .sort((a, b) => a.at - b.at);
+      assert.ok(offsets.length > 0);
+      const edges = [0, ...offsets.flatMap(({ at, width }) => [at - width / 2, at + width / 2]), run.length];
+      const gaps = edges.filter((_, k) => k % 2 === 1).map((edge, k) => edge - edges[2 * k]);
+      for (const { width } of offsets) assert.ok(width > 0.95 && width < 1.25, `width ${width}`);
+      assert.ok(gaps.every((gap) => gap > 0.05));
+      assert.ok(Math.max(...gaps) - Math.min(...gaps) < 0.03, `gaps ${gaps}`);
+    }
+  }
+});
+
+test("each doorway side has a casing of two jambs and a head around the opening", () => {
+  for (const index of ROOM_INDEXES) {
+    const pieces = casingPieces(index);
+    assert.equal(pieces.length, 3 * doorsOf(index).length);
+    for (const piece of pieces) {
+      assertRightHanded(piece);
+      assert.equal(piece.miterStart || piece.miterEnd, true);
+    }
+    const heads = pieces.filter(({ miterStart, miterEnd }) => miterStart && miterEnd);
+    assert.equal(heads.length, doorsOf(index).length);
+    for (const head of heads) {
+      near(head.length, DOOR_WIDTH);
+      near(head.origin.y, DOOR_HEIGHT);
+      assert.equal(head.across.y, 1);
+    }
+    for (const jamb of pieces.filter((piece) => !heads.includes(piece))) {
+      near(jamb.length, DOOR_HEIGHT);
+      const mitered = along(jamb, jamb.miterStart ? 0 : jamb.length);
+      const foot = along(jamb, jamb.miterStart ? jamb.length : 0);
+      near(mitered.y, DOOR_HEIGHT);
+      near(foot.y, 0);
+      const door = doorsOf(index).find(({ center }) =>
+        Math.hypot(center.x - foot.x, center.z - foot.z) < DOOR_WIDTH);
+      const outward = (foot.x - door.center.x) * jamb.across.x + (foot.z - door.center.z) * jamb.across.z;
+      near(outward, DOOR_WIDTH / 2, "jamb extends away from the opening");
+    }
+  }
+});
+
+test("mitered moves only mitered ends, by the distance across the profile", () => {
+  const piece = { length: 2, miterStart: true, miterEnd: true };
+  assert.equal(mitered(piece, 0, 0.1), -0.1);
+  assert.equal(mitered(piece, 2, 0.1), 2.1);
+  assert.equal(mitered({ length: 2, miterStart: false, miterEnd: false }, 2, 0.1), 2);
+  assert.equal(mitered({ length: 2, miterStart: false, miterEnd: true }, 0, 0.1), 0);
+});
+
+test("door linings sit in the wall, flush with the opening", () => {
+  const boxes = doorLinings();
+  assert.equal(boxes.length, 3 * DOORWAYS.length);
+  DOORWAYS.forEach((door, d) => {
+    const [a, b, head] = boxes.slice(3 * d, 3 * d + 3);
+    for (const side of [a, b]) {
+      const distance = Math.abs(side.center[door.axis] - door.center[door.axis]);
+      near(distance - side.size[door.axis] / 2, DOOR_WIDTH / 2);
+    }
+    near(head.center.y - head.size.y / 2, DOOR_HEIGHT);
+  });
+});
+
+test("wall cores stay behind the wall faces and out of the doorways", () => {
+  for (const { center, size } of wallCores()) {
+    assert.ok(Math.min(size.x, size.z) < WALL_THICKNESS);
+    assert.ok(center.y + size.y / 2 <= CEILING_HEIGHT);
+    for (const door of DOORWAYS) {
+      const overlapX = Math.abs(center.x - door.center.x) < size.x / 2 - EPSILON + (door.axis === "x" ? DOOR_WIDTH / 2 : 0);
+      const overlapZ = Math.abs(center.z - door.center.z) < size.z / 2 - EPSILON + (door.axis === "z" ? DOOR_WIDTH / 2 : 0);
+      if (overlapX && overlapZ) assert.ok(center.y - size.y / 2 > DOOR_HEIGHT);
+    }
+  }
+});
+
+test("each doorway has one thin threshold slab across the wall", () => {
+  const slabs = thresholds();
+  assert.equal(slabs.length, DOORWAYS.length);
+  slabs.forEach(({ center, size }, d) => {
+    const door = DOORWAYS[d];
+    const depthAxis = door.axis === "x" ? "z" : "x";
+    near(size[door.axis], DOOR_WIDTH);
+    assert.ok(size[depthAxis] >= WALL_THICKNESS);
+    const top = center.y + size.y / 2;
+    assert.ok(top > 0 && top <= 0.02);
+    near(center.x, door.center.x);
+    near(center.z, door.center.z);
+  });
+});
+
+test("parquet planks cover a repeating tile exactly once", () => {
+  for (const [cells, ratio] of [[8, 4], [32, 4], [20, 5]]) {
+    const covered = new Map();
+    for (const { column, row, columns, rows } of parquetPlanks(cells, ratio)) {
+      assert.deepEqual([columns, rows].sort((a, b) => a - b), [1, ratio]);
+      assert.ok(column >= 0 && column < cells && row >= 0 && row < cells);
+      for (let i = column; i < column + columns; i++) {
+        for (let j = row; j < row + rows; j++) {
+          const key = `${i % cells},${j % cells}`;
+          covered.set(key, (covered.get(key) ?? 0) + 1);
+        }
+      }
+    }
+    assert.equal(covered.size, cells * cells);
+    assert.ok([...covered.values()].every((count) => count === 1));
+  }
+});
+
+test("parquetPlanks rejects tiles that would not repeat seamlessly", () => {
+  assert.throws(() => parquetPlanks(10, 4), RangeError);
+});
+
+test("room functions reject unknown rooms", () => {
+  for (const fn of [trimRuns, wallBands, wainscotPanels, casingPieces]) {
+    assert.throws(() => fn(6), RangeError);
+  }
+});

@@ -88,7 +88,7 @@ function createPainting(slot, artwork, shared) {
   group.position.set(slot.x, slot.y, slot.z);
   group.rotation.y = slot.rotationY;
   const frame = new Mesh(shared.box, shared.frameMaterial);
-  const material = new MeshBasicMaterial({ color: LOADING_COLOR });
+  const material = new MeshBasicMaterial({ color: LOADING_COLOR, toneMapped: false });
   const picture = new Mesh(shared.plane, material);
   picture.position.z = PICTURE_OFFSET;
   group.add(frame, picture);
