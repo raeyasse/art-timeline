@@ -135,6 +135,30 @@ Wave 2   N frames   ─► merge first (exposes final painting sizes)
 
 | Lane | Spec | Status | PR | Notes |
 |---|---|---|---|---|
-| L | 08a | not started | | |
-| N | 08c | blocked (L) | | |
-| M | 08b | blocked (L) | | |
+| L | 08a | merged | #25 | |
+| N | 08c | merged | #26 | Retired the v1 byte-identical URL test (owner-approved) |
+| M | 08b | merged | #27 | Owner kept the laylights; the `?lights=soft` clean-up moved to Lane P |
+
+---
+
+# Round 4 — warmth, depth and furniture (lanes O–Q)
+
+Same rules as before. Owner feedback after round 3: harsh, cold light spots above the paintings; flat white wainscot and frieze. Decisions in ADR-012.
+
+| Lane | Spec | Branch | Model | Owns (may edit) |
+|---|---|---|---|---|
+| O | 09a bench + rug | `feature/furniture` | Sonnet | `core/furniture.js` + test, `shell/furniture.js`, `shell/app.js` (wiring) |
+| P | 09b light + depth | `feature/light-depth` | Opus | `shell/lighting.js`, `core/picture-lights.js` + test, `shell/scene.js` (exposure), `core/era-style.js` + test (trim/panel/frieze colours), `core/millwork.js` + test, `shell/millwork.js`, `shell/rooms.js` (materials) |
+| Q | 09c hanging + sizes | `feature/hanging` | Sonnet | `core/{frame-profiles,layout}.js` + tests, `core/{eras,aic-api}.js` + tests (new field only), `shell/paintings.js`, `shell/frames.js` or new `shell/frame-shadows.js` |
+
+```
+Wave 1 (parallel)   O furniture     ─► merge first if Q needs app.js
+                    P light + depth ─► merge when ready, others rebase
+                    Q hanging       ─► merge when ready, others rebase
+```
+
+| Lane | Spec | Status | PR | Notes |
+|---|---|---|---|---|
+| O | 09a | not started | | |
+| P | 09b | not started | | |
+| Q | 09c | not started | | |

@@ -100,6 +100,15 @@ The 2D timeline existed before this project; it was built while learning REST AP
 | D11 | "Colors and rooms look bad; I want elegant, high-class: trim, millwork, molding, better lights and frames" | Coordinator proposed classic picture-gallery design; owner took the defaults: wall colour per era, classic and rich, frames per era (ADR-011) |
 | D12 | Asked to tag the current state first; asked whether a release is needed | Tag `v2.1-six-room-gallery`, no release |
 
+## Phase 08 — Round 4 design (Claude Opus 5.5, claude.ai)
+
+| # | Prompt (summary) | Decision |
+|---|---|---|
+| D13 | Proposed a centre bench and rug, contact shadows and warmer picture light, more varied hanging | Coordinator flagged that furniture would sit under the map view's floor labels; owner limited it to the three largest rooms (symmetric), fading out in map view |
+| D14 | Screenshot: light harsh and bunched in one spot; wainscot a flat white block | Coordinator traced it in the code: round additive glow centred on the frame top, wall-tinted; exposure 1.5 clipping the trim; trim and panel nearly the same colour |
+| D15 | Suggested a moulding strip under the frieze for a classical entablature | Coordinator found a picture rail already there but too small and blown out; upgrade it to a 12 cm architrave instead of adding a second strip |
+| D16 | Questioned warming the main light: "main light is usually cooler" | **Owner corrected the coordinator's plan**: room light stays neutral; warmth from picture lights and materials (ADR-012) |
+
 ## AI mistakes, failures & corrections (running list for README §4)
 | # | Phase | What the AI did wrong / misleading | How it was caught | Outcome |
 |---|---|---|---|---|
@@ -114,6 +123,7 @@ The 2D timeline existed before this project; it was built while learning REST AP
 | X9 | Deployment | Coordinator over-generalized from a 2026 article ("AIC blocks automated requests") to "AIC blocks all browsers" and recommended a static data snapshot | Owner: the gallery had shown artwork when served from GitHub Pages | Kept live API, hosting on GitHub Pages (ADR-008); snapshot kept as documented fallback |
 | X13 | Design | Coordinator placed the side doorways off-center with no design reason | Owner asked why they were "aligned oddly" | Re-drawn centered |
 | X15 | Round 2 | Coordinator's SPEC-05a removed functions the live shell still used, so merging it alone would break the live gallery | Lane G, at plan stage | Owner accepted the temporary break; merged G → H → I |
+| X17 | Round 3 | Coordinator's SPEC-08b asked for a round glow "above and around" each painting, tinted by the wall, and then proposed warming the whole room light | Owner's live check and question | Downward fan from the fixture, no wall tint; neutral room light (SPEC-09b) |
 | X16 | Round 2 | Coordinator told Lane K to anchor labels at the floor center (they already were) and set years to 55% opacity (fails WCAG AA) | Lane K, at plan stage | Visible-floor anchor; 75% opacity |
 | X14 | Design | Coordinator presented its own ideas (grass in the courtyard, the landing video as "the grass field") as if they were part of the project | Owner pushed back | Coordinator separated facts from suggestions; ideas dropped |
 | X10 | Implementation | `architecture.md` module map still showed older function signatures than SPEC-01 | Lane B, during planning | Followed the spec; architecture.md updated in the final docs pass |

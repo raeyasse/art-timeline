@@ -28,9 +28,12 @@ IDs are referenced by specs (`docs/specs/`) and tests (`docs/test-plan.md`).
 | FR-20 | Pressing M shows a bird's-eye view of the whole gallery with each room's era, years and description; M or Esc returns. | Must |
 | FR-21 | In the bird's-eye view, clicking a room moves the visitor into that room. | Should |
 | FR-22 | Rooms have classic gallery millwork: baseboard, wainscot with panels, chair rail, picture rail, crown molding, door casings and stone thresholds, with herringbone parquet floors. | Should |
-| FR-23 | Each room is lit softly by a laylight, with a brass picture light and a soft glow above every painting; no harsh hotspots. | Should |
+| FR-23 | Each room is lit softly by a neutral laylight; each painting has a brass picture light whose warm light falls downward onto it; no harsh hotspots. | Should |
 | FR-24 | Paintings hang in molded gilt frames styled per era; works on paper get a cream mat. | Should |
 | FR-25 | Each era room has its own wall colour. | Should |
+| FR-26 | The three largest rooms have a bench on a rug in the room's era colours; visitors can't walk through the bench; furniture hides in the map view. | Could |
+| FR-27 | Walls show depth: readable wainscot panels, an architrave below the frieze, and soft contact shadows where mouldings meet. | Should |
+| FR-28 | Paintings are sized from the artworks' real dimensions (fallback: stable variation), never stretched, and hung clear of the wainscot with a soft shadow behind each frame. | Should |
 
 ## 2. Non-functional requirements
 
@@ -128,6 +131,9 @@ As a phone user, I want to be told the 3D gallery is desktop-only so that I don'
 | FR-22, FR-25 | `era-style.test.js`, `millwork.test.js` + SPEC-08a AC2–AC4 |
 | FR-23 | SPEC-08b AC2–AC4 |
 | FR-24 | `frame-profiles.test.js` + SPEC-08c AC2–AC4 |
+| FR-23 (rev.), FR-27 | `picture-lights.test.js`, `millwork.test.js` + SPEC-09b AC2–AC5 |
+| FR-26 | `furniture.test.js` + SPEC-09a AC2–AC4 |
+| FR-28 | `layout.test.js`, `frame-profiles.test.js` + SPEC-09c AC2–AC4 |
 | NFR-9 | MT-12 |
 
 (MT-xx = manual test cases in `docs/test-plan.md`.)

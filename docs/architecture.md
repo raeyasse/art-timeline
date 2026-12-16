@@ -168,6 +168,12 @@ Five rooms in a straight line along −Z, entered from the Renaissance end:
 - **How, within the performance budget:** millwork and frames are swept 2D profiles built in code (no model downloads) and merged per room; soft reflections from a static `RoomEnvironment`; one laylight per room instead of point lights; picture-light glows faked with one shared texture instead of 82 spotlights; artworks rendered unlit and not tone mapped, so their colours stay true. No real-time shadows or post-processing unless fps allows.
 - **Consequences:** more geometry and draw calls (merged to stay low); a design baseline tag `v2.1-six-room-gallery` exists to compare against.
 
+### ADR-012 — Warmth from contrast, depth without post-processing (round 4)
+- **Context:** On the live site the owner found the light harsh and bunched in one cold spot above each painting, and the wainscot and frieze a flat white block. The owner wants a warm, cosy feeling that doesn't look fake.
+- **Options:** warm the whole room light vs. keep the room light neutral and warm only the picture lights; screen-space ambient occlusion (post-processing) vs. baked contact shadows.
+- **Decision (owner):** room light stays neutral, as in real museums; warmth comes from warm picture light falling downward onto the art, plus warm materials. Exposure lowered so the ivory trim isn't clipped. Depth from baked contact shadows, a darker wainscot panel field, and the picture rail upgraded to an architrave (cornice, frieze, architrave). A tufted bench on an era-coloured rug in the three largest rooms only (1, 3, 5), keeping the symmetry; they fade out in map view so the floor labels stay readable. Paintings sized from the artworks' real dimensions, hung clear of the wainscot.
+- **Consequences:** no extra render passes; a few more instanced meshes; the floor labels in map view never compete with furniture; real sizes depend on AIC data quality, with a deterministic fallback.
+
 ## 7. Technologies
 
 | Tech | Version | Purpose |
