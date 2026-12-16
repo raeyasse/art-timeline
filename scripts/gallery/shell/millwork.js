@@ -1,20 +1,26 @@
 // Turns the plain data of core/millwork.js into merged geometries (SPEC-08a behaviors 1 and 2).
-// Every function returns geometry in world coordinates that the caller disposes. Except for the
-// floors, geometries have positions and normals only, so they can all be merged.
+// Every function returns geometry in world coordinates that the caller disposes. Walls and
+// millwork have positions, normals and colours (the baked contact shadows of SPEC-09b), so they
+// can all be merged; their materials need `vertexColors`.
 
-import { BoxGeometry, ExtrudeGeometry, InstancedMesh, Matrix4, PlaneGeometry, Shape, Vector3 } from "three";
+import {
+  BoxGeometry, BufferGeometry, Color, ExtrudeGeometry, Float32BufferAttribute, InstancedMesh, Matrix4,
+  PlaneGeometry, Shape, Vector3,
+} from "three";
 import { mergeGeometries, toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { CEILING_HEIGHT, ROOMS } from "../core/floor-plan.js";
 import {
-  casingPieces, doorLinings, mitered, PANEL_BOTTOM, PANEL_TOP, PROFILES, thresholds, trimRuns,
+  bandStops, casingPieces, doorLinings, mitered, panelQuads, profileLight, PROFILES, thresholds, trimRuns,
   wainscotPanels, wallBands, wallCores,
 } from "../core/millwork.js";
 
 /** Profile edges that turn by less than this (radians) are shaded as one smooth curve. */
 const CREASE_ANGLE = 0.7;
-const PANEL_BEVEL_WIDTH = 0.03;
-const PANEL_BEVEL_HEIGHT = 0.01;
-const PANEL_STEP = 0.004;
+/** Corner order of the two triangles of a quad. */
+const QUAD_TRIANGLES = [0, 1, 2, 0, 2, 3];
+
+/** Baked light per point of each molding profile. */
+const PROFILE_LIGHT = new Map(Object.values(PROFILES).map((profile) => [profile, profileLight(profile)]));
 
 /** Matrix from three perpendicular axes (plain {x,y,z}) and an origin. */
 function basisMatrix(xAxis, yAxis, zAxis, origin) {
@@ -28,11 +34,33 @@ function wallMatrix({ out, across, along }, origin) {
   return basisMatrix(new Vector3().copy(along).negate(), across, out, origin);
 }
 
-/** Make a geometry mergeable with the others: no index, no UVs. */
+/** Store the baked light of every vertex as a grey vertex colour. */
+function setLight(geometry, lightOf) {
+  const { count } = geometry.attributes.position;
+  const colors = Array.from({ length: count }, (_, i) => lightOf(i)).flatMap((light) => [light, light, light]);
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+}
+
+/** Make a geometry mergeable with the others: no index, no UVs, fully lit unless already shaded. */
 function toPlainGeometry(geometry) {
   const plain = geometry.index ? geometry.toNonIndexed() : geometry;
   plain.deleteAttribute("uv");
+  if (!plain.attributes.color) setLight(plain, () => 1);
   return plain;
+}
+
+/** Index of the profile point nearest to (x, y); extruding stores points in single precision. */
+function nearestPoint(profile, x, y) {
+  let nearest = 0;
+  let shortest = Infinity;
+  profile.forEach((point, k) => {
+    const distance = (point.x - x) ** 2 + (point.y - y) ** 2;
+    if (distance < shortest) {
+      nearest = k;
+      shortest = distance;
+    }
+  });
+  return nearest;
 }
 
 /** Extrude a closed profile along a piece, cut its miters and place it. */
@@ -41,6 +69,8 @@ function extrudePiece(profile, piece) {
     new ExtrudeGeometry(new Shape(profile), { depth: piece.length, steps: 1, bevelEnabled: false }),
   );
   const { position } = geometry.attributes;
+  const light = PROFILE_LIGHT.get(profile);
+  setLight(geometry, (i) => light[nearestPoint(profile, position.getX(i), position.getY(i))]);
   for (let i = 0; i < position.count; i++) {
     position.setZ(i, mitered(piece, position.getZ(i), position.getY(i)));
   }
@@ -48,11 +78,18 @@ function extrudePiece(profile, piece) {
     .applyMatrix4(basisMatrix(piece.out, piece.across, piece.along, piece.origin));
 }
 
-/** One flat wall surface between two heights of a run. */
-function bandGeometry({ run, bottom, top }) {
+/** One flat wall surface between two heights of a run, shaded where it meets the moldings. */
+function bandGeometry({ finish, run, bottom, top }) {
   const middle = new Vector3().copy(run.along).multiplyScalar(run.length / 2).add(run.origin);
-  middle.y = (bottom + top) / 2;
-  return toPlainGeometry(new PlaneGeometry(run.length, top - bottom)).applyMatrix4(wallMatrix(run, middle));
+  middle.y = 0;
+  const stops = bandStops(finish, bottom, top).reverse();
+  const geometry = new PlaneGeometry(run.length, top - bottom, 1, stops.length - 1);
+  // A plane has two vertices per row, from the top row down.
+  const stopOf = (i) => stops[Math.floor(i / 2)];
+  const { position } = geometry.attributes;
+  for (let i = 0; i < position.count; i++) position.setY(i, stopOf(i).y);
+  setLight(geometry, (i) => stopOf(i).light);
+  return toPlainGeometry(geometry).applyMatrix4(wallMatrix(run, middle));
 }
 
 function bandGeometries(roomIndex, finish) {
@@ -87,7 +124,7 @@ export function createCeilingGeometry() {
 }
 
 /**
- * Era-coloured wall surface of one room, between the chair rail and the picture rail.
+ * Era-coloured wall surface of one room, between the chair rail and the architrave.
  * @param {number} roomIndex Room index.
  * @returns {import("three").BufferGeometry}
  */
@@ -95,14 +132,14 @@ export function createPaintGeometry(roomIndex) {
   return mergeGeometries(bandGeometries(roomIndex, "paint"));
 }
 
-/** Plaster wall above the picture rail, all rooms. @returns {import("three").BufferGeometry} */
+/** Plaster wall above the architrave, all rooms. @returns {import("three").BufferGeometry} */
 export function createFriezeGeometry() {
   return mergeGeometries(ROOMS.flatMap(({ index }) => bandGeometries(index, "frieze")));
 }
 
 /**
- * All ivory woodwork of one room except the crown: wainscot wall, baseboard, chair rail, picture
- * rail and door casings.
+ * All ivory woodwork of one room except the crown: wainscot wall, baseboard, chair rail,
+ * architrave and door casings.
  * @param {number} roomIndex Room index.
  * @returns {import("three").BufferGeometry}
  */
@@ -111,7 +148,7 @@ export function createTrimGeometry(roomIndex) {
   return mergeGeometries([
     ...bandGeometries(roomIndex, "wainscot"),
     ...low.flatMap((run) => [extrudePiece(PROFILES.baseboard, run), extrudePiece(PROFILES.chairRail, run)]),
-    ...high.map((run) => extrudePiece(PROFILES.pictureRail, run)),
+    ...high.map((run) => extrudePiece(PROFILES.architrave, run)),
     ...casingPieces(roomIndex).map((piece) => extrudePiece(PROFILES.casing, piece)),
   ]);
 }
@@ -135,29 +172,34 @@ export function createThresholdGeometry() {
   return mergeGeometries(boxGeometries(thresholds()));
 }
 
-/** A raised panel 1 m wide with beveled edges, standing on the XY plane and facing +Z. */
-function panelGeometry() {
-  const shape = new Shape([
-    { x: -0.5, y: PANEL_BOTTOM }, { x: 0.5, y: PANEL_BOTTOM }, { x: 0.5, y: PANEL_TOP }, { x: -0.5, y: PANEL_TOP },
-  ]);
-  return new ExtrudeGeometry(shape, {
-    depth: PANEL_STEP,
-    bevelThickness: PANEL_BEVEL_HEIGHT,
-    bevelSize: PANEL_BEVEL_WIDTH,
-    bevelOffset: -PANEL_BEVEL_WIDTH,
-    bevelSegments: 1,
-  });
+/** The panel of panelQuads() with its finish colours, darkened by the baked light. */
+function panelGeometry(finishColors) {
+  const positions = [];
+  const colors = [];
+  for (const { finish, corners } of panelQuads()) {
+    const { r, g, b } = new Color(finishColors[finish]);
+    for (const { x, y, z, light } of QUAD_TRIANGLES.map((k) => corners[k])) {
+      positions.push(x, y, z);
+      colors.push(r * light, g * light, b * light);
+    }
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 /**
- * The raised wainscot panels of all rooms in one draw call. The caller disposes the mesh and its
+ * The wainscot panels of all rooms in one draw call. The caller disposes the mesh and its
  * geometry.
- * @param {import("three").Material} material Panel material.
+ * @param {import("three").Material} material White material with `vertexColors`.
+ * @param {{trim:string, panel:string}} finishColors Colours of the molding and of the field inside it.
  * @returns {InstancedMesh}
  */
-export function createWainscotPanels(material) {
+export function createWainscotPanels(material, finishColors) {
   const panels = ROOMS.flatMap(({ index }) => wainscotPanels(index));
-  const mesh = new InstancedMesh(panelGeometry(), material, panels.length);
+  const mesh = new InstancedMesh(panelGeometry(finishColors), material, panels.length);
   const widthScale = new Vector3(1, 1, 1);
   panels.forEach((panel, i) => {
     widthScale.x = panel.width;

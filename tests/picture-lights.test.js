@@ -4,11 +4,13 @@ import { hangingSlots, ROOMS, wallFaces, WALL_THICKNESS } from "../scripts/galle
 import { FRAME_STYLES } from "../scripts/gallery/core/era-style.js";
 import { MAX_OUTER_TOP, MIN_OUTER_BOTTOM, paintingLayout } from "../scripts/gallery/core/frame-profiles.js";
 import { PROFILES } from "../scripts/gallery/core/millwork.js";
-import { laylightRect, lightPool, outerRect, pictureLightParts } from "../scripts/gallery/core/picture-lights.js";
+import {
+  canvasWash, FAN_PEAK, fanStrength, laylightRect, lightFan, outerRect, pictureLightParts, WASH_PEAK, washStrength,
+} from "../scripts/gallery/core/picture-lights.js";
 
 const EPSILON = 1e-9;
 const CHAIR_RAIL_TOP = Math.max(...PROFILES.chairRail.map(({ y }) => y));
-const PICTURE_RAIL_BOTTOM = Math.min(...PROFILES.pictureRail.map(({ y }) => y));
+const ARCHITRAVE_BOTTOM = Math.min(...PROFILES.architrave.map(({ y }) => y));
 const ALL_SLOTS = ROOMS.flatMap(({ index }) => hangingSlots(index).map((slot) => ({ slot, roomIndex: index })));
 /** Picture sizes from tiny to slot-filling, in both orientations. */
 const PICTURE_SIZES = [[2, 1.4], [2, 0.6], [1.0, 1.4], [0.4, 1.4], [0.4, 0.3]];
@@ -18,7 +20,7 @@ const PLACEMENTS = FRAME_STYLES.flatMap((style) => [true, false].flatMap((hasMat
 /** Outer rects of real painting layouts, plus one that fills the whole band a frame may use. */
 const RECTS = [
   ...PLACEMENTS.map(outerRect),
-  { centerY: (MAX_OUTER_TOP + MIN_OUTER_BOTTOM) / 2, width: 2.3, height: MAX_OUTER_TOP - MIN_OUTER_BOTTOM },
+  { centerY: (MAX_OUTER_TOP + MIN_OUTER_BOTTOM) / 2, width: 2.3, height: MAX_OUTER_TOP - MIN_OUTER_BOTTOM, depth: 0.09 },
 ];
 const WIDEST = Math.max(...RECTS.map(({ width }) => width));
 
@@ -56,6 +58,7 @@ test("outerRect takes the outer size and center height of a painting's placement
   assert.ok(rect.width > 2 && rect.height > 1.4 && rect.centerY > 1.6);
   near(rect.centerY + rect.height / 2, placement.top, "top edge");
   near(rect.centerY - rect.height / 2, placement.bottom, "bottom edge");
+  near(rect.depth, placement.depth, "depth");
 });
 
 test("the bar is 60% of the painting width, parallel to the wall and centered on the painting", () => {
@@ -70,12 +73,12 @@ test("the bar is 60% of the painting width, parallel to the wall and centered on
   }
 });
 
-test("every fixture part sits above the frame and below the picture rail", () => {
+test("every fixture part sits above the frame and below the architrave", () => {
   for (const { slot } of ALL_SLOTS) {
     for (const rect of RECTS) {
       for (const part of pictureLightParts(slot, rect)) {
         assert.ok(part.center.y - halfHeight(part) > rect.centerY + rect.height / 2);
-        assert.ok(part.center.y + halfHeight(part) < PICTURE_RAIL_BOTTOM);
+        assert.ok(part.center.y + halfHeight(part) < ARCHITRAVE_BOTTOM);
       }
     }
   }
@@ -90,22 +93,80 @@ test("the arm joins the wall plate to the bar, and the plate touches the wall", 
   }
 });
 
-test("pools stay between the chair rail and the picture rail", () => {
+test("the fan starts at the fixture and never lights anything above it", () => {
   for (const { slot } of ALL_SLOTS) {
     for (const rect of RECTS) {
-      const { center, height } = lightPool(slot, rect);
-      assert.ok(height > 0);
-      assert.ok(center.y - height / 2 >= CHAIR_RAIL_TOP - EPSILON);
-      assert.ok(center.y + height / 2 <= PICTURE_RAIL_BOTTOM + EPSILON);
+      const { center, height } = lightFan(slot, rect);
+      const [bar] = pictureLightParts(slot, rect);
+      near(center.y + height / 2, bar.center.y, "fan top");
     }
   }
 });
 
-test("pools lie just in front of the wall and behind the painting", () => {
+test("the fan stays between the chair rail and the architrave", () => {
+  for (const { slot } of ALL_SLOTS) {
+    for (const rect of RECTS) {
+      const { center, height } = lightFan(slot, rect);
+      assert.ok(height > 0.5);
+      assert.ok(center.y - height / 2 >= CHAIR_RAIL_TOP - EPSILON);
+      assert.ok(center.y + height / 2 <= ARCHITRAVE_BOTTOM + EPSILON);
+    }
+  }
+});
+
+test("the fan of a large painting ends a third of the way up the frame", () => {
+  const rect = { centerY: 1.9, width: 1.5, height: 1.8, depth: 0.05 };
+  const { center, height } = lightFan(ALL_SLOTS[0].slot, rect);
+  near(center.y - height / 2, 1.0 + 0.6, "fan bottom");
+});
+
+test("the fan lies just in front of the wall and behind the painting", () => {
   for (const { slot, roomIndex } of ALL_SLOTS) {
-    const distance = wallDistance(lightPool(slot, RECTS[0]).center, slot, roomIndex);
+    const distance = wallDistance(lightFan(slot, RECTS[0]).center, slot, roomIndex);
     assert.ok(distance > 0.005 && distance < wallDistance(slot, slot, roomIndex) - 0.01, `distance ${distance}`);
   }
+});
+
+test("the wash covers only the top third of the frame, in front of it and behind the bar", () => {
+  for (const { slot, roomIndex } of ALL_SLOTS) {
+    for (const rect of RECTS) {
+      const { center, width, height } = canvasWash(slot, rect);
+      const [bar] = pictureLightParts(slot, rect);
+      near(center.y + height / 2, rect.centerY + rect.height / 2, "wash top");
+      near(height, rect.height / 3, "wash height");
+      near(width, rect.width, "wash width");
+      const distance = wallDistance(center, slot, roomIndex);
+      assert.ok(distance > wallDistance(slot, slot, roomIndex) + rect.depth);
+      assert.ok(distance < wallDistance(bar.center, slot, roomIndex) - bar.radius);
+    }
+  }
+});
+
+test("the light is faint: fan 12-15%, wash at most 10%", () => {
+  assert.ok(FAN_PEAK >= 0.12 && FAN_PEAK <= 0.15);
+  assert.ok(WASH_PEAK > 0 && WASH_PEAK <= 0.1);
+});
+
+const GRID = Array.from({ length: 101 }, (_, k) => k / 100);
+
+test("fan and wash strengths stay within 0 to 1 and vanish on every edge", () => {
+  for (const strength of [fanStrength, washStrength]) {
+    const values = GRID.flatMap((down) => GRID.map((t) => strength(2 * t - 1, down)));
+    assert.ok(values.every((value) => value >= 0 && value <= 1));
+    assert.ok(Math.max(...values) > 0.95);
+    for (const t of GRID) {
+      for (const edge of [strength(-1, t), strength(1, t), strength(2 * t - 1, 0), strength(2 * t - 1, 1)]) near(edge, 0, "edge");
+    }
+  }
+});
+
+test("the fan is narrow at the fixture, spreads downward and fades without a second peak", () => {
+  const litWidth = (down) => GRID.filter((x) => fanStrength(x, down) > 0).length;
+  assert.ok(litWidth(0.05) < 0.75 * litWidth(0.5));
+  const column = GRID.map((down) => fanStrength(0, down));
+  const peak = column.indexOf(Math.max(...column));
+  assert.ok(peak < 25, `peak at ${peak}%`);
+  for (let k = peak + 1; k < column.length; k++) assert.ok(column[k] <= column[k - 1]);
 });
 
 test("the bar hangs in front of the deepest frame", () => {
@@ -115,15 +176,18 @@ test("the bar hangs in front of the deepest frame", () => {
   assert.ok(wallDistance(bar.center, slot, roomIndex) - bar.radius > wallDistance(slot, slot, roomIndex) + deepest);
 });
 
-test("pools are wider than the painting but never overlap a neighbour's pool", () => {
+test("fans are wider than the painting but never reach a neighbour's fan", () => {
   for (const { index } of ROOMS) {
     const slots = hangingSlots(index);
     for (const [i, slot] of slots.entries()) {
-      for (const rect of RECTS) assert.ok(lightPool(slot, rect).width > rect.width);
-      const pool = lightPool(slot, { ...RECTS[0], width: WIDEST });
+      for (const rect of RECTS) {
+        const { width } = lightFan(slot, rect);
+        assert.ok(width > rect.width && width <= rect.width + 0.3 + EPSILON);
+      }
+      const fan = lightFan(slot, { ...RECTS[0], width: WIDEST });
       for (const other of slots.slice(i + 1).filter(({ rotationY }) => rotationY === slot.rotationY)) {
         const distance = Math.hypot(slot.x - other.x, slot.z - other.z);
-        assert.ok(distance >= pool.width - 1e-6, `${distance} < ${pool.width}`);
+        assert.ok(distance >= fan.width - 1e-6, `${distance} < ${fan.width}`);
       }
     }
   }

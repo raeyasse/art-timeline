@@ -1,5 +1,6 @@
-// Sizes and places the gallery lighting (SPEC-08b, FR-23): the laylight of each room, and the
-// brass picture light and wall glow of each painting. Pure numbers in meters, world coordinates;
+// Sizes and places the gallery lighting (SPEC-08b, SPEC-09b, FR-23): the laylight of each room, and
+// the brass picture light of each painting with the light it throws on the wall and the canvas.
+// Pure numbers in meters, world coordinates;
 // shell/lighting.js turns them into meshes and lights.
 
 import { WALL_THICKNESS } from "./floor-plan.js";
@@ -19,19 +20,30 @@ const ARM_RADIUS = 0.007;
 const PLATE_RADIUS = 0.03;
 const PLATE_THICKNESS = 0.012;
 
-const POOL_WALL_OFFSET = 0.015;
-/** How far the glow reaches past each side of the painting. */
-const POOL_SIDE_REACH = 0.4;
-/** Slots are at least this far apart (2.0 m wide, 0.8 m gaps), so glows never overlap. */
-const POOL_MAX_WIDTH = 2.8;
-const POOL_MAX_HALF_HEIGHT = 1.2;
-const POOL_MIN_HALF_HEIGHT = 0.8;
-const POOL_RAIL_CLEARANCE = 0.02;
-const POOL_BOTTOM_LIMIT = Math.max(...PROFILES.chairRail.map(({ y }) => y)) + POOL_RAIL_CLEARANCE;
-const POOL_TOP_LIMIT = Math.min(...PROFILES.pictureRail.map(({ y }) => y)) - POOL_RAIL_CLEARANCE;
+const FAN_WALL_OFFSET = 0.015;
+/** How far the fan reaches past each side of the painting. */
+const FAN_SIDE_REACH = 0.15;
+/** Slots are at least this far apart (2.0 m wide, 0.8 m gaps), so fans never overlap. */
+const FAN_MAX_WIDTH = 2.8;
+/** Keeps the fan of a small painting soft. */
+const FAN_MIN_HEIGHT = 0.6;
+/** The fan ends this share of the painting's height above its bottom edge. */
+const FAN_END_SHARE = 1 / 3;
+const FAN_RAIL_CLEARANCE = 0.02;
+const FAN_BOTTOM_LIMIT = Math.max(...PROFILES.chairRail.map(({ y }) => y)) + FAN_RAIL_CLEARANCE;
+const FAN_TOP_LIMIT = Math.min(...PROFILES.architrave.map(({ y }) => y)) - FAN_RAIL_CLEARANCE;
+/** Opacity of the fan where it is brightest. */
+export const FAN_PEAK = 0.14;
+
+/** The wash covers this share of the painting, from its top edge down. */
+const WASH_SHARE = 1 / 3;
+/** Gap between the deepest part of the frame and the wash. */
+const WASH_FRAME_CLEARANCE = 0.004;
+/** Opacity of the wash where it is brightest; at most 0.1, so artwork colours stay true. */
+export const WASH_PEAK = 0.07;
 
 /** @typedef {{x:number, y:number, z:number}} Point */
-/** A painting's outer size (with mat and frame) and center height. @typedef {{centerY:number, width:number, height:number}} OuterRect */
+/** A painting's outer size (with mat and frame), center height and frame depth. @typedef {{centerY:number, width:number, height:number, depth:number}} OuterRect */
 /** A cylinder; `axis` is a unit vector along its length. @typedef {{center:Point, axis:Point, radius:number, length:number}} Cylinder */
 
 /** Horizontal unit vectors of a slot: `out` into the room, `along` the wall. */
@@ -66,8 +78,13 @@ export function laylightRect({ center, minX, maxX, minZ, maxZ }) {
  * @param {import("./frame-profiles.js").PaintingLayout} placement The painting's final layout.
  * @returns {OuterRect}
  */
-export function outerRect({ centerY, outerWidth, outerHeight }) {
-  return { centerY, width: outerWidth, height: outerHeight };
+export function outerRect({ centerY, outerWidth, outerHeight, depth }) {
+  return { centerY, width: outerWidth, height: outerHeight, depth };
+}
+
+/** Height of the fixture's axis above the floor. */
+function fixtureHeight(rect) {
+  return rect.centerY + rect.height / 2 + FIXTURE_GAP;
 }
 
 /**
@@ -78,7 +95,7 @@ export function outerRect({ centerY, outerWidth, outerHeight }) {
  */
 export function pictureLightParts(slot, rect) {
   const { out, along } = slotAxes(slot);
-  const y = rect.centerY + rect.height / 2 + FIXTURE_GAP;
+  const y = fixtureHeight(rect);
   return [
     { center: pointAtSlot(slot, out, y, ARM_LENGTH), axis: along, radius: BAR_RADIUS, length: rect.width * BAR_WIDTH_SHARE },
     { center: pointAtSlot(slot, out, y, ARM_LENGTH / 2), axis: out, radius: ARM_RADIUS, length: ARM_LENGTH },
@@ -87,20 +104,66 @@ export function pictureLightParts(slot, rect) {
 }
 
 /**
- * The glow on the wall behind a painting, brightest at the top of the frame. It ends between the
- * chair rail and the picture rail, and never reaches a neighbouring painting's glow.
+ * The light on the wall around a painting: it falls from the fixture's axis to the lower third of
+ * the frame. It never reaches above the fixture, below the chair rail or a neighbour's fan.
  * @param {import("./floor-plan.js").Slot} slot Painting slot (gives the wall position).
  * @param {OuterRect} rect The painting's outer rect.
  * @returns {{center:Point, width:number, height:number}} A rectangle facing along slot.rotationY.
  */
-export function lightPool(slot, rect) {
+export function lightFan(slot, rect) {
   const { out } = slotAxes(slot);
-  const top = rect.centerY + rect.height / 2;
-  const y = Math.min(POOL_TOP_LIMIT - POOL_MIN_HALF_HEIGHT, Math.max(POOL_BOTTOM_LIMIT + POOL_MIN_HALF_HEIGHT, top));
-  const halfHeight = Math.min(POOL_MAX_HALF_HEIGHT, POOL_TOP_LIMIT - y, y - POOL_BOTTOM_LIMIT);
+  const top = Math.min(FAN_TOP_LIMIT, fixtureHeight(rect));
+  const end = rect.centerY - rect.height / 2 + rect.height * FAN_END_SHARE;
+  const bottom = Math.max(FAN_BOTTOM_LIMIT, Math.min(end, top - FAN_MIN_HEIGHT));
   return {
-    center: pointAtSlot(slot, out, y, POOL_WALL_OFFSET),
-    width: Math.min(POOL_MAX_WIDTH, rect.width + 2 * POOL_SIDE_REACH),
-    height: 2 * halfHeight,
+    center: pointAtSlot(slot, out, (top + bottom) / 2, FAN_WALL_OFFSET),
+    width: Math.min(FAN_MAX_WIDTH, rect.width + 2 * FAN_SIDE_REACH),
+    height: top - bottom,
   };
+}
+
+/**
+ * The faint light on the top third of a painting and its frame, just in front of the frame.
+ * @param {import("./floor-plan.js").Slot} slot Painting slot (gives the wall position).
+ * @param {OuterRect} rect The painting's outer rect.
+ * @returns {{center:Point, width:number, height:number}} A rectangle facing along slot.rotationY.
+ */
+export function canvasWash(slot, rect) {
+  const { out } = slotAxes(slot);
+  const height = rect.height * WASH_SHARE;
+  const y = rect.centerY + rect.height / 2 - height / 2;
+  return {
+    center: pointAtSlot(slot, out, y, SLOT_WALL_OFFSET + rect.depth + WASH_FRAME_CLEARANCE),
+    width: rect.width,
+    height,
+  };
+}
+
+/** 0 up to `from`, 1 from `to` on, with a smooth S-curve between. */
+function smoothstep(from, to, value) {
+  const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * Shape of the fan: as wide as the bar at the fixture, spreading to the full width below it.
+ * @param {number} across Position across the fan, -1 (left edge) to 1 (right edge).
+ * @param {number} down Position down the fan, 0 (fixture) to 1 (bottom edge).
+ * @returns {number} Strength from 0 to 1; 0 on every edge.
+ */
+export function fanStrength(across, down) {
+  const halfWidth = BAR_WIDTH_SHARE + (1 - BAR_WIDTH_SHARE) * smoothstep(0, 0.35, down);
+  const sides = 1 - smoothstep(0.7 * halfWidth, halfWidth, Math.abs(across));
+  return sides * smoothstep(0, 0.12, down) * (1 - smoothstep(0.12, 1, down));
+}
+
+/**
+ * Shape of the wash: strongest just under the top of the frame, fading downward and to the sides.
+ * @param {number} across Position across the wash, -1 (left edge) to 1 (right edge).
+ * @param {number} down Position down the wash, 0 (top of the frame) to 1 (bottom edge).
+ * @returns {number} Strength from 0 to 1; 0 on every edge.
+ */
+export function washStrength(across, down) {
+  const sides = 1 - smoothstep(0.7, 1, Math.abs(across));
+  return sides * smoothstep(0, 0.1, down) * (1 - smoothstep(0.1, 1, down));
 }

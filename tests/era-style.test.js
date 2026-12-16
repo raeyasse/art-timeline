@@ -33,8 +33,22 @@ test("frame styles follow the SPEC-08a table", () => {
 });
 
 test("shared palette colours are valid hex", () => {
-  assert.deepEqual(Object.keys(PALETTE).sort(), ["ceiling", "panel", "stone", "trim"]);
+  assert.deepEqual(Object.keys(PALETTE).sort(), ["ceiling", "frieze", "panel", "stone", "trim"]);
   for (const color of Object.values(PALETTE)) assert.match(color, HEX_COLOR);
+});
+
+/** Relative luminance (WCAG) of "#rrggbb". */
+function luminance(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+test("the wainscot panel field is clearly darker than the trim, and the frieze is lighter", () => {
+  assert.ok(luminance(PALETTE.panel) < 0.8 * luminance(PALETTE.trim));
+  assert.ok(luminance(PALETTE.frieze) > luminance(PALETTE.trim));
 });
 
 test("styles are frozen", () => {

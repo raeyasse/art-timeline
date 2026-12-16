@@ -1,11 +1,10 @@
-// Gallery lighting (SPEC-08b): one laylight per room with soft fill, and a brass picture light
-// and a wall glow above each painting. Sizes and positions come from core/picture-lights.js.
+// Gallery lighting (SPEC-08b, SPEC-09b): one neutral laylight per room with soft fill, and a brass
+// picture light above each painting whose warm light falls down the wall and the canvas. Sizes and positions come from core/picture-lights.js.
 
 import {
   AdditiveBlending,
   BoxGeometry,
   CanvasTexture,
-  Color,
   CylinderGeometry,
   Group,
   HemisphereLight,
@@ -14,31 +13,23 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
-  PointLight,
   Quaternion,
   RectAreaLight,
   Vector3,
 } from "three";
 import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { ERAS } from "../core/eras.js";
-import { ERA_STYLES } from "../core/era-style.js";
-import { CEILING_HEIGHT, roomIndexAt, ROOMS, slotCapacity } from "../core/floor-plan.js";
-import { laylightRect, lightPool, outerRect, pictureLightParts } from "../core/picture-lights.js";
+import { CEILING_HEIGHT, ROOMS, slotCapacity } from "../core/floor-plan.js";
+import {
+  canvasWash, FAN_PEAK, fanStrength, laylightRect, lightFan, outerRect, pictureLightParts, WASH_PEAK, washStrength,
+} from "../core/picture-lights.js";
 
 const LIGHT_COLOR = 0xfff1dc;
 const FILL_SKY_COLOR = 0xfff4e4;
 const FILL_GROUND_COLOR = 0x9a8468;
 
-const AREA_LIGHT_INTENSITY = 1.6;
-const AREA_FILL_INTENSITY = 0.5;
-
-const SOFT_FILL_INTENSITY = 0.9;
-const SOFT_LIGHT_INTENSITY = 4;
-const SOFT_LIGHT_HEIGHT = 3.2;
-const SOFT_LIGHT_RANGE = 18;
-/** 1 instead of the physical 2: the light stays even from the middle of the room to its walls. */
-const SOFT_LIGHT_DECAY = 1;
+const AREA_LIGHT_INTENSITY = 1.7;
+const FILL_INTENSITY = 0.7;
 
 const PANEL_Y = CEILING_HEIGHT - 0.01;
 const AREA_LIGHT_Y = CEILING_HEIGHT - 0.02;
@@ -51,12 +42,12 @@ const BRASS_ROUGHNESS = 0.3;
 const CYLINDER_SEGMENTS = 16;
 const PARTS_PER_FIXTURE = 3;
 
-const POOL_COLOR = 0xffe2b0;
-/** Share of the wall colour in a glow, so it lights the wall instead of greying it. */
-const POOL_WALL_TINT = 0.5;
-const POOL_OPACITY = 0.3;
-const POOL_TEXTURE_SIZE = 256;
-const POOL_GRADIENT_STOPS = 16;
+/** Deep amber, so the light still reads warm on the blue walls. */
+const PICTURE_LIGHT_COLOR = 0xffbf6e;
+const LIGHT_TEXTURE_SIZE = 256;
+/** Draw the light after everything else that is transparent, nearest layer last. */
+const FAN_RENDER_ORDER = 1;
+const WASH_RENDER_ORDER = 2;
 
 const UP = new Vector3(0, 1, 0);
 
@@ -69,27 +60,18 @@ function createAreaLight(room) {
   return light;
 }
 
-/** Cheaper stand-in for an area light. Its brightest spot on the ceiling is behind the panel. */
-function createSoftLight({ center }) {
-  const light = new PointLight(LIGHT_COLOR, SOFT_LIGHT_INTENSITY, SOFT_LIGHT_RANGE, SOFT_LIGHT_DECAY);
-  light.position.set(center.x, SOFT_LIGHT_HEIGHT, center.z);
-  return light;
-}
-
 /**
  * Add the room lights and the soft fill to the scene.
  * @param {import("three").Scene} scene Target scene.
  * @param {ReadonlyArray<import("../core/floor-plan.js").Room>} rooms ROOMS; one light each.
- * @param {{soft:boolean}} options `soft` uses point lights and a stronger fill instead of area lights.
  * @returns {{dispose:() => void}}
  */
-export function createRoomLights(scene, rooms, { soft }) {
-  if (!soft) RectAreaLightUniformsLib.init();
+export function createRoomLights(scene, rooms) {
+  RectAreaLightUniformsLib.init();
   const lights = new Group();
-  const fillIntensity = soft ? SOFT_FILL_INTENSITY : AREA_FILL_INTENSITY;
   lights.add(
-    new HemisphereLight(FILL_SKY_COLOR, FILL_GROUND_COLOR, fillIntensity),
-    ...rooms.map(soft ? createSoftLight : createAreaLight),
+    new HemisphereLight(FILL_SKY_COLOR, FILL_GROUND_COLOR, FILL_INTENSITY),
+    ...rooms.map(createAreaLight),
   );
   scene.add(lights);
 
@@ -135,33 +117,26 @@ export function createLaylightSurroundGeometry() {
 }
 
 /**
- * White texture whose alpha fades smoothly from the center to nothing at the edges. The falloff is
- * in alpha, not colour, so colour conversion can't give the glow a visible edge.
+ * White texture whose alpha follows a strength function. The falloff is in alpha, not colour, so
+ * colour conversion can't give the light a visible edge.
+ * @param {(across:number, down:number) => number} strength fanStrength or washStrength.
  * @returns {CanvasTexture}
  */
-function createPoolTexture() {
+function createLightTexture(strength) {
   const canvas = document.createElement("canvas");
-  canvas.width = POOL_TEXTURE_SIZE;
-  canvas.height = POOL_TEXTURE_SIZE;
+  canvas.width = LIGHT_TEXTURE_SIZE;
+  canvas.height = LIGHT_TEXTURE_SIZE;
   const ctx = canvas.getContext("2d");
-  const middle = POOL_TEXTURE_SIZE / 2;
-  const gradient = ctx.createRadialGradient(middle, middle, 0, middle, middle, middle);
-  for (let i = 0; i <= POOL_GRADIENT_STOPS; i++) {
-    const radius = i / POOL_GRADIENT_STOPS;
-    gradient.addColorStop(radius, `rgba(255, 255, 255, ${((1 - radius ** 2) ** 2).toFixed(4)})`);
+  const image = ctx.createImageData(canvas.width, canvas.height);
+  const last = LIGHT_TEXTURE_SIZE - 1;
+  for (let row = 0; row <= last; row++) {
+    for (let column = 0; column <= last; column++) {
+      const alpha = strength((2 * column) / last - 1, row / last);
+      image.data.set([255, 255, 255, Math.round(255 * alpha)], 4 * (row * canvas.width + column));
+    }
   }
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.putImageData(image, 0, 0);
   return new CanvasTexture(canvas);
-}
-
-/** Glow colour per room: warm light mixed with the wall colour at full brightness. */
-function createPoolColors() {
-  return ERAS.map(({ id }) => {
-    const wall = new Color(ERA_STYLES[id].wallColor);
-    wall.multiplyScalar(1 / Math.max(wall.r, wall.g, wall.b));
-    return new Color(POOL_COLOR).lerp(wall, POOL_WALL_TINT);
-  });
 }
 
 /** Matrix that turns the unit cylinder (along +Y) into a fixture part. */
@@ -173,8 +148,8 @@ function cylinderMatrix({ center, axis, radius, length }) {
   );
 }
 
-/** Matrix that turns the unit plane (facing +Z) into a glow on a slot's wall. */
-function poolMatrix({ center, width, height }, rotationY) {
+/** Matrix that turns the unit plane (facing +Z) into a light decal parallel to a slot's wall. */
+function decalMatrix({ center, width, height }, rotationY) {
   return new Matrix4().compose(
     new Vector3().copy(center),
     new Quaternion().setFromAxisAngle(UP, rotationY),
@@ -190,8 +165,34 @@ function createEmptyInstances(geometry, material, capacity) {
   return mesh;
 }
 
+/** Instances of one light decal, which adds warm light to what is behind it. */
+function createLightDecals(strength, peak, renderOrder, capacity) {
+  const material = new MeshBasicMaterial({
+    map: createLightTexture(strength),
+    color: PICTURE_LIGHT_COLOR,
+    opacity: peak,
+    transparent: true,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  const mesh = createEmptyInstances(new PlaneGeometry(1, 1), material, capacity);
+  mesh.renderOrder = renderOrder;
+  // Light must never be picked instead of the painting behind it.
+  mesh.raycast = () => {};
+  return mesh;
+}
+
+/** Append one instance and upload it. */
+function addInstance(mesh, matrix) {
+  mesh.setMatrixAt(mesh.count, matrix);
+  mesh.count += 1;
+  mesh.instanceMatrix.needsUpdate = true;
+}
+
 /**
- * Picture lights and wall glows, in one draw call each. Starts empty; call add() per painting.
+ * Picture lights, and the light they throw on the wall (fan) and on the painting (wash), in one
+ * draw call each. Starts empty; call add() per painting.
  * @param {import("three").Scene} scene Target scene.
  * @returns {{add:(painting:{slot:import("../core/floor-plan.js").Slot,
  *   placement:import("../core/frame-profiles.js").PaintingLayout}) => void, dispose:() => void}}
@@ -199,50 +200,31 @@ function createEmptyInstances(geometry, material, capacity) {
  */
 export function createPictureLights(scene) {
   const capacity = ROOMS.reduce((sum, { index }) => sum + slotCapacity(index), 0);
-  const poolTexture = createPoolTexture();
-  const poolColors = createPoolColors();
   const fixtures = createEmptyInstances(
     new CylinderGeometry(1, 1, 1, CYLINDER_SEGMENTS),
     new MeshStandardMaterial({ color: BRASS_COLOR, metalness: BRASS_METALNESS, roughness: BRASS_ROUGHNESS }),
     capacity * PARTS_PER_FIXTURE,
   );
-  const pools = createEmptyInstances(
-    new PlaneGeometry(1, 1),
-    new MeshBasicMaterial({
-      map: poolTexture,
-      opacity: POOL_OPACITY,
-      transparent: true,
-      blending: AdditiveBlending,
-      depthWrite: false,
-      toneMapped: false,
-    }),
-    capacity,
-  );
-  scene.add(fixtures, pools);
+  const fans = createLightDecals(fanStrength, FAN_PEAK, FAN_RENDER_ORDER, capacity);
+  const washes = createLightDecals(washStrength, WASH_PEAK, WASH_RENDER_ORDER, capacity);
+  scene.add(fixtures, fans, washes);
 
   function add({ slot, placement }) {
-    if (pools.count >= capacity) return;
+    if (fans.count >= capacity) return;
     const rect = outerRect(placement);
-    for (const part of pictureLightParts(slot, rect)) {
-      fixtures.setMatrixAt(fixtures.count, cylinderMatrix(part));
-      fixtures.count += 1;
-    }
-    pools.setMatrixAt(pools.count, poolMatrix(lightPool(slot, rect), slot.rotationY));
-    pools.setColorAt(pools.count, poolColors[roomIndexAt(slot.x, slot.z)]);
-    pools.count += 1;
-    fixtures.instanceMatrix.needsUpdate = true;
-    pools.instanceMatrix.needsUpdate = true;
-    pools.instanceColor.needsUpdate = true;
+    for (const part of pictureLightParts(slot, rect)) addInstance(fixtures, cylinderMatrix(part));
+    addInstance(fans, decalMatrix(lightFan(slot, rect), slot.rotationY));
+    addInstance(washes, decalMatrix(canvasWash(slot, rect), slot.rotationY));
   }
 
   function dispose() {
-    for (const mesh of [fixtures, pools]) {
+    for (const mesh of [fixtures, fans, washes]) {
       scene.remove(mesh);
       mesh.geometry.dispose();
+      mesh.material.map?.dispose();
       mesh.material.dispose();
       mesh.dispose();
     }
-    poolTexture.dispose();
   }
 
   return { add, dispose };

@@ -4,8 +4,8 @@ import {
   CEILING_HEIGHT, DOOR_HEIGHT, DOOR_WIDTH, DOORWAYS, hangingSlots, ROOMS, wallFaces, WALL_THICKNESS,
 } from "../scripts/gallery/core/floor-plan.js";
 import {
-  casingPieces, CASING_WIDTH, doorLinings, mitered, PANEL_BOTTOM, PANEL_TOP, parquetPlanks, PROFILES,
-  thresholds, trimRuns, wainscotPanels, wallBands, wallCores,
+  bandStops, casingPieces, CASING_WIDTH, CONTACT_LIGHT, doorLinings, mitered, PANEL_BOTTOM, PANEL_TOP,
+  panelQuads, parquetPlanks, profileLight, PROFILES, thresholds, trimRuns, wainscotPanels, wallBands, wallCores,
 } from "../scripts/gallery/core/millwork.js";
 
 const EPSILON = 1e-9;
@@ -13,7 +13,7 @@ const ROOM_INDEXES = ROOMS.map(({ index }) => index);
 const PROFILE_BOUNDS = {
   baseboard: { bottom: 0, top: 0.16, depth: 0.02 },
   chairRail: { bottom: 0.72, top: 0.78, depth: 0.03 },
-  pictureRail: { bottom: 3.55, top: 3.6, depth: 0.022 },
+  architrave: { bottom: 3.55, top: 3.67, depth: 0.04 },
   crown: { bottom: 4.3, top: 4.5, depth: 0.12 },
   casing: { bottom: 0, top: 0.18, depth: 0.035 },
 };
@@ -74,11 +74,11 @@ test("profiles are simple closed outlines, counter-clockwise, without repeated p
   }
 });
 
-test("paintings stay clear of the chair rail and the picture rail", () => {
+test("paintings stay clear of the chair rail and the architrave", () => {
   for (const index of ROOM_INDEXES) {
     for (const { y, maxHeight } of hangingSlots(index)) {
       assert.ok(y - maxHeight / 2 > PROFILE_BOUNDS.chairRail.top);
-      assert.ok(y + maxHeight / 2 < PROFILE_BOUNDS.pictureRail.bottom);
+      assert.ok(y + maxHeight / 2 < PROFILE_BOUNDS.architrave.bottom);
     }
   }
 });
@@ -133,11 +133,11 @@ test("wall bands tile every wall from floor to ceiling, minus the doorways", () 
   }
 });
 
-test("wall bands change finish behind the chair rail and the picture rail", () => {
+test("wall bands change finish behind the chair rail and the architrave", () => {
   for (const { finish, bottom, top } of wallBands(0)) {
     if (finish === "wainscot") assert.ok(bottom === 0 && top > 0.72 && top < 0.78);
-    if (finish === "paint") assert.ok(top > 3.55 && top < 3.6);
-    if (finish === "frieze") assert.ok(bottom > 3.55 && bottom < 3.6 && top === CEILING_HEIGHT);
+    if (finish === "paint") assert.ok(top > 3.55 && top < 3.67);
+    if (finish === "frieze") assert.ok(bottom > 3.55 && bottom < 3.67 && top === CEILING_HEIGHT);
   }
 });
 
@@ -165,6 +165,75 @@ test("wainscot panels are about 1.1 m wide, evenly spaced and between baseboard 
       assert.ok(Math.max(...gaps) - Math.min(...gaps) < 0.03, `gaps ${gaps}`);
     }
   }
+});
+
+/** Light on a band at height y, interpolated between its stops as the GPU does. */
+function lightAt(stops, y) {
+  const k = stops.findIndex((stop) => stop.y >= y);
+  if (k <= 0) return stops[0].light;
+  const [a, b] = [stops[k - 1], stops[k]];
+  return a.light + ((b.light - a.light) * (y - a.y)) / (b.y - a.y);
+}
+
+test("band stops cover the band in rising order with light between 0 and 1", () => {
+  for (const { finish, bottom, top } of ROOM_INDEXES.flatMap(wallBands)) {
+    const stops = bandStops(finish, bottom, top);
+    assert.equal(stops[0].y, bottom);
+    assert.equal(stops.at(-1).y, top);
+    stops.forEach(({ y, light }, k) => {
+      assert.ok(light >= 0 && light <= 1, `${finish} light ${light}`);
+      if (k > 0) assert.ok(y > stops[k - 1].y, `${finish} stop ${k}`);
+    });
+  }
+});
+
+test("walls are darkest where they meet a molding and fully lit away from it", () => {
+  const wainscot = bandStops("wainscot", 0, 0.75);
+  const paint = bandStops("paint", 0.75, 3.61);
+  const frieze = bandStops("frieze", 3.61, CEILING_HEIGHT);
+  near(lightAt(wainscot, 0.16), CONTACT_LIGHT, "above the baseboard");
+  near(lightAt(wainscot, 0.72), CONTACT_LIGHT, "under the chair rail");
+  near(lightAt(paint, 3.55), CONTACT_LIGHT, "under the architrave");
+  near(lightAt(frieze, 4.3), CONTACT_LIGHT, "under the crown");
+  near(lightAt(wainscot, 0.44), 1, "middle of the wainscot");
+  near(lightAt(paint, 2), 1, "middle of the wall");
+  near(lightAt(frieze, 3.9), 1, "middle of the frieze");
+  assert.ok(lightAt(paint, 3.5) < lightAt(paint, 3.4), "fades downward");
+});
+
+test("profile light is darkest in inner corners and full on open faces", () => {
+  for (const [name, points] of Object.entries(PROFILES)) {
+    const light = profileLight(points);
+    assert.equal(light.length, points.length);
+    assert.ok(light.every((value) => value >= 0 && value <= 1), name);
+    assert.ok(Math.max(...light) > 0.95, `${name} has a lit face`);
+  }
+  const step = [[0, 0], [0.04, 0], [0.04, 0.1], [0.02, 0.1], [0.02, 0.3], [0, 0.3]].map(([x, y]) => ({ x, y }));
+  const light = profileLight(step);
+  assert.ok(light[3] < 0.7, `inner corner ${light[3]}`);
+  assert.ok(light[2] > 0.95, `outer corner ${light[2]}`);
+});
+
+test("a wainscot panel is a raised molding around a darker-edged sunken field", () => {
+  const quads = panelQuads();
+  const corners = (finish) => quads.filter((quad) => quad.finish === finish).flatMap((quad) => quad.corners);
+  assert.deepEqual(new Set(quads.map(({ finish }) => finish)), new Set(["trim", "panel"]));
+  for (const { x, y, z, light } of quads.flatMap((quad) => quad.corners)) {
+    assert.ok(Math.abs(x) <= 0.5 && y >= PANEL_BOTTOM && y <= PANEL_TOP && z >= 0 && z < 0.03);
+    assert.ok(light >= 0 && light <= 1);
+  }
+  const field = corners("panel");
+  assert.ok(Math.max(...field.map(({ z }) => z)) < Math.max(...corners("trim").map(({ z }) => z)));
+  const middle = (PANEL_BOTTOM + PANEL_TOP) / 2;
+  const darkest = (points) => Math.min(...points.map(({ light }) => light));
+  assert.ok(darkest(field.filter(({ y }) => y > middle)) < darkest(field.filter(({ y }) => y < middle)));
+  assert.equal(Math.max(...field.map(({ light }) => light)), 1);
+});
+
+test("panel quads face the room and cover the whole panel", () => {
+  const areas = panelQuads().map(({ corners }) => signedArea(corners));
+  assert.ok(areas.every((area) => area > 0));
+  near(sum(areas), PANEL_TOP - PANEL_BOTTOM, "area");
 });
 
 test("each doorway side has a casing of two jambs and a head around the opening", () => {

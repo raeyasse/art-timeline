@@ -41,8 +41,8 @@ const STONE_ROUGHNESS = 0.5;
 const LAYLIGHT_COLOR = 0xfff3df;
 const LABEL_WIDTH = 2.2;
 const LABEL_HEIGHT = 0.6;
-/** Centered between the picture rail and the crown molding. */
-const LABEL_Y = 3.95;
+/** Centered between the architrave (top 3.67 m) and the crown molding (bottom 4.3 m). */
+const LABEL_Y = 3.985;
 const LABEL_WALL_OFFSET = 0.03;
 const LABEL_CENTER_OFFSET = WALL_THICKNESS / 2 + LABEL_WALL_OFFSET;
 const LABEL_CANVAS_WIDTH = 1024;
@@ -115,19 +115,26 @@ function addLintelBlockers(group, geometry, material) {
   }));
 }
 
-/** Materials of all visible surfaces; `paint` has one wall colour per room. */
+/**
+ * Materials of all visible surfaces; `paint` has one wall colour per room. `vertexColors` adds the
+ * contact shadows baked into walls and millwork, and the panels' own colours.
+ */
 function createMaterials(eras, parquet) {
   return {
     floor: new MeshStandardMaterial({ map: parquet, roughness: PARQUET_ROUGHNESS }),
     ceiling: new MeshStandardMaterial({ color: PALETTE.ceiling, roughness: WALL_ROUGHNESS, transparent: true }),
-    frieze: new MeshStandardMaterial({ color: PALETTE.ceiling, roughness: WALL_ROUGHNESS }),
-    trim: new MeshStandardMaterial({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS }),
-    crown: new MeshStandardMaterial({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS, transparent: true }),
+    frieze: new MeshStandardMaterial({ color: PALETTE.frieze, roughness: WALL_ROUGHNESS, vertexColors: true }),
+    trim: new MeshStandardMaterial({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS, vertexColors: true }),
+    crown: new MeshStandardMaterial({
+      color: PALETTE.trim, roughness: TRIM_ROUGHNESS, transparent: true, vertexColors: true,
+    }),
     laylight: new MeshBasicMaterial({ color: LAYLIGHT_COLOR, transparent: true }),
     laylightSurround: new MeshStandardMaterial({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS, transparent: true }),
-    panel: new MeshStandardMaterial({ color: PALETTE.panel, roughness: TRIM_ROUGHNESS }),
+    panel: new MeshStandardMaterial({ roughness: TRIM_ROUGHNESS, vertexColors: true }),
     stone: new MeshStandardMaterial({ color: PALETTE.stone, roughness: STONE_ROUGHNESS }),
-    paint: eras.map(({ id }) => new MeshStandardMaterial({ color: ERA_STYLES[id].wallColor, roughness: WALL_ROUGHNESS })),
+    paint: eras.map(({ id }) => new MeshStandardMaterial({
+      color: ERA_STYLES[id].wallColor, roughness: WALL_ROUGHNESS, vertexColors: true,
+    })),
   };
 }
 
@@ -141,7 +148,7 @@ function addSurfaces(group, materials) {
     new Mesh(createFriezeGeometry(), materials.frieze),
     new Mesh(createWallCoreGeometry(), materials.trim),
     new Mesh(createThresholdGeometry(), materials.stone),
-    createWainscotPanels(materials.panel),
+    createWainscotPanels(materials.panel, PALETTE),
   );
   for (const { index } of ROOMS) {
     group.add(

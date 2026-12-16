@@ -29,10 +29,11 @@ export const ERA_STYLES = Object.freeze({
   impressionism: makeStyle("#8c8576", SLIM),
 });
 
-/** Colours shared by all rooms, "#rrggbb" (sRGB). `ceiling` is also the wall above the picture rail. */
+/** Colours shared by all rooms, "#rrggbb" (sRGB). `frieze` is the wall above the architrave. */
 export const PALETTE = Object.freeze({
-  trim: "#ece3d0",
-  panel: "#e4dac4",
+  trim: "#e6dcc6",
+  panel: "#cfc3aa",
+  frieze: "#ebe0c9",
   ceiling: "#efe8da",
   stone: "#d9d3c7",
 });

@@ -18,13 +18,10 @@ const FAR = 100;
 const MAX_PIXEL_RATIO = 2;
 const EYE_HEIGHT = 1.6;
 const BACKGROUND_COLOR = 0x101010;
-/** Above 1 because ACES darkens dark tones; keeps the deep wall colours from turning black. */
-const EXPOSURE = 1.5;
+/** Low enough that the ivory trim isn't clipped to white (SPEC-09b). */
+const EXPOSURE = 1.1;
 const ENVIRONMENT_INTENSITY = 0.4;
 const ENVIRONMENT_BLUR = 0.04;
-/** Temporary: `?lights=soft` swaps the area lights for the cheaper fallback, to compare fps. */
-const LIGHTS_PARAM = "lights";
-const SOFT_LIGHTS = "soft";
 
 /**
  * Render a generic lit room once into a blurred environment map for soft reflections.
@@ -67,8 +64,7 @@ export function createScene(container, rooms, start) {
   camera.position.set(start.x, EYE_HEIGHT, start.z);
   camera.rotation.y = start.yaw;
 
-  const soft = new URLSearchParams(window.location.search).get(LIGHTS_PARAM) === SOFT_LIGHTS;
-  const roomLights = createRoomLights(scene, rooms, { soft });
+  const roomLights = createRoomLights(scene, rooms);
   const pictureLights = createPictureLights(scene);
 
   function handleResize() {
