@@ -1,14 +1,17 @@
-// Artwork info panel shown while zoomed into a painting (SPEC-03 behavior 3, NFR-9).
-// Real HTML on the right side; all text is set with textContent only (NFR-5).
+// The reading card (SPEC-10, ADR-013): a wall label lifted off the wall into free space beside
+// the painting. Real HTML; all text is set with textContent only (NFR-5, NFR-9).
 
-const TITLE_ID = "info-panel-title";
+const TITLE_ID = "label-card-title";
 const LOADING_TEXT = "Loading…";
 const UNAVAILABLE_TEXT = "Details unavailable";
-const MEDIUM_LABEL = "Medium";
-const ORIGIN_LABEL = "Place of origin";
+const MEDIUM_LABEL = "Medium: ";
+const ORIGIN_LABEL = "Place of origin: ";
 const CREDIT_TEXT = "Art Institute of Chicago";
 const BACK_TEXT = "Back";
 const BACK_HINT = "Back to the gallery (Esc)";
+const READABLE_CLASS = "is-readable";
+const BELOW_CLASS = "is-below";
+const BELOW = "below";
 
 /** Create an element with a class and optional text. */
 function createElement(tag, className, text = "") {
@@ -18,85 +21,142 @@ function createElement(tag, className, text = "") {
   return element;
 }
 
-/** Append a <dt>/<dd> pair to `list` and return the <dd>. */
-function addDetailRow(list, label) {
-  const value = createElement("dd", "info-panel-value");
-  list.append(createElement("dt", "info-panel-label", label), value);
-  return value;
+/** A line with a label only screen readers get; `value` is the element to fill. */
+function createDetail(className, label) {
+  const line = createElement("p", className);
+  const value = document.createElement("span");
+  line.append(createElement("span", "label-card-hidden", label), value);
+  line.setAttribute("aria-live", "polite");
+  return { line, value };
 }
 
 /**
- * Build the (hidden) info panel inside `container`.
+ * Build the (hidden) reading card inside `container`. The caller moves it: call place() for its
+ * resting rect, show() on every frame of a glide and settle() at the end of the opening one.
  * @param {HTMLElement} container The #gallery-root element.
  * @param {{onBack:() => void}} callbacks `onBack` runs when the Back button is activated.
- * @returns {{open:(artwork:{title:string,artist:string,date:string}, loadDetail:() => Promise<{medium:string,origin:string}>) => void,
- *   close:() => void, dispose:() => void}}
+ * @returns {{open:(artwork:{title:string,artist:string,date:string}, detail:Promise<{medium:string,origin:string}>) => void,
+ *   place:(area:import("../core/wall-labels.js").ScreenRect, mode:"beside"|"below") => void,
+ *   getRest:() => import("../core/wall-labels.js").ScreenRect,
+ *   show:(frame:{rect:import("../core/wall-labels.js").ScreenRect, opacity:number}) => void,
+ *   settle:() => void, startClose:() => void, close:() => void, dispose:() => void}}
  */
 export function createInfoPanel(container, { onBack }) {
-  const panel = createElement("aside", "info-panel");
-  panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-labelledby", TITLE_ID);
-  panel.hidden = true;
+  const card = createElement("aside", "label-card");
+  card.setAttribute("role", "dialog");
+  card.setAttribute("aria-labelledby", TITLE_ID);
+  card.hidden = true;
 
-  const title = createElement("h2", "info-panel-title");
+  const artist = createElement("p", "label-card-artist");
+  const origin = createDetail("label-card-origin", ORIGIN_LABEL);
+  const title = createElement("h2", "label-card-title");
   title.id = TITLE_ID;
-  const artist = createElement("p", "info-panel-artist");
-  const date = createElement("p", "info-panel-date");
-  const details = createElement("dl", "info-panel-details");
-  details.setAttribute("aria-live", "polite");
-  const medium = addDetailRow(details, MEDIUM_LABEL);
-  const origin = addDetailRow(details, ORIGIN_LABEL);
-  const credit = createElement("p", "info-panel-credit", CREDIT_TEXT);
-  const back = createElement("button", "info-panel-back", BACK_TEXT);
+  const date = createElement("p", "label-card-date");
+  const medium = createDetail("label-card-medium", MEDIUM_LABEL);
+  const credit = createElement("p", "label-card-credit", CREDIT_TEXT);
+  const back = createElement("button", "label-card-back", BACK_TEXT);
   back.type = "button";
   back.setAttribute("aria-label", BACK_HINT);
+  const text = createElement("div", "label-card-text");
+  text.append(artist, origin.line, title, date, medium.line, credit);
+  const scribbles = createElement("div", "label-card-scribbles");
+  scribbles.setAttribute("aria-hidden", "true");
 
-  panel.append(title, artist, date, details, credit, back);
-  container.append(panel);
+  card.append(text, back, scribbles);
+  container.append(card);
   back.addEventListener("click", onBack);
 
   let request = 0;
+  let area = null;
+  let isBelow = false;
+  let rest = { left: 0, top: 0, width: 0, height: 0 };
 
-  function showDetail(text) {
-    medium.textContent = text.medium;
-    origin.textContent = text.origin;
+  /** The text's height decides the card's, so measure it again whenever the text changes. */
+  function measure() {
+    if (!area) return;
+    const height = card.offsetHeight;
+    const top = isBelow ? area.top : area.top + (area.height - height) / 2;
+    card.style.top = `${top}px`;
+    rest = { left: area.left, top, width: area.width, height };
+  }
+
+  function showDetail(detail) {
+    medium.value.textContent = detail.medium;
+    origin.value.textContent = detail.origin;
+    origin.line.hidden = detail.origin === "";
+    measure();
   }
 
   /**
-   * Show the panel with room data right away, then medium and origin from `loadDetail`.
-   * Responses for an earlier open() are ignored. Focus moves to the Back button.
+   * Fill the card with room data right away, then medium and origin from `detail`. Results for an
+   * earlier open() are ignored. Focus moves to the Back button.
    */
-  function open(artwork, loadDetail) {
+  function open(artwork, detail) {
     request += 1;
     const current = request;
     title.textContent = artwork.title;
     artist.textContent = artwork.artist;
     date.textContent = artwork.date;
-    showDetail({ medium: LOADING_TEXT, origin: LOADING_TEXT });
-    panel.hidden = false;
-    back.focus();
-    Promise.resolve()
-      .then(loadDetail)
-      .then(
-        (detail) => {
-          if (current === request) showDetail(detail);
-        },
-        () => {
-          if (current === request) showDetail({ medium: UNAVAILABLE_TEXT, origin: UNAVAILABLE_TEXT });
-        },
-      );
+    card.classList.remove(READABLE_CLASS);
+    card.inert = false;
+    card.hidden = false;
+    text.scrollTop = 0;
+    showDetail({ medium: LOADING_TEXT, origin: "" });
+    back.focus({ preventScroll: true });
+    detail.then(
+      (loaded) => {
+        if (current === request) showDetail(loaded);
+      },
+      () => {
+        if (current === request) showDetail({ medium: UNAVAILABLE_TEXT, origin: "" });
+      },
+    );
+  }
+
+  function place(nextArea, mode) {
+    area = nextArea;
+    isBelow = mode === BELOW;
+    card.classList.toggle(BELOW_CLASS, isBelow);
+    card.style.left = `${area.left}px`;
+    card.style.width = `${area.width}px`;
+    card.style.maxHeight = `${area.height}px`;
+    measure();
+  }
+
+  function getRest() {
+    return rest;
+  }
+
+  function show({ rect, opacity }) {
+    const move = `translate(${rect.left - rest.left}px, ${rect.top - rest.top}px)`;
+    card.style.transform = `${move} scale(${rect.width / rest.width}, ${rect.height / rest.height})`;
+    card.style.opacity = String(opacity);
+  }
+
+  function settle() {
+    card.style.transform = "";
+    card.style.opacity = "";
+    card.classList.add(READABLE_CLASS);
+  }
+
+  /** Stop taking input and fade the text while the card glides back. */
+  function startClose() {
+    request += 1;
+    if (card.contains(document.activeElement)) back.blur();
+    card.inert = true;
+    card.classList.remove(READABLE_CLASS);
   }
 
   function close() {
-    request += 1;
-    if (panel.contains(document.activeElement)) back.blur();
-    panel.hidden = true;
+    card.hidden = true;
+    area = null;
   }
 
   function dispose() {
+    request += 1;
     back.removeEventListener("click", onBack);
-    panel.remove();
+    card.remove();
   }
 
-  return { open, close, dispose };
+  return { open, place, getRest, show, settle, startClose, close, dispose };
 }

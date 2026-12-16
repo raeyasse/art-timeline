@@ -4,6 +4,7 @@
 // SPEC-05c: six-room floor plan and progressive loading (ADR-010).
 // SPEC-07: map view (M); walking, click-to-lock and room tracking pause while it is active.
 // SPEC-08b: each painting gets its picture light once its final size is known.
+// SPEC-10: each painting gets its wall label at the same moment; zoom lifts it into a card.
 // SPEC-09a: benches and rugs; the benches collide, and all of it fades with the ceilings.
 
 import { fetchEraArtworks } from "../core/aic-api.js";
@@ -18,6 +19,7 @@ import { createPaintings } from "./paintings.js";
 import { createControls } from "./controls.js";
 import { createHud } from "./hud.js";
 import { createCornerMap } from "./corner-map.js";
+import { createWallLabels } from "./wall-labels.js";
 import { createZoom } from "./zoom.js";
 import { createMapView } from "./map-view.js";
 import { createFurniture } from "./furniture.js";
@@ -79,10 +81,14 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
   let fetchingRooms = 0;
   let paintingRoomsLoading = 0;
   const updateLoading = () => hud.setLoading(fetchingRooms + paintingRoomsLoading > 0);
+  const wallLabels = createWallLabels(view.scene, ROOMS.reduce((sum, room) => sum + slotCapacity(room.index), 0));
   const paintings = createPaintings(view.scene, ERAS, {
     eraCache,
     pickBlockers: rooms.wallMeshes,
-    onSized: view.pictureLights.add,
+    onSized: (painting) => {
+      view.pictureLights.add(painting);
+      wallLabels.add(painting);
+    },
     onLoadingChange: (loadingRooms) => {
       paintingRoomsLoading = loadingRooms;
       updateLoading();
@@ -90,7 +96,7 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
   });
   const canvas = view.renderer.domElement;
   const zoom = createZoom({
-    root, camera: view.camera, canvas, paintings, detailCache, requestLock: controls.requestLock,
+    root, camera: view.camera, canvas, paintings, wallLabels, detailCache, requestLock: controls.requestLock,
   });
   const mapView = createMapView({
     root,
