@@ -11,7 +11,7 @@ const UNKNOWN_ARTIST = "Unknown artist";
 const UNKNOWN_DATE = "Date unknown";
 const UNKNOWN_DETAIL = "Unknown";
 
-/** @typedef {{id:number,title:string,artist:string,date:string,imageId:string}} Artwork */
+/** @typedef {{id:number,title:string,artist:string,date:string,imageId:string,artworkType:string}} Artwork */
 /** @typedef {{title:string,artist:string,date:string,medium:string,origin:string}} ArtworkDetail */
 
 /**
@@ -54,6 +54,7 @@ export function normalizeArtwork(raw) {
     artist: textOr(raw.artist_title, UNKNOWN_ARTIST),
     date: textOr(raw.date_start, UNKNOWN_DATE),
     imageId: raw.image_id,
+    artworkType: typeof raw.artwork_type_title === "string" ? raw.artwork_type_title : "",
   };
 }
 

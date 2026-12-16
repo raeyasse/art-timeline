@@ -41,6 +41,7 @@ function rawArtwork(i, overrides = {}) {
     date_start: 1650,
     artist_title: `Artist ${i}`,
     image_id: `img-${i}`,
+    artwork_type_title: "Painting",
     ...overrides,
   };
 }
@@ -86,7 +87,14 @@ test("normalizeArtwork maps a full record", () => {
     artist: "Artist 1",
     date: "1650",
     imageId: "img-1",
+    artworkType: "Painting",
   });
+});
+
+test("normalizeArtwork keeps artwork_type_title and defaults it to an empty string", () => {
+  assert.equal(normalizeArtwork(rawArtwork(1, { artwork_type_title: "Print" })).artworkType, "Print");
+  assert.equal(normalizeArtwork(rawArtwork(1, { artwork_type_title: null })).artworkType, "");
+  assert.equal(normalizeArtwork({ id: 7, image_id: "x" }).artworkType, "");
 });
 
 test("normalizeArtwork returns null without image_id", () => {

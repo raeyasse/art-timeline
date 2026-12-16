@@ -13,7 +13,7 @@
  */
 
 const SEARCH_BASE = "https://api.artic.edu/api/v1/artworks/search?params=";
-const SEARCH_FIELDS = "&fields=id,title,date_start,artist_title,image_id&limit=20";
+const SEARCH_FIELDS = "&fields=id,title,date_start,artist_title,image_id,artwork_type_title&limit=20";
 
 /**
  * Build the AIC search URL for artworks whose date_start falls in a year range.
