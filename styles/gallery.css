@@ -232,12 +232,27 @@
   stroke-width: 2.5;
 }
 
+/* Location marker with view cone; change the two gold values to recolor it. */
 #gallery-root .gallery-map-dot {
-  fill: #f2ece0;
-  stroke: rgba(16, 16, 16, 0.8);
-  stroke-width: 1;
+  fill: #c8a96a;
+  stroke: #ffffff;
+  stroke-width: 2;
 }
 
-#gallery-root .gallery-map-arrow {
-  fill: #f2ece0;
+#gallery-root .gallery-map-cone {
+  stroke: none;
+}
+
+#gallery-root .gallery-map-cone-stop {
+  stop-color: #c8a96a;
+}
+
+/* Painting hover: the crosshair dot becomes a ring (class set by shell/zoom.js). */
+#gallery-root.is-painting-hover #gallery-crosshair {
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  box-sizing: border-box;
+  border: 1.5px solid rgba(242, 236, 224, 0.95);
+  background: transparent;
 }
