@@ -1,9 +1,9 @@
 // Procedural textures (SPEC-08a, SPEC-11): no downloaded images, everything is drawn on a canvas.
-// The floor patterns and the inscriptions' layout come from core/floors.js.
+// The floor pattern and the inscriptions' layout come from core/floors.js.
 
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from "three";
 import {
-  INSCRIPTION, inscriptionCapHeight, inscriptionLines, PLANK_TILE, plankBoards, VERSAILLES_TILE, versaillesPieces,
+  INSCRIPTION, inscriptionCapHeight, inscriptionLines, VERSAILLES_TILE, versaillesPieces,
 } from "../core/floors.js";
 
 const FLOOR_CANVAS_SIZE = 2048;
@@ -78,7 +78,7 @@ function grainBounds(points, angle) {
 }
 
 /** Draw one piece of wood with grain in its direction and a dark seam around it. */
-function drawWood(ctx, { points, angle }, look) {
+function drawWood(ctx, { points, angle }) {
   const { left, top, length, width } = grainBounds(points, angle);
   const outline = new Path2D();
   points.forEach(({ x, y }) => outline.lineTo(x, y));
@@ -86,9 +86,9 @@ function drawWood(ctx, { points, angle }, look) {
   ctx.save();
   ctx.clip(outline);
   ctx.rotate(angle);
-  ctx.fillStyle = look.color;
+  ctx.fillStyle = oakColor();
   ctx.fillRect(left, top, length, width);
-  for (const line of look.grain ?? createGrain(width)) {
+  for (const line of createGrain(width)) {
     ctx.fillStyle = line.color;
     ctx.fillRect(left, top + line.position, length, line.width);
   }
@@ -99,14 +99,24 @@ function drawWood(ctx, { points, angle }, look) {
 }
 
 /**
- * Repeating floor texture for the UVs of core/floors.js floorUv(). `draw` works in meters, on a
- * tile of `width` × `height`.
+ * Versailles panel parquet that repeats seamlessly, for the UVs of core/floors.js floorUv(). The
+ * caller disposes it.
+ * @returns {CanvasTexture}
  */
-function createFloorTexture(width, height, draw) {
+export function createVersaillesTexture() {
+  const { size, period, panels } = VERSAILLES_TILE;
+  const pieces = versaillesPieces();
   const canvas = createCanvas(FLOOR_CANVAS_SIZE, FLOOR_CANVAS_SIZE);
   const ctx = canvas.getContext("2d");
-  ctx.scale(FLOOR_CANVAS_SIZE / width, FLOOR_CANVAS_SIZE / height);
-  draw(ctx);
+  ctx.scale(FLOOR_CANVAS_SIZE / size, FLOOR_CANVAS_SIZE / size);
+  for (let row = 0; row < panels; row++) {
+    for (let column = 0; column < panels; column++) {
+      ctx.save();
+      ctx.translate(column * period, row * period);
+      for (const piece of pieces) drawWood(ctx, piece);
+      ctx.restore();
+    }
+  }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.wrapS = RepeatWrapping;
@@ -115,47 +125,6 @@ function createFloorTexture(width, height, draw) {
   texture.flipY = false;
   texture.anisotropy = MAX_ANISOTROPY;
   return texture;
-}
-
-/**
- * Versailles panel parquet that repeats seamlessly. The caller disposes it.
- * @returns {CanvasTexture}
- */
-export function createVersaillesTexture() {
-  const { size, period, panels } = VERSAILLES_TILE;
-  const pieces = versaillesPieces();
-  return createFloorTexture(size, size, (ctx) => {
-    for (let row = 0; row < panels; row++) {
-      for (let column = 0; column < panels; column++) {
-        ctx.save();
-        ctx.translate(column * period, row * period);
-        for (const piece of pieces) drawWood(ctx, piece, { color: oakColor() });
-        ctx.restore();
-      }
-    }
-  });
-}
-
-/**
- * Staggered oak planks that repeat seamlessly, running along u. The caller disposes it.
- * @returns {CanvasTexture}
- */
-export function createPlankTexture() {
-  const rowWidth = PLANK_TILE.width / PLANK_TILE.rows;
-  return createFloorTexture(PLANK_TILE.length, PLANK_TILE.width, (ctx) => {
-    for (const { row, start, length } of plankBoards()) {
-      const look = { color: oakColor(), grain: createGrain(rowWidth) };
-      const top = row * rowWidth;
-      const corners = (left) => [
-        { x: left, y: top }, { x: left + length, y: top },
-        { x: left + length, y: top + rowWidth }, { x: left, y: top + rowWidth },
-      ];
-      drawWood(ctx, { points: corners(start), angle: 0 }, look);
-      if (start + length > PLANK_TILE.length) {
-        drawWood(ctx, { points: corners(start - PLANK_TILE.length), angle: 0 }, look);
-      }
-    }
-  });
 }
 
 function fontOf({ weight, family }, size) {

@@ -1,11 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CEILING_HEIGHT, DOOR_WIDTH, DOORWAYS, ROOMS, wallFaces, WALL_THICKNESS } from "../scripts/gallery/core/floor-plan.js";
-import { furniturePlacements } from "../scripts/gallery/core/furniture.js";
 import { CASING_WIDTH, PROFILES } from "../scripts/gallery/core/millwork.js";
 import {
-  floorLayouts, floorUv, INSCRIPTION, inscriptionCapHeight, inscriptionLines, inscriptionRects,
-  PLANK_TILE, plankBoards, PLANKS, VERSAILLES, VERSAILLES_TILE, versaillesPieces,
+  floorUv, INSCRIPTION, inscriptionCapHeight, inscriptionLines, inscriptionRects, VERSAILLES_TILE, versaillesPieces,
 } from "../scripts/gallery/core/floors.js";
 
 const near = (actual, expected, message) =>
@@ -28,47 +26,17 @@ function contains(points, { x, y }) {
   });
 }
 
-test("large rooms get Versailles panels, small rooms planks", () => {
-  assert.deepEqual(floorLayouts().map(({ roomIndex }) => roomIndex), [0, 1, 2, 3, 4, 5]);
-  assert.deepEqual(
-    floorLayouts().map(({ pattern }) => pattern),
-    [PLANKS, VERSAILLES, PLANKS, VERSAILLES, PLANKS, VERSAILLES],
-  );
-  for (const { roomIndex } of furniturePlacements()) {
-    assert.equal(floorLayouts()[roomIndex].pattern, VERSAILLES, `furnished room ${roomIndex}`);
-  }
-});
-
-test("planks run along each room's longer side", () => {
-  for (const { roomIndex, pattern, axis } of floorLayouts()) {
-    const { minX, maxX, minZ, maxZ } = ROOMS[roomIndex];
-    if (pattern === PLANKS) assert.equal(axis, maxX - minX > maxZ - minZ ? "x" : "z", `room ${roomIndex}`);
-  }
-});
-
-test("plank UVs follow the board direction at true size", () => {
-  for (const layout of floorLayouts().filter(({ pattern }) => pattern === PLANKS)) {
-    const { x, z } = ROOMS[layout.roomIndex].center;
-    const from = floorUv(layout, x, z);
-    const along = layout.axis === "x" ? floorUv(layout, x + 1, z) : floorUv(layout, x, z + 1);
-    const across = layout.axis === "x" ? floorUv(layout, x, z + 1) : floorUv(layout, x + 1, z);
-    near(Math.abs(along.u - from.u), 1 / PLANK_TILE.length, "along");
-    near(along.v, from.v);
-    near(Math.abs(across.v - from.v), 1 / PLANK_TILE.width, "across");
-    near(across.u, from.u);
-  }
-});
-
-test("a Versailles panel is centred on each large room", () => {
+test("a Versailles panel is centred on every room, at true size", () => {
   const { period, panel, size } = VERSAILLES_TILE;
-  for (const layout of floorLayouts().filter(({ pattern }) => pattern === VERSAILLES)) {
-    const { x, z } = ROOMS[layout.roomIndex].center;
-    const { u, v } = floorUv(layout, x, z);
+  assert.equal(ROOMS.length, 6);
+  for (const room of ROOMS) {
+    const { x, z } = room.center;
+    const { u, v } = floorUv(room, x, z);
     for (const share of [u, v]) {
-      near(fraction((share * size) / period) * period, period - panel / 2, `room ${layout.roomIndex}`);
+      near(fraction((share * size) / period) * period, period - panel / 2, `room ${room.index}`);
     }
-    near(floorUv(layout, x + size, z).u - u, 1);
-    near(floorUv(layout, x, z + size).v - v, 1);
+    near(floorUv(room, x + size, z).u - u, 1);
+    near(floorUv(room, x, z + size).v - v, 1);
   }
 });
 
@@ -112,47 +80,6 @@ test("Versailles lattice is diagonal, woven and inside a straight frame", () => 
   assert.ok(isDiagonal(middle), "straps cross in the centre");
   const directions = new Set(diagonal.map(({ angle }) => Math.sign(Math.sin(2 * angle))));
   assert.equal(directions.size, 2);
-});
-
-/** Distance between two joints on a tile that repeats. */
-function wrapped(a, b) {
-  const distance = Math.abs(a - b) % PLANK_TILE.length;
-  return Math.min(distance, PLANK_TILE.length - distance);
-}
-
-const plankRows = () => {
-  const boards = plankBoards();
-  return Array.from({ length: PLANK_TILE.rows }, (_, row) => boards.filter((board) => board.row === row));
-};
-
-test("planks are about 14 cm wide, long, varied, and fill every row", () => {
-  near(PLANK_TILE.width / PLANK_TILE.rows, 0.14);
-  for (const row of plankRows()) {
-    near(sum(row.map(({ length }) => length)), PLANK_TILE.length, "row length");
-    row.forEach(({ start, length }, k) => {
-      assert.ok(start >= 0 && start < PLANK_TILE.length);
-      assert.ok(length >= 0.9 - 1e-9 && length <= 2.2 + 1e-9, `length ${length}`);
-      near(wrapped(start + length, row[(k + 1) % row.length].start), 0, "boards touch");
-    });
-  }
-  assert.ok(new Set(plankBoards().map(({ length }) => length.toFixed(2))).size > 30);
-});
-
-test("plank joints never line up on neighbouring rows, also across the tile edge", () => {
-  const rows = plankRows();
-  rows.forEach((row, k) => {
-    for (const [step, gap] of [[1, 0.3], [2, 0.15]]) {
-      for (const { start } of row) {
-        for (const other of rows[(k + step) % rows.length]) {
-          assert.ok(wrapped(start, other.start) >= gap - 1e-9, `rows ${k} and +${step}`);
-        }
-      }
-    }
-  });
-});
-
-test("the plank layout is the same on every call", () => {
-  assert.deepEqual(plankBoards(), plankBoards());
 });
 
 test("each doorway has an inscription on both faces naming the room it leads to", () => {

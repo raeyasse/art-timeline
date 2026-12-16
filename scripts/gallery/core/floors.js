@@ -1,15 +1,9 @@
-// Floor patterns and doorway inscriptions (SPEC-11, FR-31, FR-32): which room gets which floor, the
-// boards of the Versailles panels and the oak planks, and where the era names sit in the frieze.
+// Floor pattern and doorway inscriptions (SPEC-11, FR-31, FR-32): the boards of the Versailles
+// panels on every floor, and where the era names sit in the frieze.
 // Pure numbers in meters; shell/textures.js draws them and shell/rooms.js places them.
 
-import { DOORWAYS, ROOMS, WALL_THICKNESS } from "./floor-plan.js";
-import { furniturePlacements } from "./furniture.js";
+import { DOORWAYS, WALL_THICKNESS } from "./floor-plan.js";
 import { PROFILES } from "./millwork.js";
-
-/** Floor of the large, furnished rooms. */
-export const VERSAILLES = "versailles";
-/** Floor of the small rooms. */
-export const PLANKS = "planks";
 
 const PANEL_SIZE = 1.05;
 /** Width of the straight boards between panels. */
@@ -30,18 +24,6 @@ const MIN_PIECE_AREA = 1e-6;
 const MIN_EDGE = 1e-6;
 const DIAGONAL = Math.PI / 4;
 
-const PLANK_WIDTH = 0.14;
-const PLANK_ROWS = 24;
-const PLANK_TILE_LENGTH = 6.72;
-const PLANK_MIN_LENGTH = 0.9;
-const PLANK_MAX_LENGTH = 2.2;
-const PLANK_MIN_COUNT = 4;
-const PLANK_MAX_COUNT = 6;
-/** Smallest distance between joints one row apart and two rows apart. */
-const JOINT_GAPS = [0.3, 0.15];
-const PLANK_SEED = 1400;
-const MAX_ROW_ATTEMPTS = 200000;
-
 const LETTER_HEIGHT = 0.18;
 const YEARS_HEIGHT = 0.075;
 const LINE_GAP = 0.07;
@@ -55,52 +37,23 @@ export const VERSAILLES_TILE = Object.freeze({
   period: PANEL_PERIOD, panel: PANEL_SIZE, panels: PANELS_PER_TILE, size: PANELS_PER_TILE * PANEL_PERIOD,
 });
 
-/** One repeat of the plank texture: `length` along the boards, `width` across its `rows`. */
-export const PLANK_TILE = Object.freeze({
-  length: PLANK_TILE_LENGTH, width: PLANK_ROWS * PLANK_WIDTH, rows: PLANK_ROWS,
-});
-
 /** Size of an inscription's rectangle, and the widest its lettering may be. */
 export const INSCRIPTION = Object.freeze({ width: 3.5, height: 0.4375, textWidth: 3.4 });
 
 /** @typedef {{x:number, y:number}} Point2 */
 /** A flat piece of wood: a convex, counter-clockwise outline and the direction of its grain in radians. @typedef {{points:Point2[], angle:number}} FloorPiece */
-/** The floor of one room; `axis` is the room's longer side, which planks follow. @typedef {{roomIndex:number, pattern:"versailles"|"planks", axis:"x"|"z", center:{x:number, z:number}}} FloorLayout */
-
-const LARGE_ROOMS = new Set(furniturePlacements().map(({ roomIndex }) => roomIndex));
-
-const LAYOUTS = Object.freeze(ROOMS.map(({ index, center, minX, maxX, minZ, maxZ }) => Object.freeze({
-  roomIndex: index,
-  pattern: LARGE_ROOMS.has(index) ? VERSAILLES : PLANKS,
-  axis: maxX - minX > maxZ - minZ ? "x" : "z",
-  center,
-})));
 
 /**
- * The floor of every room, in room order. The rooms with a bench and rug get Versailles panels.
- * @returns {ReadonlyArray<Readonly<FloorLayout>>}
- */
-export function floorLayouts() {
-  return LAYOUTS;
-}
-
-/**
- * Texture coordinates of a floor point, so that a Versailles panel is centered on its room and
- * planks run along it. One unit is one texture tile.
- * @param {FloorLayout} layout The room's floor.
+ * Texture coordinates of a floor point, so that a Versailles panel is centered on its room. One
+ * unit is one texture tile.
+ * @param {import("./floor-plan.js").Room} room Entry of ROOMS.
  * @param {number} x World x in meters.
  * @param {number} z World z in meters.
  * @returns {{u:number, v:number}}
  */
-export function floorUv({ pattern, axis, center }, x, z) {
-  const dx = x - center.x;
-  const dz = z - center.z;
-  if (pattern === VERSAILLES) {
-    const { size } = VERSAILLES_TILE;
-    return { u: (dx + PANEL_CENTER) / size, v: (dz + PANEL_CENTER) / size };
-  }
-  const [along, across] = axis === "x" ? [dx, dz] : [dz, dx];
-  return { u: along / PLANK_TILE.length, v: across / PLANK_TILE.width };
+export function floorUv({ center }, x, z) {
+  const { size } = VERSAILLES_TILE;
+  return { u: (x - center.x + PANEL_CENTER) / size, v: (z - center.z + PANEL_CENTER) / size };
 }
 
 /** Corners of an axis-aligned rectangle, counter-clockwise. */
@@ -202,64 +155,6 @@ function straightPieces() {
 export function versaillesPieces() {
   return [...straightPieces(), ...strapPieces(), ...fillPieces()]
     .filter(({ points }) => polygonArea(points) > MIN_PIECE_AREA);
-}
-
-/** Repeatable random numbers from 0 up to 1 (mulberry32). */
-function seededRandom(seed) {
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
-    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 2 ** 32;
-  };
-}
-
-/** One random row of boards that fills the tile's length, or null if a board's length is off. */
-function randomRow(random) {
-  const count = PLANK_MIN_COUNT + Math.floor(random() * (PLANK_MAX_COUNT - PLANK_MIN_COUNT + 1));
-  const shares = Array.from({ length: count }, () => PLANK_MIN_LENGTH + random() * (PLANK_MAX_LENGTH - PLANK_MIN_LENGTH));
-  const scale = PLANK_TILE_LENGTH / shares.reduce((total, share) => total + share, 0);
-  const lengths = shares.map((share) => share * scale);
-  if (lengths.some((length) => length < PLANK_MIN_LENGTH || length > PLANK_MAX_LENGTH)) return null;
-  let start = random() * PLANK_TILE_LENGTH;
-  return lengths.map((length) => {
-    const board = { start, length };
-    start = (start + length) % PLANK_TILE_LENGTH;
-    return board;
-  });
-}
-
-/** True if no joint of two rows is closer than `gap`, measured around the repeating tile. */
-function jointsClear(rowA, rowB, gap) {
-  return rowA.every((a) => rowB.every((b) => {
-    const distance = Math.abs(a.start - b.start);
-    return Math.min(distance, PLANK_TILE_LENGTH - distance) >= gap;
-  }));
-}
-
-/** True if a row may be laid at index `k`, next to the rows already laid and across the tile edge. */
-function fitsNeighbours(rows, row, k) {
-  return JOINT_GAPS.every((gap, step) => [k - step - 1, k + step + 1]
-    .map((neighbour) => rows[(neighbour + PLANK_ROWS) % PLANK_ROWS])
-    .every((other) => !other || jointsClear(row, other, gap)));
-}
-
-/**
- * Oak boards of one plank tile: random lengths with staggered joints, the same on every call.
- * @returns {{row:number, start:number, length:number}[]} `start` is along the tile in meters; a
- *   board that crosses the tile's end continues at its beginning.
- * @throws {Error} If the constants leave no room for a staggered layout.
- */
-export function plankBoards() {
-  const random = seededRandom(PLANK_SEED);
-  const rows = [];
-  for (let attempt = 0; rows.length < PLANK_ROWS; attempt++) {
-    if (attempt === MAX_ROW_ATTEMPTS) throw new Error("No staggered plank layout found");
-    const row = randomRow(random);
-    if (row && fitsNeighbours(rows, row, rows.length)) rows.push(row);
-  }
-  return rows.flatMap((boards, row) => boards.map((board) => ({ row, ...board })));
 }
 
 /**
