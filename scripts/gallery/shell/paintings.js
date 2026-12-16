@@ -12,9 +12,8 @@ import {
 } from "three";
 import { fetchEraArtworks, iiifUrl } from "../core/aic-api.js";
 import { ERA_STYLES } from "../core/era-style.js";
-import { hangingSlots, ROOMS, slotCapacity } from "../core/floor-plan.js";
+import { fitInSlot, hangingSlots, ROOMS, slotCapacity } from "../core/floor-plan.js";
 import { needsMat, paintingLayout } from "../core/frame-profiles.js";
-import { pictureSize } from "../core/layout.js";
 import { createFrameShadows } from "./frame-shadows.js";
 import { PICTURE_Z, createFrames } from "./frames.js";
 
@@ -49,14 +48,13 @@ function createPlaceholderTexture() {
 }
 
 /**
- * Size a painting for an image shape (real scale from the artwork's dimensions, SPEC-09c), lay out
- * picture, mat and frame, hang it at its final height, place its shadow and publish the result.
+ * Size a painting for an image shape so it fills its slot (SPEC-09c), lay out picture, mat and
+ * frame, hang it at its final height, place its shadow and publish the result.
  * `painting.placement` is the final outer rect (see createPaintings); `painting.slot` follows the
  * hanging height so zooming aims at the picture's center.
  */
 function setPaintingSize(painting, aspect, shared) {
-  const { longSideCm, id } = painting.artwork;
-  const size = pictureSize({ aspect, slot: painting.baseSlot, longSideCm, id });
+  const size = fitInSlot(aspect, painting.baseSlot);
   const layout = paintingLayout({
     style: painting.style,
     hasMat: needsMat(painting.artwork.artworkType),
@@ -99,7 +97,7 @@ async function loadRoomPaintings({ scene, era, roomIndex, eraCache, shared, isDi
   await Promise.all(loads);
 }
 
-/** Frame + picture plane in the slot's shape, at the artwork's scale, with a neutral loading color. */
+/** Frame + picture plane at slot size with a neutral loading color. */
 function createPainting(slot, artwork, era, shared) {
   const group = new Group();
   group.position.set(slot.x, slot.y, slot.z);

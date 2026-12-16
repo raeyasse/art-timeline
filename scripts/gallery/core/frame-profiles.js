@@ -12,7 +12,7 @@ export const MIN_OUTER_BOTTOM = 1.0;
 /** Highest allowed outer frame edge (picture rail is 3.55 m, SPEC-08a). */
 export const MAX_OUTER_TOP = 3.45;
 /** Height available to a framed painting. */
-export const HANGING_BAND = MAX_OUTER_TOP - MIN_OUTER_BOTTOM;
+const HANGING_BAND = MAX_OUTER_TOP - MIN_OUTER_BOTTOM;
 
 const REFERENCE_SHORT_SIDE = 0.4;
 const REFERENCE_LONG_SIDE = 2.0;

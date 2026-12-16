@@ -17,7 +17,7 @@ import {
   sweepFrame,
 } from "../scripts/gallery/core/frame-profiles.js";
 import { FRAME_STYLES } from "../scripts/gallery/core/era-style.js";
-import { fitInSlot, pictureSize } from "../scripts/gallery/core/layout.js";
+import { fitInSlot } from "../scripts/gallery/core/layout.js";
 import { hangingSlots, ROOMS } from "../scripts/gallery/core/floor-plan.js";
 import { lightFan, outerRect } from "../scripts/gallery/core/picture-lights.js";
 
@@ -236,20 +236,20 @@ test("sweepFrame leaves out the back face", () => {
 
 // SPEC-09c: hanging band, outer width cap and drop shadow.
 
-/** Every style and mat, for very tall, very wide, tiny and huge works. */
-const REAL_LAYOUTS = FRAME_STYLES.flatMap((style) => [false, true].flatMap((hasMat) =>
-  [0.1, 0.4, 0.8, 1, 1.43, 2.5, 10].flatMap((aspect) => [5, 60, 200, 900, null].map((longSideCm) => {
-    const picture = pictureSize({ aspect, slot: SLOT, longSideCm, id: 3 });
+/** Every style and mat, for very tall to very wide images that fill their slot. */
+const SLOT_LAYOUTS = FRAME_STYLES.flatMap((style) => [false, true].flatMap((hasMat) =>
+  [0.1, 0.4, 0.8, 1, 1.43, 2.5, 10].map((aspect) => {
+    const picture = fitInSlot(aspect, SLOT);
     const layout = paintingLayout({
       style, hasMat, pictureWidth: picture.width, pictureHeight: picture.height, preferredY: SLOT_Y,
     });
-    return { aspect, layout, label: `${style} mat=${hasMat} aspect=${aspect} cm=${longSideCm}` };
-  }))));
+    return { aspect, layout, label: `${style} mat=${hasMat} aspect=${aspect}` };
+  })));
 
 test("frames hang between 1.0 m and 3.45 m", () => {
   assert.equal(MIN_OUTER_BOTTOM, 1.0);
   assert.equal(MAX_OUTER_TOP, 3.45);
-  for (const { aspect, layout, label } of REAL_LAYOUTS) {
+  for (const { aspect, layout, label } of SLOT_LAYOUTS) {
     assert.ok(layout.bottom >= MIN_OUTER_BOTTOM - EPS, `${label} bottom ${layout.bottom}`);
     assert.ok(layout.top <= MAX_OUTER_TOP + EPS, `${label} top ${layout.top}`);
     assert.ok(Math.abs(layout.pictureWidth / layout.pictureHeight / aspect - 1) < 1e-9, `${label} aspect`);
@@ -263,7 +263,7 @@ test("a small work stays centred at eye level", () => {
 
 test("no frame is wider than SPEC-08c allowed at the 2.0 m picture cap", () => {
   assert.ok(Math.abs(MAX_OUTER_WIDTH - (2 + 2 * (0.1 + 0.14 * 1.3))) < EPS);
-  for (const { layout, label } of REAL_LAYOUTS) {
+  for (const { layout, label } of SLOT_LAYOUTS) {
     assert.ok(layout.outerWidth <= MAX_OUTER_WIDTH + EPS, `${label} ${layout.outerWidth}`);
   }
   const widest = paintingLayout({ style: "gilt-ornate", hasMat: true, pictureWidth: 2, pictureHeight: 1.4, preferredY: SLOT_Y });
@@ -291,7 +291,7 @@ test("the shadow is slightly larger than the frame, dropped 2-3 cm, 0.01 m off t
   assert.ok(SHADOW.drop >= 0.02 && SHADOW.drop <= 0.03);
   assert.equal(SHADOW.wallOffset, 0.01);
   assert.equal(SHADOW.opacity, 0.25);
-  for (const { layout, label } of REAL_LAYOUTS) {
+  for (const { layout, label } of SLOT_LAYOUTS) {
     const rect = shadowRect(layout);
     assert.ok(rect.width > layout.outerWidth && rect.width < layout.outerWidth + 0.35, label);
     assert.ok(rect.height > layout.outerHeight && rect.height < layout.outerHeight + 0.35, label);
