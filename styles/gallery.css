@@ -106,7 +106,7 @@
   pointer-events: none;
 }
 
-/* SPEC-04b: Exit control (bottom-left, clear of the ?debug stats panel at top-left),
+/* SPEC-04b: Exit control (bottom-left, clear of the ?debug stats panel at bottom-right),
    per-room error chips with Retry, and the desktop-only notice card. */
 #gallery-root .gallery-exit,
 #gallery-root .gallery-retry,
@@ -194,4 +194,50 @@
 
 #gallery-root .gallery-resume-hint[hidden] {
   display: none;
+}
+
+/* SPEC-06: corner map (top-left). Semi-transparent, never intercepts the pointer. */
+#gallery-root .gallery-corner-map {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  padding: 6px;
+  border: 1px solid rgba(242, 236, 224, 0.2);
+  border-radius: 10px;
+  background: rgba(16, 16, 16, 0.55);
+  pointer-events: none;
+}
+
+#gallery-root .gallery-corner-map[hidden] {
+  display: none;
+}
+
+#gallery-root .gallery-corner-map svg {
+  display: block;
+}
+
+#gallery-root .gallery-map-room {
+  fill: rgba(242, 236, 224, 0.06);
+  stroke: rgba(242, 236, 224, 0.55);
+  stroke-width: 1;
+}
+
+#gallery-root .gallery-map-room.is-current {
+  fill: rgba(242, 236, 224, 0.35);
+  stroke: rgba(242, 236, 224, 0.95);
+}
+
+#gallery-root .gallery-map-door {
+  stroke: rgba(30, 30, 30, 0.9);
+  stroke-width: 2.5;
+}
+
+#gallery-root .gallery-map-dot {
+  fill: #f2ece0;
+  stroke: rgba(16, 16, 16, 0.8);
+  stroke-width: 1;
+}
+
+#gallery-root .gallery-map-arrow {
+  fill: #f2ece0;
 }

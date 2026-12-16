@@ -22,7 +22,8 @@ const COLLISION_RADIUS = VISITOR_RADIUS + COLLISION_PADDING;
  * @param {HTMLCanvasElement} canvas Renderer canvas (pointer lock target).
  * @param {Array<{start:{x:number,z:number}, end:{x:number,z:number}}>} walls Wall centerlines from collisionWalls().
  * @param {{onLockChange:(locked:boolean) => void}} callbacks Notified when the pointer locks or unlocks.
- * @returns {{requestLock:() => void, update:(dt:number) => void, dispose:() => void}}
+ * @returns {{requestLock:() => void, update:(dt:number) => void, getYaw:() => number, dispose:() => void}}
+ *   `getYaw` returns the camera's yaw in radians (0 faces −Z), unaffected by pitch.
  */
 export function createControls(camera, canvas, walls, { onLockChange }) {
   const controls = new PointerLockControls(camera, canvas);
@@ -67,6 +68,12 @@ export function createControls(camera, canvas, walls, { onLockChange }) {
     camera.position.z = resolved.z;
   }
 
+  /** Yaw in radians (0 faces −Z, positive turns left), read as Euler YXZ; reuses one Euler. */
+  function getYaw() {
+    view.setFromQuaternion(camera.quaternion, YAW_ORDER);
+    return view.y;
+  }
+
   function dispose() {
     controls.removeEventListener("lock", handleLock);
     controls.removeEventListener("unlock", handleUnlock);
@@ -76,5 +83,5 @@ export function createControls(camera, canvas, walls, { onLockChange }) {
     controls.dispose();
   }
 
-  return { requestLock, update, dispose };
+  return { requestLock, update, getYaw, dispose };
 }
