@@ -26,52 +26,6 @@
   pointer-events: none;
 }
 
-#gallery-root .gallery-start {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  display: grid;
-  gap: 14px;
-  max-width: min(520px, calc(100% - 48px));
-  padding: 32px 36px;
-  border: 1px solid rgba(242, 236, 224, 0.25);
-  border-radius: 6px;
-  background: rgba(16, 16, 16, 0.82);
-  color: inherit;
-  font: inherit;
-  text-align: center;
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-#gallery-root .gallery-start[hidden] {
-  display: none;
-}
-
-#gallery-root .gallery-start:focus-visible {
-  outline: 2px solid #f2ece0;
-  outline-offset: 4px;
-}
-
-#gallery-root .gallery-start-title {
-  font-family: 'Cormorant Garamond', serif;
-  font-size: 2.4rem;
-  font-weight: 300;
-}
-
-#gallery-root .gallery-start-hint {
-  font-size: 0.95rem;
-  line-height: 1.5;
-  color: #b9ae9a;
-}
-
-#gallery-root .gallery-start-action {
-  font-size: 0.85rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
 #gallery-root .gallery-chips {
   position: absolute;
   top: 16px;
@@ -177,18 +131,18 @@
   line-height: 1.5;
 }
 
-/* Small "Click to continue" hint under the crosshair after Esc (owner feedback on SPEC-03). */
+/* Faint hint under the crosshair: "Click to look around" / "Click to continue" (SPEC-12). */
 #gallery-root .gallery-resume-hint {
   position: absolute;
   top: calc(50% + 18px);
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: rgba(16, 16, 16, 0.72);
+  color: rgba(242, 236, 224, 0.75);
   font-size: 0.85rem;
   letter-spacing: 0.08em;
+  white-space: nowrap;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
   pointer-events: none;
 }
 
@@ -205,7 +159,8 @@
   border: 1px solid rgba(242, 236, 224, 0.2);
   border-radius: 10px;
   background: rgba(16, 16, 16, 0.55);
-  pointer-events: none;
+  /* Takes the click itself, so clicking the map never starts mouse-look (SPEC-12). */
+  pointer-events: auto;
 }
 
 #gallery-root .gallery-corner-map[hidden] {
@@ -255,4 +210,164 @@
   box-sizing: border-box;
   border: 1.5px solid rgba(242, 236, 224, 0.95);
   background: transparent;
+}
+
+/* SPEC-12: controls strip, top centre, on the same line and margin as the corner map and chips.
+   shell/hud.js sets data-layout (core/hud-layout.js) and .is-open. */
+#gallery-root .gallery-controls {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  width: max-content;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(16, 16, 16, 0.55);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+#gallery-root .gallery-controls.is-open {
+  padding-right: 16px;
+}
+
+#gallery-root .gallery-controls-toggle {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+#gallery-root .gallery-controls-toggle:hover {
+  background: rgba(242, 236, 224, 0.16);
+}
+
+#gallery-root .gallery-controls-toggle:focus-visible {
+  outline: 2px solid #f2ece0;
+  outline-offset: 2px;
+}
+
+#gallery-root .gallery-controls-list {
+  display: none;
+  align-items: center;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#gallery-root .gallery-controls.is-open .gallery-controls-list {
+  display: flex;
+  animation: gallery-controls-in 0.25s ease-out;
+}
+
+@keyframes gallery-controls-in {
+  from { opacity: 0; }
+}
+
+#gallery-root .gallery-controls-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+}
+
+#gallery-root .gallery-controls-word {
+  color: #d6ccba;
+}
+
+#gallery-root .gallery-keys {
+  display: flex;
+  gap: 2px;
+}
+
+#gallery-root .gallery-key {
+  min-width: 18px;
+  box-sizing: border-box;
+  padding: 0 4px;
+  border: 1px solid rgba(242, 236, 224, 0.5);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 0.7rem;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* W above A S D, as on a keyboard; kept low so the pill matches the chip's line. */
+#gallery-root .gallery-keys-wasd {
+  display: grid;
+  grid-template-columns: repeat(3, 16px);
+  gap: 1px;
+}
+
+#gallery-root .gallery-keys-wasd .gallery-key {
+  min-width: 0;
+  padding: 0;
+  font-size: 0.6rem;
+  line-height: 12px;
+}
+
+#gallery-root .gallery-keys-wasd .gallery-key:first-child {
+  grid-column: 2;
+}
+
+#gallery-root .gallery-keys-wasd .gallery-key:nth-child(2) {
+  grid-column: 1;
+}
+
+#gallery-root .gallery-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+#gallery-root .gallery-icon-fill {
+  fill: currentColor;
+}
+
+#gallery-root .gallery-visually-hidden,
+#gallery-root .gallery-controls[data-layout="icons"] .gallery-controls-word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Only the button fits on the top row: the open list drops below it as a narrow column. */
+#gallery-root .gallery-controls[data-layout="button"].is-open {
+  flex-direction: column;
+  gap: 8px;
+  padding: 3px 14px 12px;
+  border-radius: 16px;
+}
+
+#gallery-root .gallery-controls[data-layout="button"] .gallery-controls-list {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* Zoom and map view have their own controls. */
+#gallery-root.is-zoomed .gallery-controls,
+#gallery-root.is-map-view .gallery-controls {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #gallery-root .gallery-controls.is-open .gallery-controls-list {
+    animation: none;
+  }
 }
