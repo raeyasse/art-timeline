@@ -8,7 +8,7 @@ import { laylightRect, lightPool, outerRect, pictureLightParts } from "../script
 
 const EPSILON = 1e-9;
 const CHAIR_RAIL_TOP = Math.max(...PROFILES.chairRail.map(({ y }) => y));
-const PICTURE_RAIL_BOTTOM = Math.min(...PROFILES.pictureRail.map(({ y }) => y));
+const ARCHITRAVE_BOTTOM = Math.min(...PROFILES.architrave.map(({ y }) => y));
 const ALL_SLOTS = ROOMS.flatMap(({ index }) => hangingSlots(index).map((slot) => ({ slot, roomIndex: index })));
 /** Picture sizes from tiny to slot-filling, in both orientations. */
 const PICTURE_SIZES = [[2, 1.4], [2, 0.6], [1.0, 1.4], [0.4, 1.4], [0.4, 0.3]];
@@ -70,12 +70,12 @@ test("the bar is 60% of the painting width, parallel to the wall and centered on
   }
 });
 
-test("every fixture part sits above the frame and below the picture rail", () => {
+test("every fixture part sits above the frame and below the architrave", () => {
   for (const { slot } of ALL_SLOTS) {
     for (const rect of RECTS) {
       for (const part of pictureLightParts(slot, rect)) {
         assert.ok(part.center.y - halfHeight(part) > rect.centerY + rect.height / 2);
-        assert.ok(part.center.y + halfHeight(part) < PICTURE_RAIL_BOTTOM);
+        assert.ok(part.center.y + halfHeight(part) < ARCHITRAVE_BOTTOM);
       }
     }
   }
@@ -96,7 +96,7 @@ test("pools stay between the chair rail and the picture rail", () => {
       const { center, height } = lightPool(slot, rect);
       assert.ok(height > 0);
       assert.ok(center.y - height / 2 >= CHAIR_RAIL_TOP - EPSILON);
-      assert.ok(center.y + height / 2 <= PICTURE_RAIL_BOTTOM + EPSILON);
+      assert.ok(center.y + height / 2 <= ARCHITRAVE_BOTTOM + EPSILON);
     }
   }
 });

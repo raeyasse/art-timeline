@@ -18,8 +18,8 @@ const FAR = 100;
 const MAX_PIXEL_RATIO = 2;
 const EYE_HEIGHT = 1.6;
 const BACKGROUND_COLOR = 0x101010;
-/** Above 1 because ACES darkens dark tones; keeps the deep wall colours from turning black. */
-const EXPOSURE = 1.5;
+/** Low enough that the ivory trim isn't clipped to white (SPEC-09b). */
+const EXPOSURE = 1.1;
 const ENVIRONMENT_INTENSITY = 0.4;
 const ENVIRONMENT_BLUR = 0.04;
 

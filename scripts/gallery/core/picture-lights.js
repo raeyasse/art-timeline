@@ -28,7 +28,7 @@ const POOL_MAX_HALF_HEIGHT = 1.2;
 const POOL_MIN_HALF_HEIGHT = 0.8;
 const POOL_RAIL_CLEARANCE = 0.02;
 const POOL_BOTTOM_LIMIT = Math.max(...PROFILES.chairRail.map(({ y }) => y)) + POOL_RAIL_CLEARANCE;
-const POOL_TOP_LIMIT = Math.min(...PROFILES.pictureRail.map(({ y }) => y)) - POOL_RAIL_CLEARANCE;
+const POOL_TOP_LIMIT = Math.min(...PROFILES.architrave.map(({ y }) => y)) - POOL_RAIL_CLEARANCE;
 
 /** @typedef {{x:number, y:number, z:number}} Point */
 /** A painting's outer size (with mat and frame) and center height. @typedef {{centerY:number, width:number, height:number}} OuterRect */
