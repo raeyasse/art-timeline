@@ -19,7 +19,7 @@ import {
 import { FRAME_STYLES } from "../scripts/gallery/core/era-style.js";
 import { fitInSlot, pictureSize } from "../scripts/gallery/core/layout.js";
 import { hangingSlots, ROOMS } from "../scripts/gallery/core/floor-plan.js";
-import { lightPool, outerRect } from "../scripts/gallery/core/picture-lights.js";
+import { lightFan, outerRect } from "../scripts/gallery/core/picture-lights.js";
 
 const SLOT = { maxWidth: 2.0, maxHeight: 1.4 };
 const SLOT_Y = 1.6;
@@ -275,7 +275,7 @@ test("no frame is wider than SPEC-08c allowed at the 2.0 m picture cap", () => {
 test("neighbouring wall glows never overlap at the widest size", () => {
   const rect = outerRect({ centerY: SLOT_Y, outerWidth: MAX_OUTER_WIDTH, outerHeight: 1.5 });
   for (const { index } of ROOMS) {
-    const pools = hangingSlots(index).map((slot) => ({ slot, pool: lightPool(slot, rect) }));
+    const pools = hangingSlots(index).map((slot) => ({ slot, pool: lightFan(slot, rect) }));
     pools.forEach((a, i) => pools.slice(i + 1).forEach((b) => {
       if (a.slot.rotationY !== b.slot.rotationY) return;
       const out = { x: Math.sin(a.slot.rotationY), z: Math.cos(a.slot.rotationY) };
