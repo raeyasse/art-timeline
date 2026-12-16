@@ -6,7 +6,7 @@
 
 const START_TITLE = "Reverie";
 const START_ACTION = "Click to start";
-const CONTROLS_HINT = "Click to look around · WASD to move · Click a painting to inspect · Esc to release";
+const CONTROLS_HINT = "Click to look around · WASD to move · Click a painting to inspect · M for map · Esc to release";
 const LOADING_TEXT = "Loading artworks…";
 const RESUME_TEXT = "Click to continue";
 const EXIT_TEXT = "← Exit";
@@ -37,6 +37,7 @@ function createButton(className, text) {
  *   clicks the start card, `onExit` when they click "← Exit".
  * @returns {{setRoom:(index:number, roomCount:number, eraLabel:string) => void,
  *   setLoading:(loading:boolean) => void, setLocked:(locked:boolean) => void, showStartCard:() => void,
+ *   isStartCardShown:() => boolean,
  *   showRoomError:(index:number, eraLabel:string, onRetry:() => void) => void,
  *   clearRoomError:(index:number) => void, dispose:() => void}}
  */
@@ -98,6 +99,10 @@ export function createHud(container, crosshair, { onStart, onExit }) {
     render();
   }
 
+  function isStartCardShown() {
+    return !startCard.hidden;
+  }
+
   /** Show "Couldn't load <Era> paintings" with a Retry button for one room (FR-11). */
   function showRoomError(index, eraLabel, onRetry) {
     clearRoomError(index);
@@ -125,7 +130,7 @@ export function createHud(container, crosshair, { onStart, onExit }) {
     errorChips.clear();
   }
 
-  return { setRoom, setLoading, setLocked, showStartCard, showRoomError, clearRoomError, dispose };
+  return { setRoom, setLoading, setLocked, showStartCard, isStartCardShown, showRoomError, clearRoomError, dispose };
 }
 
 /**

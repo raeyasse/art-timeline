@@ -2,6 +2,7 @@
 // render loop (SPEC-02 behavior 9). Loaded by main.js with a dynamic import.
 // SPEC-04b: per-room API errors with Retry, and pause/resume for Exit and re-entry.
 // SPEC-05c: six-room floor plan and progressive loading (ADR-010).
+// SPEC-07: map view (M); walking, click-to-lock and room tracking pause while it is active.
 
 import { fetchEraArtworks } from "../core/aic-api.js";
 import { ERAS } from "../core/eras.js";
@@ -15,6 +16,7 @@ import { createControls } from "./controls.js";
 import { createHud } from "./hud.js";
 import { createCornerMap } from "./corner-map.js";
 import { createZoom } from "./zoom.js";
+import { createMapView } from "./map-view.js";
 
 const MS_PER_SECOND = 1000;
 const NO_ROOM = -1;
@@ -62,7 +64,7 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
     onLockChange: hud.setLocked,
   });
   view.renderer.domElement.addEventListener("click", () => {
-    if (!zoom.isActive()) controls.requestLock();
+    if (!zoom.isActive() && !mapView.isActive()) controls.requestLock();
   });
 
   let fetchingRooms = 0;
@@ -79,6 +81,18 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
   const canvas = view.renderer.domElement;
   const zoom = createZoom({
     root, camera: view.camera, canvas, paintings, detailCache, requestLock: controls.requestLock,
+  });
+  const mapView = createMapView({
+    root,
+    container: root.querySelector("#gallery-hud"),
+    camera: view.camera,
+    canvas,
+    eras: ERAS,
+    wallMeshes: rooms.wallMeshes,
+    setCeilingOpacity: rooms.setCeilingOpacity,
+    getCurrentRoom: () => currentRoom,
+    canOpen: () => running && !zoom.isActive() && !hud.isStartCardShown(),
+    onSelectRoom: requestRoomFirst,
   });
 
   /** Room index → ROOM_FETCHING | ROOM_LOADED | ROOM_FAILED; no entry while still queued. */
@@ -157,10 +171,11 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
   function renderFrame(time) {
     const dt = lastTime === null ? 0 : clampDt((time - lastTime) / MS_PER_SECOND);
     lastTime = time;
-    if (!zoom.isActive()) controls.update(dt);
+    if (!zoom.isActive() && !mapView.isActive()) controls.update(dt);
     zoom.update(dt);
-    trackRoom();
-    cornerMap.setHidden(zoom.isActive());
+    mapView.update(dt);
+    if (!mapView.isActive()) trackRoom();
+    cornerMap.setHidden(zoom.isActive() || mapView.isActive());
     cornerMap.update(view.camera.position.x, view.camera.position.z, controls.getYaw(), currentRoom);
     view.renderer.render(view.scene, view.camera);
     stats?.update();
@@ -179,6 +194,7 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
   }
 
   function handleExit() {
+    mapView.cancel();
     hud.showStartCard();
     pause();
     onExit();
