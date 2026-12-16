@@ -1,4 +1,4 @@
-/* Artwork info panel and zoom state (SPEC-03). Every selector is scoped under #gallery-root. */
+/* Reading card and zoom state (SPEC-03, SPEC-10). Every selector is scoped under #gallery-root. */
 
 /* While zooming or zoomed, the start card, resume hint and crosshair stay hidden; the
    HUD's unlocked state (resume hint) shows again once the camera is back. */
@@ -8,92 +8,161 @@
   display: none;
 }
 
-#gallery-root .info-panel {
+/* A wall label lifted off the wall. shell/info-panel.js sets its position, width, largest height
+   and the transform of the glide. */
+#gallery-root .label-card {
   position: absolute;
-  top: 16px;
-  right: 16px;
-  bottom: 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: min(360px, calc(100% - 32px));
-  padding: 28px 28px 24px;
-  overflow-y: auto;
-  border: 1px solid rgba(242, 236, 224, 0.25);
-  border-radius: 6px;
-  background: rgba(16, 16, 16, 0.92);
-  color: #f2ece0;
+  box-sizing: border-box;
+  border-radius: 2px;
+  background: #f6f1e6;
+  color: #2a2520;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.2);
+  transform-origin: 0 0;
 }
 
-#gallery-root .info-panel[hidden] {
+#gallery-root .label-card[hidden],
+#gallery-root .label-card [hidden] {
   display: none;
 }
 
-#gallery-root .info-panel-title {
+#gallery-root .label-card-text {
+  position: relative;
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: 0;
+  padding: 28px 28px 0;
+  overflow-y: auto;
+}
+
+#gallery-root .label-card-text,
+#gallery-root .label-card-back {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+#gallery-root .label-card.is-readable .label-card-text,
+#gallery-root .label-card.is-readable .label-card-back {
+  opacity: 1;
+}
+
+/* The same scribbles as the label on the wall, until the real text fades in. */
+#gallery-root .label-card-scribbles {
+  position: absolute;
+  inset: 14% 18% 10% 10%;
+  background:
+    linear-gradient(#6f675b, #6f675b) 0 0 / 47% 7%,
+    linear-gradient(#5c554a, #5c554a) 0 20% / 92% 10%,
+    linear-gradient(#a39b8d, #a39b8d) 0 43% / 33% 5%,
+    linear-gradient(#b0a899, #b0a899) 0 58% / 100% 5%,
+    linear-gradient(#b0a899, #b0a899) 0 72% / 72% 5%,
+    linear-gradient(#b8975a, #b8975a) 0 87% / 17% 2%,
+    linear-gradient(#b9b1a3, #b9b1a3) 0 100% / 56% 5%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+#gallery-root .label-card.is-readable .label-card-scribbles {
+  opacity: 0;
+}
+
+#gallery-root .label-card p {
   margin: 0;
-  font-family: 'Cormorant Garamond', serif;
-  font-size: 2rem;
-  font-weight: 400;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-
-#gallery-root .info-panel-artist,
-#gallery-root .info-panel-date {
-  margin: 0;
-  font-size: 1rem;
-  line-height: 1.4;
-}
-
-#gallery-root .info-panel-date {
-  color: #d6ccba;
-}
-
-#gallery-root .info-panel-details {
-  display: grid;
-  gap: 4px;
-  margin: 8px 0 0;
-}
-
-#gallery-root .info-panel-label {
-  font-size: 0.75rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #b9ae9a;
-}
-
-#gallery-root .info-panel-value {
-  margin: 0 0 10px;
   font-size: 0.95rem;
   line-height: 1.45;
+  color: #5f574c;
   overflow-wrap: anywhere;
 }
 
-#gallery-root .info-panel-credit {
-  margin: auto 0 0;
-  font-size: 0.85rem;
-  color: #b9ae9a;
+#gallery-root .label-card .label-card-artist {
+  font-size: 1.05rem;
+  font-weight: 500;
+  color: #2a2520;
 }
 
-#gallery-root .info-panel-back {
+#gallery-root .label-card-title {
+  margin: 14px 0 10px;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 2rem;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+
+/* Thin gold rule above the credit. */
+#gallery-root .label-card .label-card-credit {
+  margin-top: 18px;
+  font-size: 0.82rem;
+}
+
+#gallery-root .label-card-credit::before {
+  content: "";
+  display: block;
+  width: 48px;
+  height: 1px;
+  margin-bottom: 12px;
+  background: #b8975a;
+}
+
+/* Outside the scrolling text, so it is always in view. */
+#gallery-root .label-card-back {
+  flex: none;
   align-self: flex-start;
-  padding: 10px 22px;
-  border: 1px solid rgba(242, 236, 224, 0.6);
+  margin: 18px 28px 24px;
+  padding: 9px 20px;
+  border: 1px solid #7a6f60;
   border-radius: 999px;
   background: transparent;
   color: inherit;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   cursor: pointer;
 }
 
-#gallery-root .info-panel-back:hover {
-  background: rgba(242, 236, 224, 0.12);
+#gallery-root .label-card-back:hover {
+  background: rgba(42, 37, 32, 0.08);
 }
 
-#gallery-root .info-panel-back:focus-visible {
-  outline: 2px solid #f2ece0;
+#gallery-root .label-card-back:focus-visible {
+  outline: 2px solid #2a2520;
   outline-offset: 3px;
+}
+
+/* Below the painting the card is a low, wide strip with Back at its right end. */
+#gallery-root .label-card.is-below {
+  flex-direction: row;
+}
+
+#gallery-root .label-card.is-below .label-card-text {
+  flex: 1;
+  padding: 18px 0 18px 26px;
+}
+
+#gallery-root .label-card.is-below .label-card-title {
+  margin: 4px 0;
+  font-size: 1.6rem;
+}
+
+#gallery-root .label-card.is-below .label-card-credit {
+  margin-top: 10px;
+}
+
+#gallery-root .label-card.is-below .label-card-back {
+  align-self: flex-end;
+  margin: 18px 26px 18px 20px;
+}
+
+/* Read by screen readers only. */
+#gallery-root .label-card-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

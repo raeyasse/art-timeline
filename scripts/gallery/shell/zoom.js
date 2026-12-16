@@ -1,11 +1,14 @@
-// Click a painting to zoom in and read its info; Esc/Back returns (SPEC-03, FR-8, FR-9).
-// States: idle → zooming-in → zoomed → zooming-out → idle. Poses come from core/zoom-math.js.
+// Click a painting to zoom in and read its label; Esc/Back returns (SPEC-03, FR-8, FR-9).
+// The wall label lifts into a reading card beside the painting and glides back (SPEC-10, FR-30).
+// States: idle → zooming-in → zoomed → zooming-out → idle. Poses come from core/zoom-math.js,
+// the card's path from core/wall-labels.js.
 
 import {
   BoxGeometry, EdgesGeometry, LineBasicMaterial, LineSegments, Quaternion, Raycaster, Vector2, Vector3,
 } from "three";
 import { fetchArtworkDetail } from "../core/aic-api.js";
-import { fitDistance, lerpPose, zoomTarget } from "../core/zoom-math.js";
+import { cardFrame, labelCorners, liftProgress } from "../core/wall-labels.js";
+import { composeZoom, lerpPose, projectRect } from "../core/zoom-math.js";
 import { createInfoPanel } from "./info-panel.js";
 
 const PICK_DISTANCE = 12;
@@ -14,6 +17,7 @@ const OUTLINE_COLOR = 0xc8a96a;
 const OUTLINE_GROW = 1.01;
 const HOVER_CLASS = "is-painting-hover";
 const ZOOMED_CLASS = "is-zoomed";
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const ESCAPE_KEY = "Escape";
 const IDLE = "idle";
 const ZOOMING_IN = "zooming-in";
@@ -26,21 +30,22 @@ function toPoint(vector) {
 }
 
 /**
- * Zoom interaction: center-screen hover, click to zoom, info panel, Esc/Back to return.
+ * Zoom interaction: center-screen hover, click to zoom, reading card, Esc/Back to return.
  * Back re-locks the pointer (it is a user gesture) so walking resumes right after the tween;
  * Esc cannot re-lock (browsers refuse), so the visitor clicks the canvas to continue.
  * The caller must skip movement while isActive() is true.
  * @param {object} options
- * @param {HTMLElement} options.root The #gallery-root element (gets `is-zoomed`, holds the panel).
+ * @param {HTMLElement} options.root The #gallery-root element (gets `is-zoomed`, holds the card).
  * @param {import("three").PerspectiveCamera} options.camera Gallery camera.
  * @param {HTMLCanvasElement} options.canvas Renderer canvas (pointer-lock target).
  * @param {{getPickables:() => import("three").Mesh[], swapTexture:(painting:object) => void,
  *   restoreTexture:(painting:object) => void}} options.paintings Result of createPaintings().
+ * @param {ReturnType<typeof import("./wall-labels.js").createWallLabels>} options.wallLabels The wall labels.
  * @param {Map<number, Promise<object>>} options.detailCache Session cache for fetchArtworkDetail.
  * @param {() => void} options.requestLock Requests pointer lock; called from the Back click.
  * @returns {{update:(dt:number) => void, isActive:() => boolean, dispose:() => void}}
  */
-export function createZoom({ root, camera, canvas, paintings, detailCache, requestLock }) {
+export function createZoom({ root, camera, canvas, paintings, wallLabels, detailCache, requestLock }) {
   const raycaster = new Raycaster();
   raycaster.far = PICK_DISTANCE;
   const screenCenter = new Vector2(0, 0);
@@ -62,6 +67,15 @@ export function createZoom({ root, camera, canvas, paintings, detailCache, reque
   let tweenFrom = null;
   let tweenTo = null;
   let elapsed = 0;
+  /** Screen corners of the active wall label, or null while it has none. */
+  let corners = null;
+  /** True when the card only fades: reduced motion, or no label in view to lift from. */
+  let isFading = false;
+  let lift = 0;
+  let liftFrom = 0;
+  /** What the framing was composed for; it is composed again when any of these change. */
+  const viewport = { width: 0, height: 0 };
+  let framedPlacement = null;
 
   const isLocked = () => document.pointerLockElement === canvas;
 
@@ -107,6 +121,55 @@ export function createZoom({ root, camera, canvas, paintings, detailCache, reque
     camera.lookAt(lookTarget);
   }
 
+  /** Compose painting and card for the current window, and give the card its resting place. */
+  function composeFraming() {
+    viewport.width = window.innerWidth;
+    viewport.height = window.innerHeight;
+    framedPlacement = active.placement;
+    const { slot, placement } = active;
+    const framing = composeZoom({ slot, placement, fov: camera.fov, viewport });
+    panel.place(framing.card, framing.mode);
+    return framing.pose;
+  }
+
+  /** Keep the composition right when the window is resized or the painting gets its final size. */
+  function refreshFraming() {
+    const isCurrent = viewport.width === window.innerWidth && viewport.height === window.innerHeight
+      && framedPlacement === active.placement;
+    if (isCurrent || window.innerWidth === 0 || window.innerHeight === 0) return;
+    tweenTo = composeFraming();
+    if (state === ZOOMED) applyPose(tweenTo);
+  }
+
+  /** Decide how the card travels between the wall and its resting place, seen from the visitor's pose. */
+  function startLift() {
+    const rect = wallLabels.getRect(active);
+    corners = rect && labelCorners(rect);
+    isFading = window.matchMedia(REDUCED_MOTION_QUERY).matches
+      || !corners || projectRect(corners, savedPose, camera.fov, viewport) === null;
+    liftFrom = lift;
+  }
+
+  /** Draw the card at time share t of the glide to `target` (1 = at rest, 0 = on the wall). */
+  function moveCard(t, target) {
+    lift = liftProgress(t, liftFrom, target);
+    const label = isFading ? null : projectRect(corners, currentPose(), camera.fov, viewport);
+    panel.show(cardFrame({ label, rest: panel.getRest(), progress: lift, fade: isFading }));
+  }
+
+  /** Load the details once for both the card and the wall label. */
+  function loadText(painting) {
+    const { artwork } = painting;
+    const detail = Promise.resolve().then(() => fetchArtworkDetail(artwork.id, { cache: detailCache }));
+    const { title, artist, date } = artwork;
+    panel.open(artwork, detail);
+    wallLabels.setText(painting, { title, artist, date });
+    detail.then(
+      ({ medium, origin }) => wallLabels.setText(painting, { title, artist, date, medium, origin }),
+      () => {},
+    );
+  }
+
   function zoomIn(painting) {
     setHovered(null);
     active = painting;
@@ -114,18 +177,21 @@ export function createZoom({ root, camera, canvas, paintings, detailCache, reque
     savedQuaternion.copy(camera.quaternion);
     root.classList.add(ZOOMED_CLASS);
     document.exitPointerLock();
-    startTween(ZOOMING_IN, zoomTarget(painting.slot, fitDistance(painting.placement, camera.fov, camera.aspect)));
-    const { artwork } = painting;
-    panel.open(artwork, () => fetchArtworkDetail(artwork.id, { cache: detailCache }));
+    wallLabels.lift(painting);
+    loadText(painting);
+    startTween(ZOOMING_IN, composeFraming());
+    lift = 0;
+    startLift();
+    moveCard(0, 1);
     paintings.swapTexture(painting);
   }
 
-  /** Close the panel and tween back to the saved pose (Esc or Back). */
+  /** Send the card back to the wall and tween back to the saved pose (Esc or Back). */
   function zoomOut() {
     if (state !== ZOOMING_IN && state !== ZOOMED) return;
-    panel.close();
+    panel.startClose();
+    startLift();
     paintings.restoreTexture(active);
-    active = null;
     startTween(ZOOMING_OUT, savedPose);
   }
 
@@ -139,6 +205,10 @@ export function createZoom({ root, camera, canvas, paintings, detailCache, reque
   function finishZoomOut() {
     camera.position.set(savedPose.position.x, savedPose.position.y, savedPose.position.z);
     camera.quaternion.copy(savedQuaternion);
+    panel.close();
+    wallLabels.land();
+    active = null;
+    corners = null;
     savedPose = null;
     state = IDLE;
     root.classList.remove(ZOOMED_CLASS);
@@ -152,7 +222,11 @@ export function createZoom({ root, camera, canvas, paintings, detailCache, reque
       return;
     }
     applyPose(lerpPose(tweenFrom, tweenTo, t));
-    if (t >= 1) state = ZOOMED;
+    moveCard(t, state === ZOOMING_IN ? 1 : 0);
+    if (t >= 1) {
+      state = ZOOMED;
+      panel.settle();
+    }
   }
 
   const handleClick = () => {
@@ -172,6 +246,7 @@ export function createZoom({ root, camera, canvas, paintings, detailCache, reque
    * @param {number} dt Seconds since the last frame (already clamped).
    */
   function update(dt) {
+    if (state === ZOOMING_IN || state === ZOOMED) refreshFraming();
     if (state === ZOOMING_IN || state === ZOOMING_OUT) {
       stepTween(dt);
       return;
