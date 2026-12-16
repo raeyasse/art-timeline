@@ -10,7 +10,7 @@ import {
   WebGLRenderer,
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { createPictureLights, createRoomLights, fillAllSlots } from "./lighting.js";
+import { createPictureLights, createRoomLights } from "./lighting.js";
 
 const FOV = 70;
 const NEAR = 0.1;
@@ -45,7 +45,9 @@ function createEnvironment(renderer) {
  * @param {HTMLElement} container Element that receives the canvas.
  * @param {ReadonlyArray<{center:{x:number,z:number}}>} rooms ROOMS; each gets a laylight.
  * @param {{x:number,z:number,yaw:number}} start Where the visitor starts, from spawnPoint().
- * @returns {{renderer:WebGLRenderer, scene:Scene, camera:PerspectiveCamera, eyeHeight:number, dispose:() => void}}
+ * @returns {{renderer:WebGLRenderer, scene:Scene, camera:PerspectiveCamera, eyeHeight:number,
+ *   pictureLights:ReturnType<typeof createPictureLights>, dispose:() => void}}
+ *   `pictureLights` starts empty; add() each painting once its size is final.
  */
 export function createScene(container, rooms, start) {
   const renderer = new WebGLRenderer({ antialias: true });
@@ -68,7 +70,6 @@ export function createScene(container, rooms, start) {
   const soft = new URLSearchParams(window.location.search).get(LIGHTS_PARAM) === SOFT_LIGHTS;
   const roomLights = createRoomLights(scene, rooms, { soft });
   const pictureLights = createPictureLights(scene);
-  fillAllSlots(pictureLights);
 
   function handleResize() {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -86,5 +87,5 @@ export function createScene(container, rooms, start) {
     renderer.domElement.remove();
   }
 
-  return { renderer, scene, camera, eyeHeight: EYE_HEIGHT, dispose };
+  return { renderer, scene, camera, eyeHeight: EYE_HEIGHT, pictureLights, dispose };
 }

@@ -23,8 +23,8 @@ import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUnifo
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ERAS } from "../core/eras.js";
 import { ERA_STYLES } from "../core/era-style.js";
-import { CEILING_HEIGHT, hangingSlots, ROOMS, slotCapacity } from "../core/floor-plan.js";
-import { laylightRect, lightPool, maxRect, pictureLightParts } from "../core/picture-lights.js";
+import { CEILING_HEIGHT, roomIndexAt, ROOMS, slotCapacity } from "../core/floor-plan.js";
+import { laylightRect, lightPool, outerRect, pictureLightParts } from "../core/picture-lights.js";
 
 const LIGHT_COLOR = 0xfff1dc;
 const FILL_SKY_COLOR = 0xfff4e4;
@@ -193,9 +193,9 @@ function createEmptyInstances(geometry, material, capacity) {
 /**
  * Picture lights and wall glows, in one draw call each. Starts empty; call add() per painting.
  * @param {import("three").Scene} scene Target scene.
- * @returns {{add:(roomIndex:number, slot:import("../core/floor-plan.js").Slot,
- *   rect:import("../core/picture-lights.js").OuterRect) => void, dispose:() => void}}
- *   `add` hangs a light above a painting with that outer rect; at most one per slot.
+ * @returns {{add:(painting:{slot:import("../core/floor-plan.js").Slot,
+ *   placement:import("../core/frame-profiles.js").PaintingLayout}) => void, dispose:() => void}}
+ *   `add` hangs a light above a painting; call it once, when the painting's size is final.
  */
 export function createPictureLights(scene) {
   const capacity = ROOMS.reduce((sum, { index }) => sum + slotCapacity(index), 0);
@@ -220,14 +220,15 @@ export function createPictureLights(scene) {
   );
   scene.add(fixtures, pools);
 
-  function add(roomIndex, slot, rect) {
+  function add({ slot, placement }) {
     if (pools.count >= capacity) return;
+    const rect = outerRect(placement);
     for (const part of pictureLightParts(slot, rect)) {
       fixtures.setMatrixAt(fixtures.count, cylinderMatrix(part));
       fixtures.count += 1;
     }
     pools.setMatrixAt(pools.count, poolMatrix(lightPool(slot, rect), slot.rotationY));
-    pools.setColorAt(pools.count, poolColors[roomIndex]);
+    pools.setColorAt(pools.count, poolColors[roomIndexAt(slot.x, slot.z)]);
     pools.count += 1;
     fixtures.instanceMatrix.needsUpdate = true;
     pools.instanceMatrix.needsUpdate = true;
@@ -245,15 +246,4 @@ export function createPictureLights(scene) {
   }
 
   return { add, dispose };
-}
-
-/**
- * Hang a picture light over every slot at the slot's full size.
- * @param {ReturnType<typeof createPictureLights>} pictureLights Receives one light per slot.
- * @returns {void}
- */
-export function fillAllSlots(pictureLights) {
-  for (const { index } of ROOMS) {
-    for (const slot of hangingSlots(index)) pictureLights.add(index, slot, maxRect(slot));
-  }
 }

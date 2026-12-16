@@ -62,12 +62,12 @@ export function laylightRect({ center, minX, maxX, minZ, maxZ }) {
 }
 
 /**
- * The outer rect of a painting that fills its slot.
- * @param {import("./floor-plan.js").Slot} slot Painting slot.
+ * The outer rect of a hung painting.
+ * @param {import("./frame-profiles.js").PaintingLayout} placement The painting's final layout.
  * @returns {OuterRect}
  */
-export function maxRect(slot) {
-  return { centerY: slot.y, width: slot.maxWidth, height: slot.maxHeight };
+export function outerRect({ centerY, outerWidth, outerHeight }) {
+  return { centerY, width: outerWidth, height: outerHeight };
 }
 
 /**
