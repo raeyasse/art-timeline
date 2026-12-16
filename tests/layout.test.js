@@ -41,17 +41,20 @@ const longSide = ({ width, height }) => Math.max(width, height);
 const sized = (aspect, longSideCm, id = 1) => pictureSize({ aspect, slot: SLOT, longSideCm, id });
 const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < EPS, `${label}: ${actual} ≠ ${expected}`);
 
-test("centimetres become metres 1:1 on the image's longer side", () => {
-  near(sized(0.8, 64).height, 0.64, "portrait height");
-  near(sized(0.8, 64).width, 0.512, "portrait width");
-  near(sized(1.25, 150).width, 1.5, "landscape width");
-  near(sized(1.25, 150).height, 1.2, "landscape height");
-  near(sized(0.5, 180).height, 1.8, "may be taller than the slot");
+test("works hang at 1.6 times their real size, on the image's longer side", () => {
+  near(sized(50 / 64, 64).height, 1.024, "64 x 50 cm portrait height");
+  near(sized(50 / 64, 64).width, 0.8, "64 x 50 cm portrait width");
+  near(sized(64 / 50, 64).width, 1.024, "64 x 50 cm landscape width");
+  near(sized(1.25, 100).width, 1.6, "landscape width");
+  near(sized(1.25, 100).height, 1.28, "landscape height");
+  near(sized(0.5, 110).height, 1.76, "may be taller than the slot");
 });
 
-test("small works are enlarged to a 0.45 m longest side", () => {
-  near(longSide(sized(0.6, 17)), 0.45, "tiny portrait");
-  near(longSide(sized(1.5, 3)), 0.45, "tiny landscape");
+test("small works are enlarged to a 0.9 m longest side", () => {
+  near(longSide(sized(0.6, 17)), 0.9, "tiny portrait");
+  near(longSide(sized(1.5, 3)), 0.9, "tiny landscape");
+  near(longSide(sized(0.6, 56)), 0.9, "just under the limit");
+  near(longSide(sized(0.6, 57)), 0.912, "just over the limit");
 });
 
 test("large works are capped at 2.0 m wide and the hanging band high", () => {
