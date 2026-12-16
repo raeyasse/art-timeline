@@ -3,6 +3,7 @@
 // SPEC-04b: per-room API errors with Retry, and pause/resume for Exit and re-entry.
 // SPEC-05c: six-room floor plan and progressive loading (ADR-010).
 // SPEC-07: map view (M); walking, click-to-lock and room tracking pause while it is active.
+// SPEC-08b: each painting gets its picture light once its final size is known.
 
 import { fetchEraArtworks } from "../core/aic-api.js";
 import { ERAS } from "../core/eras.js";
@@ -73,6 +74,7 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
   const paintings = createPaintings(view.scene, ERAS, {
     eraCache,
     pickBlockers: rooms.wallMeshes,
+    onSized: view.pictureLights.add,
     onLoadingChange: (loadingRooms) => {
       paintingRoomsLoading = loadingRooms;
       updateLoading();
