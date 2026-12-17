@@ -5,7 +5,8 @@ import { FRAME_STYLES } from "../scripts/gallery/core/era-style.js";
 import { MAX_OUTER_TOP, MIN_OUTER_BOTTOM, paintingLayout } from "../scripts/gallery/core/frame-profiles.js";
 import { PROFILES } from "../scripts/gallery/core/millwork.js";
 import {
-  canvasWash, FAN_PEAK, fanStrength, laylightRect, lightFan, outerRect, pictureLightParts, WASH_PEAK, washStrength,
+  canvasWash, CATCH_PEAK, catchStrength, FAN_PEAK, fanStrength, frameCatch, laylightRect, lightFan, lightStrip, outerRect,
+  pictureLightParts, WASH_PEAK, washStrength,
 } from "../scripts/gallery/core/picture-lights.js";
 
 const EPSILON = 1e-9;
@@ -20,7 +21,7 @@ const PLACEMENTS = FRAME_STYLES.flatMap((style) => [true, false].flatMap((hasMat
 /** Outer rects of real painting layouts, plus one that fills the whole band a frame may use. */
 const RECTS = [
   ...PLACEMENTS.map(outerRect),
-  { centerY: (MAX_OUTER_TOP + MIN_OUTER_BOTTOM) / 2, width: 2.3, height: MAX_OUTER_TOP - MIN_OUTER_BOTTOM, depth: 0.09 },
+  { centerY: (MAX_OUTER_TOP + MIN_OUTER_BOTTOM) / 2, width: 2.3, height: MAX_OUTER_TOP - MIN_OUTER_BOTTOM, depth: 0.09, frameWidth: 0.18 },
 ];
 const WIDEST = Math.max(...RECTS.map(({ width }) => width));
 
@@ -59,6 +60,7 @@ test("outerRect takes the outer size and center height of a painting's placement
   near(rect.centerY + rect.height / 2, placement.top, "top edge");
   near(rect.centerY - rect.height / 2, placement.bottom, "bottom edge");
   near(rect.depth, placement.depth, "depth");
+  near(rect.frameWidth, placement.frameWidth, "frame width");
 });
 
 test("the bar is 60% of the painting width, parallel to the wall and centered on the painting", () => {
@@ -142,15 +144,49 @@ test("the wash covers only the top third of the frame, in front of it and behind
   }
 });
 
-test("the light is faint: fan 12-15%, wash at most 10%", () => {
-  assert.ok(FAN_PEAK >= 0.12 && FAN_PEAK <= 0.15);
+test("the wall glow is clearly lit at about 22%, and the wash on the art stays at most 10%", () => {
+  assert.ok(FAN_PEAK >= 0.2 && FAN_PEAK <= 0.24);
   assert.ok(WASH_PEAK > 0 && WASH_PEAK <= 0.1);
+  assert.ok(CATCH_PEAK > FAN_PEAK && CATCH_PEAK <= 0.5);
+});
+
+test("the glowing strip is set into the underside of the bar and shows below it", () => {
+  for (const { slot } of ALL_SLOTS) {
+    for (const rect of RECTS) {
+      const [bar] = pictureLightParts(slot, rect);
+      const { center, width, height, depth } = lightStrip(slot, rect);
+      near(center.x, bar.center.x);
+      near(center.z, bar.center.z);
+      assert.ok(width < bar.length && width > 0.85 * bar.length, "brass shows at both ends");
+      const drop = bar.center.y - center.y;
+      assert.ok(Math.hypot(depth / 2, drop - height / 2) < bar.radius, "upper edges are inside the bar");
+      assert.ok(depth / 2 < bar.radius);
+      const shown = drop + height / 2 - bar.radius;
+      assert.ok(shown > 0.004 && shown < 0.012, `shows ${shown}`);
+      assert.ok(center.y - height / 2 > rect.centerY + rect.height / 2, "above the frame");
+    }
+  }
+});
+
+test("the catch lies on the frame's top molding only, never on the mat or the artwork", () => {
+  const [{ slot, roomIndex }] = ALL_SLOTS;
+  for (const placement of PLACEMENTS) {
+    const rect = outerRect(placement);
+    const { center, width, height } = frameCatch(slot, rect);
+    near(center.y + height / 2, placement.top, "catch top");
+    near(center.y - height / 2, placement.centerY + placement.pictureHeight / 2 + placement.matBorder, "catch bottom");
+    near(width, placement.outerWidth, "catch width");
+    const distance = wallDistance(center, slot, roomIndex);
+    const [bar] = pictureLightParts(slot, rect);
+    assert.ok(distance > wallDistance(slot, slot, roomIndex) + rect.depth);
+    assert.ok(distance < wallDistance(bar.center, slot, roomIndex) - bar.radius);
+  }
 });
 
 const GRID = Array.from({ length: 101 }, (_, k) => k / 100);
 
-test("fan and wash strengths stay within 0 to 1 and vanish on every edge", () => {
-  for (const strength of [fanStrength, washStrength]) {
+test("fan, wash and catch strengths stay within 0 to 1 and vanish on every edge", () => {
+  for (const strength of [fanStrength, washStrength, catchStrength]) {
     const values = GRID.flatMap((down) => GRID.map((t) => strength(2 * t - 1, down)));
     assert.ok(values.every((value) => value >= 0 && value <= 1));
     assert.ok(Math.max(...values) > 0.95);
