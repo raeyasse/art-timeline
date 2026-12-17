@@ -1,11 +1,9 @@
-// HTML overlay: controls bar, "Click to continue" hint, room chip, loading chip, crosshair
+// HTML overlay: contextual hints and the controls list (H), "Click to continue" hint, room chip, loading chip, crosshair
 // (SPEC-02 behavior 8, SPEC-12), plus the Exit control, per-room error chips with Retry and the
 // desktop-only notice (SPEC-04b). All text is set with textContent only.
 
-import {
-  initialEntry, initialStrip, nextEntry, nextStrip, shouldTuck, stripLayout,
-  TUCK_DELAY_MS,
-} from "../core/hud-layout.js";
+import { initialEntry, nextEntry } from "../core/hud-layout.js";
+import { HINTS, HINT_SHOW_MS, initialHints, nextHints } from "../core/hints.js";
 import {
   SOUND_CHANGE_EVENT, SOUND_KEY, SOUND_TOGGLE_EVENT, isSoundOn, soundLabel,
 } from "../core/sound.js";
@@ -19,14 +17,14 @@ const BACK_TEXT = "Back";
 const CONTROLS_LABEL = "Controls";
 const TOGGLE_KEY = "h";
 const VISIBLE_CLASS = "is-visible";
-/** The bar is hidden in these views (see styles/gallery.css), so keys do nothing to it there. */
+/** Hints and the controls list are hidden in these views (see styles/gallery.css), so H does nothing there. */
 const HIDING_CLASSES = ["is-zoomed", "is-map-view"];
 const MOVEMENT_CODES = new Set([
   "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
 ]);
-/** The bar's items, in order. */
+/** The full controls list (H), in order. */
 const CONTROLS = [
-  { key: "WASD", word: "move", modifier: "wasd" },
+  { key: "WASD", word: "move" },
   { key: "M", word: "map" },
   { key: "ESC", word: "release" },
   { key: "H", word: "hide" },
@@ -49,84 +47,80 @@ function createButton(className, text) {
   return button;
 }
 
-/** One item of the bar: a gold key and its word. */
-function createControlItem({ key, word, modifier }) {
+/** One item of the controls list: a gold key and its word. */
+function createControlItem({ key, word }) {
   const item = createElement("li", "gallery-controls-item");
-  const keyClass = modifier ? `gallery-key gallery-key-${modifier}` : "gallery-key";
-  item.append(createElement("kbd", keyClass, key), createElement("span", "gallery-controls-word", word));
+  item.append(createElement("kbd", "gallery-key", key), createElement("span", "gallery-controls-word", word));
   return item;
 }
 
-/**
- * The controls bar (SPEC-12), centred just under the crosshair: up on arrival, faded out after the
- * first move or TUCK_DELAY_MS, then shown and hidden by H only. Drops its words, then stacks, on
- * narrow windows.
- * @param {HTMLElement} container HUD container.
- * @returns {{arrive:() => void, moved:() => void, toggle:() => void, dispose:() => void}}
- */
-function createControlsBar(container) {
-  const bar = createElement("section", "gallery-controls");
-  bar.setAttribute("aria-label", CONTROLS_LABEL);
-  const list = createElement("ul", "gallery-controls-list");
-  list.append(...CONTROLS.map(createControlItem));
-  bar.append(list);
-  container.append(bar);
+const HOVER_CLASS = "is-painting-hover";
+const ZOOMED_CLASS = "is-zoomed";
+const MAP_VIEW_CLASS = "is-map-view";
 
-  let state = initialStrip();
-  let tuckTimer = null;
+/**
+ * Contextual hints (owner revision of SPEC-12, core/hints.js): one short boxless line near the
+ * bottom at the moment it helps, each once per visit; and the full controls list, shown with H.
+ * Painting-in-sight, zoom and map view are read from #gallery-root's classes (zoom.js, map-view.js).
+ * @param {HTMLElement} container HUD container.
+ * @param {HTMLElement} root #gallery-root.
+ * @returns {{arrive:() => void, moved:() => void, roomChanged:() => void, toggleList:() => void,
+ *   dispose:() => void}}
+ */
+function createHints(container, root) {
+  const hint = createElement("p", "gallery-hint");
+  hint.setAttribute("role", "status");
+  const hintKey = createElement("kbd", "gallery-key");
+  const hintText = createElement("span", "gallery-hint-text");
+  hint.append(hintKey, hintText);
+
+  const list = createElement("section", "gallery-controls");
+  list.setAttribute("aria-label", CONTROLS_LABEL);
+  const items = createElement("ul", "gallery-controls-list");
+  items.append(...CONTROLS.map(createControlItem));
+  list.append(items);
+  container.append(hint, list);
+
+  let state = initialHints();
+  let timer = null;
 
   function send(event) {
-    state = nextStrip(state, event);
-    bar.classList.toggle(VISIBLE_CLASS, state.visible);
+    const before = state.current;
+    state = nextHints(state, event);
+    if (state.current === before) return;
+    clearTimeout(timer);
+    if (state.current) {
+      const { key, text } = HINTS[state.current];
+      hintKey.textContent = key;
+      hintText.textContent = text;
+      timer = setTimeout(() => send("expire"), HINT_SHOW_MS);
+    }
+    hint.classList.toggle(VISIBLE_CLASS, state.current !== null);
   }
 
-  /** Width of the bar in one layout. */
-  function widthAs(layout) {
-    bar.dataset.layout = layout;
-    return bar.offsetWidth;
-  }
+  // The first painting in sight, the first zoom and the first map view, from root's classes.
+  const observer = new MutationObserver(() => {
+    if (root.classList.contains(HOVER_CLASS)) send("paintingInSight");
+    if (root.classList.contains(ZOOMED_CLASS)) send("zoomed");
+    if (root.classList.contains(MAP_VIEW_CLASS)) send("mapOpened");
+  });
+  observer.observe(root, { attributes: true, attributeFilter: ["class"] });
 
-  /** Pick the layout that fits; keeps the current one while the bar is not displayed. */
-  function fit() {
-    const previous = bar.dataset.layout;
-    const fullWidth = widthAs("full");
-    const keysWidth = widthAs("keys");
-    bar.dataset.layout = fullWidth === 0 ? previous : stripLayout({
-      windowWidth: container.clientWidth,
-      fullWidth,
-      keysWidth,
-    });
-  }
+  const toggleList = () => list.classList.toggle(VISIBLE_CLASS);
 
-  function tuck(progress) {
-    if (shouldTuck(progress)) send("tuck");
-  }
-
-  /** Show the bar and start its countdown (entry and re-entry). */
   function arrive() {
-    clearTimeout(tuckTimer);
+    list.classList.remove(VISIBLE_CLASS);
     send("arrive");
-    tuckTimer = setTimeout(() => tuck({ moved: false, elapsedMs: TUCK_DELAY_MS }), TUCK_DELAY_MS);
   }
-
-  const moved = () => tuck({ moved: true, elapsedMs: 0 });
-  const toggle = () => send("toggle");
-
-  window.addEventListener("resize", fit);
-  // Observing the container also gives the first fit once it is laid out.
-  const observer = new ResizeObserver(fit);
-  observer.observe(container);
-  document.fonts?.ready.then(fit);
-  bar.dataset.layout = "full";
 
   function dispose() {
-    clearTimeout(tuckTimer);
+    clearTimeout(timer);
     observer.disconnect();
-    window.removeEventListener("resize", fit);
-    bar.remove();
+    hint.remove();
+    list.remove();
   }
 
-  return { arrive, moved, toggle, dispose };
+  return { arrive, moved: () => send("moved"), roomChanged: () => send("roomChanged"), toggleList, dispose };
 }
 
 /**
@@ -159,8 +153,10 @@ export function createHud(container, crosshair, { onExit }) {
   resumeHint.hidden = true;
   container.append(resumeHint, exitButton, soundButton, chips);
   crosshair.hidden = true;
-  const controlsBar = createControlsBar(container);
   const root = container.closest("#gallery-root");
+  const hints = createHints(container, root);
+  /** The room the visitor arrived in; reaching another one brings up the map hint. */
+  let arrivalRoom = null;
 
   let entry = initialEntry();
   let locked = false;
@@ -186,6 +182,8 @@ export function createHud(container, crosshair, { onExit }) {
   /** Show "Room n of N — Era" for the room the visitor is in. */
   function setRoom(index, roomCount, eraLabel) {
     roomChip.textContent = `Room ${index + 1} of ${roomCount} — ${eraLabel}`;
+    if (arrivalRoom === null) arrivalRoom = index;
+    else if (index !== arrivalRoom) hints.roomChanged();
   }
 
   function setLoading(loading) {
@@ -204,10 +202,10 @@ export function createHud(container, crosshair, { onExit }) {
     send(locked ? "lock" : "unlock");
   }
 
-  /** Entry and re-entry: the controls bar, and no hint. */
+  /** Entry and re-entry: the walking hint (first time only), and no "Click to continue". */
   function arrive() {
     send("arrive");
-    controlsBar.arrive();
+    hints.arrive();
   }
 
   /** The visitor left the map view: no hint, even though the lock may still be off. */
@@ -217,8 +215,8 @@ export function createHud(container, crosshair, { onExit }) {
     if (event.ctrlKey || event.metaKey || event.altKey || root.hidden) return;
     if (!event.repeat && event.key.toLowerCase() === SOUND_KEY) requestSoundToggle();
     if (HIDING_CLASSES.some((name) => root.classList.contains(name))) return;
-    if (entry.walking && MOVEMENT_CODES.has(event.code)) controlsBar.moved();
-    if (!event.repeat && event.key.toLowerCase() === TOGGLE_KEY) controlsBar.toggle();
+    if (entry.walking && MOVEMENT_CODES.has(event.code)) hints.moved();
+    if (!event.repeat && event.key.toLowerCase() === TOGGLE_KEY) hints.toggleList();
   };
   document.addEventListener("keydown", handleKeyDown);
 
@@ -244,7 +242,7 @@ export function createHud(container, crosshair, { onExit }) {
     soundButton.removeEventListener("click", requestSoundToggle);
     document.removeEventListener(SOUND_CHANGE_EVENT, showSound);
     document.removeEventListener("keydown", handleKeyDown);
-    controlsBar.dispose();
+    hints.dispose();
     resumeHint.remove();
     exitButton.remove();
     soundButton.remove();
