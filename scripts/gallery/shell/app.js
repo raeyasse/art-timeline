@@ -40,7 +40,7 @@ const INFO_EVERY_FRAMES = 30;
 export const detailCache = new Map();
 
 /** Load the stats.js panel and a draw-call / triangle readout (only with ?debug). */
-async function createStats(root) {
+async function createStats(root, bakeMs) {
   const { default: Stats } = await import("three/addons/libs/stats.module.js");
   const stats = new Stats();
   stats.dom.style.top = "auto";
@@ -59,7 +59,7 @@ async function createStats(root) {
       frames += 1;
       if (frames % INFO_EVERY_FRAMES !== 0) return;
       const { calls, triangles } = renderer.info.render;
-      info.textContent = `${calls} calls · ${Math.round(triangles / 1000)}k tris`;
+      info.textContent = `${calls} calls · ${Math.round(triangles / 1000)}k tris · bake ${Math.round(bakeMs)} ms`;
     },
   };
 }
@@ -253,7 +253,7 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
     onExit();
   }
 
-  if (debug) stats = await createStats(root);
+  if (debug) stats = await createStats(root, rooms.bakeMs + furniture.bakeMs);
   if (running) resume();
   return { pause, resume, requestRoomFirst };
 }

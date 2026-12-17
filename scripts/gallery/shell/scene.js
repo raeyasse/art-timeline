@@ -1,5 +1,5 @@
 // Renderer, environment, camera and lights (SPEC-02 behavior 3, SPEC-05c behaviors 3 and 5,
-// SPEC-08a behavior 4, SPEC-08b).
+// SPEC-08a behavior 4, SPEC-08b, SPEC-14).
 
 import {
   ACESFilmicToneMapping,
@@ -43,8 +43,8 @@ function createEnvironment(renderer) {
  * @param {HTMLElement} container Element that receives the canvas.
  * @param {ReadonlyArray<{center:{x:number,z:number}}>} rooms ROOMS; each gets a laylight.
  * @param {{x:number,z:number,yaw:number}} start Where the visitor starts, from spawnPoint().
- * @param {{pixelRatio:number|null, antialias:boolean, areaLights:boolean, environment:boolean}} [perf]
- *   Dev-only switches from core/perf-flags.js; the defaults are the shipped look.
+ * @param {{pixelRatio:number|null, antialias:boolean, areaLights:boolean, environment:boolean, bake:boolean}} [perf]
+ *   Dev-only switches from core/perf-flags.js; the defaults are the shipped look (baked laylight).
  * @returns {{renderer:WebGLRenderer, scene:Scene, camera:PerspectiveCamera, eyeHeight:number,
  *   pictureLights:ReturnType<typeof createPictureLights>, dispose:() => void}}
  *   `pictureLights` starts empty; add() each painting once its size is final.
@@ -67,7 +67,7 @@ export function createScene(container, rooms, start, perf = DEFAULT_PERF_FLAGS) 
   camera.position.set(start.x, EYE_HEIGHT, start.z);
   camera.rotation.y = start.yaw;
 
-  const roomLights = createRoomLights(scene, rooms, { areaLights: perf.areaLights });
+  const roomLights = createRoomLights(scene, rooms, { areaLights: perf.areaLights, bake: perf.bake });
   const pictureLights = createPictureLights(scene);
 
   function handleResize() {
