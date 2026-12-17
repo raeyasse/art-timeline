@@ -2,7 +2,7 @@
 
 @font-face {
   font-family: 'Tomarik';
-  src: url('../fonts/tomarik-introvert.ttf') format('truetype');
+  src: url('../fonts/tomarik-introvert.woff2') format('woff2');
   font-display: swap;
 }
 
