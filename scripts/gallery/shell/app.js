@@ -24,6 +24,7 @@ import { createWallLabels } from "./wall-labels.js";
 import { createZoom } from "./zoom.js";
 import { createMapView } from "./map-view.js";
 import { createFurniture } from "./furniture.js";
+import { createSeating } from "./seating.js";
 
 const MS_PER_SECOND = 1000;
 const NO_ROOM = -1;
@@ -79,6 +80,7 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   const view = createScene(root.querySelector("#gallery-canvas"), ROOMS, spawnPoint(), perf);
   const rooms = createRooms(view.scene, ERAS);
   const furniture = createFurniture(view.scene);
+  const seating = createSeating(root, view.camera);
   const setCeilingOpacity = (opacity) => {
     rooms.setCeilingOpacity(opacity);
     furniture.setOpacity(opacity);
@@ -90,9 +92,12 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   const cornerMap = createCornerMap(root.querySelector("#gallery-hud"), ROOMS, DOORWAYS, view.camera);
   const controls = createControls(view.camera, view.renderer.domElement, [...collisionWalls(), ...benchWalls()], {
     onLockChange: hud.setLocked,
+    onMove: () => {
+      if (running && !zoom.isActive() && !mapView.isActive()) seating.stand();
+    },
   });
   view.renderer.domElement.addEventListener("click", () => {
-    if (!zoom.isActive() && !mapView.isActive()) controls.requestLock();
+    if (document.pointerLockElement !== canvas && !zoom.isActive() && !mapView.isActive()) controls.requestLock();
   });
 
   let fetchingRooms = 0;
@@ -101,7 +106,7 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   const wallLabels = createWallLabels(view.scene, ROOMS.reduce((sum, room) => sum + slotCapacity(room.index), 0));
   const paintings = createPaintings(view.scene, ERAS, {
     eraCache,
-    pickBlockers: rooms.wallMeshes,
+    pickBlockers: [...rooms.wallMeshes, ...furniture.benchPickables],
     onSized: (painting) => {
       view.pictureLights.add(painting);
       wallLabels.add(painting);
@@ -116,7 +121,8 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   canvas.addEventListener("webglcontextrestored", () => paintings.onContextRestored());
   const zoom = createZoom({
     root, camera: view.camera, canvas, paintings, wallLabels, detailCache, requestLock: controls.requestLock,
-    isMapView: () => mapView.isActive(),
+    isPickingBlocked: () => mapView.isActive() || seating.isMoving(),
+    seating,
   });
   const mapView = createMapView({
     root,
@@ -127,8 +133,11 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
     wallMeshes: rooms.wallMeshes,
     setCeilingOpacity,
     getCurrentRoom: () => currentRoom,
-    canOpen: () => running && !zoom.isActive(),
-    onSelectRoom: requestRoomFirst,
+    canOpen: () => running && !zoom.isActive() && !seating.isMoving(),
+    onSelectRoom: (index) => {
+      seating.clear();
+      requestRoomFirst(index);
+    },
     onLeave: () => {
       controls.leaveMap();
       hud.leaveMap();
@@ -220,7 +229,10 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   function renderFrame(time) {
     const dt = lastTime === null ? 0 : clampDt((time - lastTime) / MS_PER_SECOND);
     lastTime = time;
-    if (!zoom.isActive() && !mapView.isActive()) controls.update(dt);
+    if (!zoom.isActive() && !mapView.isActive()) {
+      seating.update(dt);
+      if (!seating.isActive()) controls.update(dt);
+    }
     zoom.update(dt);
     mapView.update(dt);
     if (!mapView.isActive()) trackRoom();

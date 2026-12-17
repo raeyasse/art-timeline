@@ -7,6 +7,7 @@ export const HINTS = Object.freeze({
   walk: Object.freeze({ key: "WASD", text: "to walk" }),
   inspect: Object.freeze({ key: "CLICK", text: "to look closer" }),
   map: Object.freeze({ key: "M", text: "for the map" }),
+  sit: Object.freeze({ key: "CLICK", text: "to sit" }),
 });
 
 /** How long a hint stays if its action isn't done. */
@@ -26,8 +27,8 @@ export function doneDelay(visibleForMs) {
 }
 
 /** Event that brings up a hint, and event that means its action has been done. */
-const TRIGGERS = { arrive: "walk", paintingInSight: "inspect", roomChanged: "map" };
-const DONE = { moved: "walk", zoomed: "inspect", mapOpened: "map" };
+const TRIGGERS = { arrive: "walk", paintingInSight: "inspect", roomChanged: "map", benchInSight: "sit" };
+const DONE = { moved: "walk", zoomed: "inspect", mapOpened: "map", sat: "sit" };
 
 /**
  * Before arrival: nothing shown, nothing done.
@@ -47,7 +48,7 @@ function advance(state) {
 /**
  * Next hint state.
  * @param {{current:string|null, queue:string[], shown:string[], done:string[]}} state
- * @param {"arrive"|"moved"|"paintingInSight"|"zoomed"|"roomChanged"|"mapOpened"|"expire"} event
+ * @param {"arrive"|"moved"|"paintingInSight"|"zoomed"|"roomChanged"|"mapOpened"|"benchInSight"|"sat"|"expire"} event
  *   `expire`: the current hint's time is up.
  * @returns {{current:string|null, queue:string[], shown:string[], done:string[]}}
  */

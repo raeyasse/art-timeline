@@ -215,6 +215,7 @@
    Keys are the same colour, set apart by weight and spacing. Used by the contextual hints,
    the controls list (H) and "Click to continue". */
 #gallery-root .gallery-hint,
+#gallery-root .gallery-stand-hint,
 #gallery-root .gallery-controls,
 #gallery-root .gallery-resume-hint {
   position: absolute;
@@ -241,6 +242,7 @@
 
 /* Contextual hints and the controls list, low and centred, clear of the corner HUD. */
 #gallery-root .gallery-hint,
+#gallery-root .gallery-stand-hint,
 #gallery-root .gallery-controls {
   bottom: 12%;
   opacity: 0;
@@ -249,14 +251,16 @@
 }
 
 #gallery-root .gallery-hint.is-visible,
+#gallery-root.is-seated .gallery-stand-hint,
 #gallery-root .gallery-controls.is-visible {
   opacity: 1;
   visibility: visible;
   transition: opacity 0.7s ease;
 }
 
-/* The controls list takes the hint's place while it is open. */
-#gallery-root:has(.gallery-controls.is-visible) .gallery-hint {
+/* The stand prompt takes the contextual hint's place while seated. */
+#gallery-root.is-seated .gallery-hint,
+#gallery-root:has(.gallery-controls.is-visible) :is(.gallery-hint, .gallery-stand-hint) {
   opacity: 0;
   visibility: hidden;
 }
@@ -291,8 +295,10 @@
 
 /* Zoom and map view have their own controls. */
 #gallery-root.is-zoomed .gallery-hint,
+#gallery-root.is-zoomed .gallery-stand-hint,
 #gallery-root.is-zoomed .gallery-controls,
 #gallery-root.is-map-view .gallery-hint,
+#gallery-root.is-map-view .gallery-stand-hint,
 #gallery-root.is-map-view .gallery-controls {
   display: none;
 }
@@ -300,6 +306,8 @@
 @media (prefers-reduced-motion: reduce) {
   #gallery-root .gallery-hint,
   #gallery-root .gallery-hint.is-visible,
+  #gallery-root .gallery-stand-hint,
+  #gallery-root.is-seated .gallery-stand-hint,
   #gallery-root .gallery-controls,
   #gallery-root .gallery-controls.is-visible {
     transition: none;
@@ -362,8 +370,8 @@
   stop-color: #c8a96a;
 }
 
-/* Painting hover: the crosshair dot becomes a ring (class set by shell/zoom.js). */
-#gallery-root.is-painting-hover #gallery-crosshair {
+/* The crosshair becomes a ring over artwork and benches that can be used. */
+#gallery-root:is(.is-painting-hover, .is-bench-hover) #gallery-crosshair {
   width: 12px;
   height: 12px;
   margin: -6px 0 0 -6px;

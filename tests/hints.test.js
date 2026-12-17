@@ -5,11 +5,12 @@ import { HINTS, HINT_SHOW_MS, initialHints, nextHints } from "../scripts/gallery
 
 const run = (...events) => events.reduce(nextHints, initialHints());
 
-test("three hints, each a key and a few words", () => {
-  assert.deepEqual(Object.keys(HINTS), ["walk", "inspect", "map"]);
+test("each hint has a key and a few words", () => {
+  assert.deepEqual(Object.keys(HINTS), ["walk", "inspect", "map", "sit"]);
   assert.deepEqual(HINTS.walk, { key: "WASD", text: "to walk" });
   assert.deepEqual(HINTS.inspect, { key: "CLICK", text: "to look closer" });
   assert.deepEqual(HINTS.map, { key: "M", text: "for the map" });
+  assert.deepEqual(HINTS.sit, { key: "CLICK", text: "to sit" });
   assert.ok(HINT_SHOW_MS >= 4000 && HINT_SHOW_MS <= 8000);
 });
 
@@ -39,6 +40,12 @@ test("the painting hint shows when a painting is first in sight", () => {
 test("the map hint shows on reaching another room; opening the map finishes it", () => {
   assert.equal(run("arrive", "moved", "roomChanged").current, "map");
   assert.equal(run("arrive", "moved", "roomChanged", "mapOpened").current, null);
+});
+
+test("the bench hint shows on first hover and sitting completes it", () => {
+  assert.equal(run("arrive", "moved", "benchInSight").current, "sit");
+  assert.equal(run("arrive", "moved", "benchInSight", "sat", "benchInSight").current, null);
+  assert.equal(run("arrive", "benchInSight", "sat", "moved").current, null);
 });
 
 test("one at a time: a hint that comes up meanwhile waits its turn", () => {

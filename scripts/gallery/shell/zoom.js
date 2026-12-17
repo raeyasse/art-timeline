@@ -7,16 +7,19 @@ import {
   BoxGeometry, EdgesGeometry, LineBasicMaterial, LineSegments, Quaternion, Raycaster, Vector2, Vector3,
 } from "three";
 import { fetchArtworkDetail } from "../core/aic-api.js";
+import { benchSeatAt } from "../core/furniture.js";
 import { canOpenPainting } from "../core/hud-layout.js";
 import { cardFrame, cardText, labelCorners, liftProgress } from "../core/wall-labels.js";
 import { composeZoom, lerpPose, projectRect } from "../core/zoom-math.js";
 import { createInfoPanel } from "./info-panel.js";
 
 const PICK_DISTANCE = 12;
+const SEAT_PICK_DISTANCE = 1.9;
 const ZOOM_DURATION = 0.6;
 const OUTLINE_COLOR = 0xc8a96a;
 const OUTLINE_GROW = 1.01;
 const HOVER_CLASS = "is-painting-hover";
+const BENCH_HOVER_CLASS = "is-bench-hover";
 const ZOOMED_CLASS = "is-zoomed";
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const ESCAPE_KEY = "Escape";
@@ -44,10 +47,13 @@ function toPoint(vector) {
  * @param {ReturnType<typeof import("./wall-labels.js").createWallLabels>} options.wallLabels The wall labels.
  * @param {Map<number, Promise<object>>} options.detailCache Session cache for fetchArtworkDetail.
  * @param {() => void} options.requestLock Requests pointer lock; called from the Back click.
- * @param {() => boolean} options.isMapView True while the map view is up: no hover, no opening.
+ * @param {() => boolean} options.isPickingBlocked True while the map view or a seat transition owns the camera.
+ * @param {ReturnType<typeof import("./seating.js").createSeating>} options.seating Bench interaction.
  * @returns {{update:(dt:number) => void, isActive:() => boolean, dispose:() => void}}
  */
-export function createZoom({ root, camera, canvas, paintings, wallLabels, detailCache, requestLock, isMapView }) {
+export function createZoom({
+  root, camera, canvas, paintings, wallLabels, detailCache, requestLock, isPickingBlocked, seating,
+}) {
   const raycaster = new Raycaster();
   raycaster.far = PICK_DISTANCE;
   const screenCenter = new Vector2(0, 0);
@@ -114,9 +120,15 @@ export function createZoom({ root, camera, canvas, paintings, wallLabels, detail
 
   function pick(pickables) {
     hits.length = 0;
+    camera.updateMatrixWorld();
     raycaster.setFromCamera(screenCenter, camera);
     raycaster.intersectObjects(pickables, false, hits);
-    return hits.length > 0 ? hits[0].object.userData.painting : null;
+    return hits[0];
+  }
+
+  function seatAt(hit) {
+    if (!hit?.object.userData.isBench || hit.distance > SEAT_PICK_DISTANCE || seating.isActive()) return null;
+    return benchSeatAt(hit.point, camera.position);
   }
 
   /** Current camera pose; lookAt is 1 m ahead along the view direction. */
@@ -250,8 +262,22 @@ export function createZoom({ root, camera, canvas, paintings, wallLabels, detail
   }
 
   const handleClick = () => {
-    const click = { locked: isLocked(), idle: state === IDLE, hovering: hovered !== null, inMapView: isMapView() };
-    if (canOpenPainting(click)) zoomIn(hovered);
+    const click = {
+      locked: isLocked(), idle: state === IDLE, inMapView: isPickingBlocked(),
+      hovering: hovered !== null || root.classList.contains(BENCH_HOVER_CLASS),
+    };
+    if (!canOpenPainting(click)) return;
+    const hit = pick(paintings.getPickables());
+    const seat = seatAt(hit);
+    if (seat) {
+      root.classList.remove(BENCH_HOVER_CLASS);
+      setHovered(null);
+      lastCanPick = false;
+      seating.sit(seat);
+      return;
+    }
+    const painting = hit?.object.userData.painting;
+    if (painting) zoomIn(painting);
   };
   const handleKeyDown = (event) => {
     if (event.key !== ESCAPE_KEY || (state !== ZOOMING_IN && state !== ZOOMED)) return;
@@ -273,10 +299,11 @@ export function createZoom({ root, camera, canvas, paintings, wallLabels, detail
       return;
     }
     if (state !== IDLE) return;
-    const canPick = isLocked() && !isMapView();
+    const canPick = isLocked() && !isPickingBlocked();
     if (!canPick) {
       lastCanPick = false;
       setHovered(null);
+      root.classList.remove(BENCH_HOVER_CLASS);
       return;
     }
     const pickables = paintings.getPickables();
@@ -296,7 +323,9 @@ export function createZoom({ root, camera, canvas, paintings, wallLabels, detail
       lastQuatY = qy;
       lastQuatZ = qz;
       lastQuatW = qw;
-      setHovered(pick(pickables));
+      const hit = pick(pickables);
+      setHovered(hit?.object.userData.painting ?? null);
+      root.classList.toggle(BENCH_HOVER_CLASS, seatAt(hit) !== null);
     }
     if (hovered) syncOutline();
   }
@@ -310,6 +339,7 @@ export function createZoom({ root, camera, canvas, paintings, wallLabels, detail
     canvas.removeEventListener("click", handleClick);
     document.removeEventListener("keydown", handleKeyDown);
     setHovered(null);
+    root.classList.remove(BENCH_HOVER_CLASS);
     if (active) paintings.restoreTexture(active);
     root.classList.remove(ZOOMED_CLASS);
     panel.dispose();

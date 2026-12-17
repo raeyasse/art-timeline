@@ -116,6 +116,18 @@ function createBenchGeometry() {
   return merged;
 }
 
+/** A simple cushion box for each bench keeps cursor picking off the detailed merged mesh. */
+function createBenchPickables(material) {
+  return furniturePlacements().map((placement) => {
+    const { minX, maxX, minZ, maxZ } = benchRect(placement);
+    const geometry = new BoxGeometry(maxX - minX, SEAT_THICKNESS, maxZ - minZ)
+      .translate(placement.center.x, SEAT_TOP - SEAT_THICKNESS / 2, placement.center.z);
+    const pickable = new Mesh(geometry, material);
+    pickable.userData.isBench = true;
+    return pickable;
+  });
+}
+
 /** The buttons of all benches, each sitting at the bottom of its dimple. */
 function createButtons(material) {
   const placements = furniturePlacements();
@@ -229,13 +241,14 @@ function createRug(placement) {
 /**
  * Build the benches and rugs and add them to the scene.
  * @param {import("three").Scene} scene Target scene.
- * @returns {{setOpacity:(opacity:number) => void, bakeMs:number, dispose:() => void}}
+ * @returns {{benchPickables:Mesh[], setOpacity:(opacity:number) => void, bakeMs:number, dispose:() => void}}
  *   `setOpacity` fades all furniture; 0 hides it. `bakeMs` is the time the laylight bake took.
  */
 export function createFurniture(scene) {
   const group = new Group();
   const benchMaterial = useBakedLight(new MeshStandardMaterial({ vertexColors: true, roughness: BENCH_ROUGHNESS }));
   const benches = new Mesh(createBenchGeometry(), benchMaterial);
+  const benchPickables = createBenchPickables(benchMaterial);
   const buttons = createButtons(benchMaterial);
   const rugs = furniturePlacements().map(createRug);
   const bakeStart = performance.now();
@@ -262,10 +275,11 @@ export function createFurniture(scene) {
   function dispose() {
     scene.remove(group);
     for (const mesh of group.children) mesh.geometry.dispose();
+    for (const mesh of benchPickables) mesh.geometry.dispose();
     buttons.dispose();
     for (const rug of rugs) rug.material.map.dispose();
     materials.forEach((material) => material.dispose());
   }
 
-  return { setOpacity, bakeMs, dispose };
+  return { benchPickables, setOpacity, bakeMs, dispose };
 }
