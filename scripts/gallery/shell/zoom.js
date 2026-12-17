@@ -7,6 +7,7 @@ import {
   BoxGeometry, EdgesGeometry, LineBasicMaterial, LineSegments, Quaternion, Raycaster, Vector2, Vector3,
 } from "three";
 import { fetchArtworkDetail } from "../core/aic-api.js";
+import { canOpenPainting } from "../core/hud-layout.js";
 import { cardFrame, cardText, labelCorners, liftProgress } from "../core/wall-labels.js";
 import { composeZoom, lerpPose, projectRect } from "../core/zoom-math.js";
 import { createInfoPanel } from "./info-panel.js";
@@ -43,9 +44,10 @@ function toPoint(vector) {
  * @param {ReturnType<typeof import("./wall-labels.js").createWallLabels>} options.wallLabels The wall labels.
  * @param {Map<number, Promise<object>>} options.detailCache Session cache for fetchArtworkDetail.
  * @param {() => void} options.requestLock Requests pointer lock; called from the Back click.
+ * @param {() => boolean} options.isMapView True while the map view is up: no hover, no opening.
  * @returns {{update:(dt:number) => void, isActive:() => boolean, dispose:() => void}}
  */
-export function createZoom({ root, camera, canvas, paintings, wallLabels, detailCache, requestLock }) {
+export function createZoom({ root, camera, canvas, paintings, wallLabels, detailCache, requestLock, isMapView }) {
   const raycaster = new Raycaster();
   raycaster.far = PICK_DISTANCE;
   const screenCenter = new Vector2(0, 0);
@@ -232,7 +234,8 @@ export function createZoom({ root, camera, canvas, paintings, wallLabels, detail
   }
 
   const handleClick = () => {
-    if (state === IDLE && hovered && isLocked()) zoomIn(hovered);
+    const click = { locked: isLocked(), idle: state === IDLE, hovering: hovered !== null, inMapView: isMapView() };
+    if (canOpenPainting(click)) zoomIn(hovered);
   };
   const handleKeyDown = (event) => {
     if (event.key !== ESCAPE_KEY || (state !== ZOOMING_IN && state !== ZOOMED)) return;
@@ -254,7 +257,7 @@ export function createZoom({ root, camera, canvas, paintings, wallLabels, detail
       return;
     }
     if (state !== IDLE) return;
-    setHovered(isLocked() ? pick() : null);
+    setHovered(isLocked() && !isMapView() ? pick() : null);
     if (hovered) syncOutline();
   }
 

@@ -67,7 +67,6 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
   };
 
   const hud = createHud(root.querySelector("#gallery-hud"), root.querySelector("#gallery-crosshair"), {
-    onStart: () => controls.requestLock(),
     onExit: handleExit,
   });
   const cornerMap = createCornerMap(root.querySelector("#gallery-hud"), ROOMS, DOORWAYS, view.camera);
@@ -97,6 +96,7 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
   const canvas = view.renderer.domElement;
   const zoom = createZoom({
     root, camera: view.camera, canvas, paintings, wallLabels, detailCache, requestLock: controls.requestLock,
+    isMapView: () => mapView.isActive(),
   });
   const mapView = createMapView({
     root,
@@ -107,9 +107,22 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
     wallMeshes: rooms.wallMeshes,
     setCeilingOpacity,
     getCurrentRoom: () => currentRoom,
-    canOpen: () => running && !zoom.isActive() && !hud.isStartCardShown(),
+    canOpen: () => running && !zoom.isActive(),
     onSelectRoom: requestRoomFirst,
+    onLeave: () => {
+      controls.leaveMap();
+      hud.leaveMap();
+      tryLock();
+    },
   });
+
+  /**
+   * Ask for mouse-look without waiting for a canvas click, while the browser still counts the
+   * last click or key press. A refusal is silent: the next canvas click asks again.
+   */
+  function tryLock() {
+    if (navigator.userActivation?.isActive !== false) controls.requestLock();
+  }
 
   /** Room index → ROOM_FETCHING | ROOM_LOADED | ROOM_FAILED; no entry while still queued. */
   const roomStatus = new Map();
@@ -200,6 +213,7 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
   function pause() {
     if (document.pointerLockElement === view.renderer.domElement) document.exitPointerLock();
     running = false;
+    controls.pause();
     view.renderer.setAnimationLoop(null);
   }
 
@@ -207,11 +221,13 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
     running = true;
     lastTime = null;
     view.renderer.setAnimationLoop(renderFrame);
+    controls.arrive();
+    hud.arrive();
+    tryLock();
   }
 
   function handleExit() {
     mapView.cancel();
-    hud.showStartCard();
     pause();
     onExit();
   }

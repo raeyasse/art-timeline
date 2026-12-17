@@ -1,70 +1,95 @@
-// Controls strip rules (SPEC-12, FR-33): which form of the strip fits between the corner map
-// and the room chip, and when it is tucked away. Pure: numbers and objects in, out.
+// HUD rules (SPEC-12, FR-33 and owner fixes): the controls box's layout and visibility, when the
+// visitor can walk or is asked to continue, and when a click may open a painting. Pure.
 
 /** Pixels between the HUD and the window edge (matches styles/gallery.css). */
 export const HUD_MARGIN = 16;
-/** Smallest gap kept between the strip and its neighbours, in pixels. */
+/** Smallest gap kept between the controls box and its neighbours, in pixels. */
 export const HUD_GAP = 16;
-/** Time spent looking around after which the strip tucks away without a move. */
+/** Time after arrival at which the controls fade away without a move. */
 export const TUCK_DELAY_MS = 8000;
 
 /**
- * Pick the widest form of the centred strip that clears both neighbours.
- * @param {{windowWidth:number, leftWidth:number, rightWidth:number, fullWidth:number,
- *   iconsWidth:number}} widths Pixels: the window, the corner map, the chips column, and the
- *   open strip with words and without.
- * @returns {"full"|"icons"|"button"} `"button"`: only the keyboard icon fits.
+ * Widest a centred box can be while clearing both neighbours.
+ * @param {{windowWidth:number, leftWidth:number, rightWidth:number}} widths Pixels: the window,
+ *   the corner map and the chips column.
+ * @returns {number} Pixels, never negative.
  */
-export function stripLayout({ windowWidth, leftWidth, rightWidth, fullWidth, iconsWidth }) {
-  const available = windowWidth - 2 * (HUD_MARGIN + Math.max(leftWidth, rightWidth) + HUD_GAP);
-  if (fullWidth <= available) return "full";
-  return iconsWidth <= available ? "icons" : "button";
+export function availableWidth({ windowWidth, leftWidth, rightWidth }) {
+  return Math.max(0, windowWidth - 2 * (HUD_MARGIN + Math.max(leftWidth, rightWidth) + HUD_GAP));
 }
 
 /**
- * True once the visitor has moved, or has been looking around long enough.
- * @param {{moved:boolean, lockedMs:number}} progress
+ * Whether the controls box fits on unwrapped lines or has to wrap to availableWidth().
+ * @param {{windowWidth:number, leftWidth:number, rightWidth:number, fullWidth:number}} widths
+ *   As for availableWidth, plus the unwrapped box.
+ * @returns {"full"|"narrow"}
+ */
+export function stripLayout({ fullWidth, ...widths }) {
+  return fullWidth <= availableWidth(widths) ? "full" : "narrow";
+}
+
+/**
+ * True once the visitor has moved, or the controls have been up long enough.
+ * @param {{moved:boolean, elapsedMs:number}} progress
  * @returns {boolean}
  */
-export function shouldTuck({ moved, lockedMs }) {
-  return moved || lockedMs >= TUCK_DELAY_MS;
+export function shouldTuck({ moved, elapsedMs }) {
+  return moved || elapsedMs >= TUCK_DELAY_MS;
 }
 
 /**
- * Strip state on arrival: not tucked, and not held open by H, hover or focus.
- * @returns {{tucked:boolean, pinned:boolean, hovered:boolean, focused:boolean}}
+ * Controls on arrival: visible, and still due to fade away by themselves.
+ * @returns {{visible:boolean, auto:boolean}}
  */
 export function initialStrip() {
-  return { tucked: false, pinned: false, hovered: false, focused: false };
+  return { visible: true, auto: true };
 }
 
 /**
- * Whether the list of controls is showing.
- * @param {{tucked:boolean, pinned:boolean, hovered:boolean, focused:boolean}} state
- * @returns {boolean}
+ * Next controls state. `"tuck"` (first move or timeout) only acts until it, or H, has happened
+ * once; `"toggle"` is H; `"arrive"` starts over.
+ * @param {{visible:boolean, auto:boolean}} state
+ * @param {"arrive"|"tuck"|"toggle"} event
+ * @returns {{visible:boolean, auto:boolean}}
  */
-export function isStripOpen({ tucked, pinned, hovered, focused }) {
-  return !tucked || pinned || hovered || focused;
+export function nextStrip(state, event) {
+  if (event === "arrive") return initialStrip();
+  if (event === "toggle") return { visible: !state.visible, auto: false };
+  return state.auto ? { visible: false, auto: false } : state;
 }
 
-const CHANGES = {
-  tuck: { tucked: true },
-  hover: { hovered: true },
-  unhover: { hovered: false },
-  focus: { focused: true },
-  blur: { focused: false },
-  release: { hovered: false, focused: false },
+const ENTRY = {
+  arrive: { walking: true, hint: false },
+  lock: { walking: true, hint: false },
+  unlock: { walking: false, hint: true },
+  leaveMap: { walking: true, hint: false },
+  pause: { walking: false, hint: false },
 };
 
 /**
- * Next strip state. `"toggle"` (H or the button) closes an open strip and pins a closed one
- * open; `"release"` drops hover and focus (the pointer just locked).
- * @param {{tucked:boolean, pinned:boolean, hovered:boolean, focused:boolean}} state
- * @param {"tuck"|"hover"|"unhover"|"focus"|"blur"|"release"|"toggle"} event
- * @returns {{tucked:boolean, pinned:boolean, hovered:boolean, focused:boolean}} A new object.
+ * Before the gallery is entered: not walking, no hint.
+ * @returns {{walking:boolean, hint:boolean}}
  */
-export function nextStrip(state, event) {
-  if (event !== "toggle") return { ...state, ...CHANGES[event] };
-  if (isStripOpen(state)) return { tucked: true, pinned: false, hovered: false, focused: false };
-  return { ...state, pinned: true };
+export function initialEntry() {
+  return { ...ENTRY.pause };
+}
+
+/**
+ * Whether WASD walks and "Click to continue" shows, after an event. Walking does not need the
+ * pointer lock on arrival or after the map view; losing the lock otherwise (Esc) pauses it.
+ * @param {{walking:boolean, hint:boolean}} state
+ * @param {"arrive"|"lock"|"unlock"|"leaveMap"|"pause"} event
+ * @returns {{walking:boolean, hint:boolean}}
+ */
+export function nextEntry(state, event) {
+  return { ...(ENTRY[event] ?? state) };
+}
+
+/**
+ * Whether a canvas click opens the hovered painting. An unlocked click only starts mouse-look.
+ * @param {{locked:boolean, idle:boolean, hovering:boolean, inMapView:boolean}} click
+ * @returns {boolean}
+ */
+export function canOpenPainting({ locked, idle, hovering, inMapView }) {
+  return locked && idle && hovering && !inMapView;
 }
