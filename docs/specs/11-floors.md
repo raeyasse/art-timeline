@@ -40,3 +40,6 @@ New: `scripts/gallery/core/floors.js` + test. Modified: `scripts/gallery/shell/t
 
 ## Out of scope
 Wall labels and zoom (SPEC-10), rugs and furniture, stone floors, pediments or carved ornament on the overdoors.
+
+## Revision (owner, after merge)
+Versailles parquet in all six rooms; the oak planks were removed (PR #38).

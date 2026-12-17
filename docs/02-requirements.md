@@ -27,7 +27,7 @@ IDs are referenced by specs (`docs/specs/`) and tests (`docs/test-plan.md`).
 | FR-19 | A corner map (top-left) shows the floor plan, the current room, and the visitor's position and facing direction. | Must |
 | FR-20 | Pressing M shows a bird's-eye view of the whole gallery with each room's era, years and description; M or Esc returns. | Must |
 | FR-21 | In the bird's-eye view, clicking a room moves the visitor into that room. | Should |
-| FR-22 | Rooms have classic gallery millwork: baseboard, wainscot with panels, chair rail, picture rail, crown molding, door casings and stone thresholds, with herringbone parquet floors. | Should |
+| FR-22 | Rooms have classic gallery millwork: baseboard, wainscot with panels, chair rail, picture rail, crown molding, door casings and stone thresholds, with parquet floors (FR-31). | Should |
 | FR-23 | Each room is lit softly by a neutral laylight; each painting has a brass picture light whose warm light falls downward onto it; no harsh hotspots. | Should |
 | FR-24 | Paintings hang in molded gilt frames styled per era; works on paper get a cream mat. | Should |
 | FR-25 | Each era room has its own wall colour. | Should |
@@ -36,8 +36,10 @@ IDs are referenced by specs (`docs/specs/`) and tests (`docs/test-plan.md`).
 | FR-28 | Paintings fill their slot without stretching, hang clear of the wainscot, and have a soft shadow behind each frame. (Real artwork sizes were tried and reverted, ADR-013.) | Should |
 | FR-29 | Every painting has a small museum wall label (unreadable at rest) to the right of its frame, bottom-aligned. | Should |
 | FR-30 | In zoom, the painting is composed left of centre and its details appear in a card lifted from its wall label, never covering the painting. | Must |
-| FR-31 | The three large rooms have Versailles parquet and the three small rooms oak planks, without glare. | Could |
-| FR-33 | The gallery opens with no start card: one click anywhere starts mouse-look, and the controls appear as an icon strip at top centre that tucks away and never overlaps other HUD elements. | Should |
+| FR-31 | Every room has Versailles parquet, without glare. (Planks in the small rooms were tried and dropped by the owner.) | Could |
+| FR-33 | The gallery opens with no start card and the visitor can walk at once; mouse-look starts on the first click (or automatically where the browser allows). The controls show as a one-line glass bar at top centre that fades after the first move, return with H, and never overlap other HUD elements. | Should |
+| FR-34 | Rooms show only flat, public-domain works: paintings first, then drawings and watercolours; AIC's highlighted works first. | Should |
+| FR-35 | The reading card shows the artwork's short description when AIC has one. | Could |
 | FR-32 | Each doorway names the room it leads to in gilt lettering inscribed in the frieze (no plaque) and has an overdoor cornice. | Should |
 
 ## 2. Non-functional requirements
@@ -142,6 +144,7 @@ As a phone user, I want to be told the 3D gallery is desktop-only so that I don'
 | FR-29, FR-30 | `wall-labels.test.js`, `zoom-math.test.js` + SPEC-10 AC2–AC5 |
 | FR-31 | `floors.test.js` + SPEC-11 AC2–AC4 |
 | FR-33 | `hud-layout.test.js` + SPEC-12 AC2–AC6 |
+| FR-34, FR-35 | `eras.test.js`, `artwork-selection.test.js`, `aic-api.test.js` + SPEC-13 AC2–AC4 |
 | FR-32 | `millwork.test.js`, `floors.test.js` (inscription rects) + SPEC-11 AC5–AC6 |
 | NFR-9 | MT-12 |
 

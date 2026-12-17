@@ -104,8 +104,8 @@ Five rooms in a straight line along −Z, entered from the Renaissance end:
 - Visitor eye height 1.6 m, collision radius 0.35 m, walk speed 3 m/s.
 - Era label: large text on the wall above each doorway + small HUD chip "Room 2 of 5 — Baroque".
 - Neutral gallery palette (warm white walls, dark wood floor) so the art carries the color; matches the existing site's tone.
-- **Zoom flow:** crosshair over painting → painting gets a subtle highlight → click → camera tweens (~600 ms) to 1.2 m in front of it → pointer lock released → HTML info panel slides in on the right with title, artist, date, medium and a "Back" button → Esc/Back tweens back to the saved position.
-- **Onboarding:** first screen is a centered card: "Click to enter · WASD to move · Mouse to look · Click a painting · Esc to release".
+- **Zoom flow (round 5):** crosshair over painting → gold outline → click → camera slides (~600 ms) to a composed view with the painting left of centre, stepping back for tall frames → pointer lock released → the painting's wall label lifts into an ivory reading card in the free space (title, artist, date, medium, place, short description) → Esc/Back glides it back to the wall (ADR-013).
+- **Onboarding (round 5):** no start card. The visitor can walk at once; a one-line glass controls bar at top centre (WASD move · M map · ESC release · H hide · CLICK inspect) fades after the first move and returns with H.
 
 ## 6. Architecture Decision Records (ADRs)
 
@@ -177,8 +177,14 @@ Five rooms in a straight line along −Z, entered from the Renaissance end:
 ### ADR-013 — Museum wall labels instead of an overlay panel (round 5)
 - **Context:** The dark info panel covered the painting depending on frame and window size. Round 4 also tried real artwork sizes; uneven gaps and near-ceiling frames made the walls feel odd, so the owner reverted to uniform slot sizes.
 - **Options:** keep the overlay and place it smartly; read a real label in 3D; a scribbled wall label that lifts into an HTML card beside a left-composed painting.
-- **Decision (owner):** scribbled wall labels (15 × 10 cm, right of the frame, bottom-aligned), one shared texture; on click the label lifts into an ivory HTML card, vertically centred in free space; zoom composes the painting left of centre. Reading a real 3D label was rejected: at zoom distance its text would be a few pixels high. Floors: Versailles parquet in the three large rooms, oak planks in the three small ones (symmetric, matches the furniture). Doorways: the black era plaques are replaced by gilt lettering in the frieze and each doorway gets an overdoor cornice, echoing the wall's cornice, frieze and architrave. Entry: the start card is removed (one click on the canvas starts pointer lock, which browsers require); controls become an icon strip at top centre that tucks into a keyboard icon.
+- **Decision (owner):** scribbled wall labels (15 × 10 cm, right of the frame, bottom-aligned), one shared texture; on click the label lifts into an ivory HTML card, vertically centred in free space; zoom composes the painting left of centre. Reading a real 3D label was rejected: at zoom distance its text would be a few pixels high. Floors: Versailles parquet in every room (planks in the small rooms were tried first and dropped). Doorways: the black era plaques are replaced by gilt lettering in the frieze and each doorway gets an overdoor cornice, echoing the wall's cornice, frieze and architrave. Entry: the start card is removed (one click on the canvas starts pointer lock, which browsers require); controls become a one-line glass bar at top centre (gold key letters, no keycaps) that fades after the first move and returns with H; walking works before the first click.
 - **Consequences:** the painting is never covered; ≤ 3 extra draw calls and one live label texture; wide works shrink slightly in zoom; no new API data.
+
+### ADR-014 — Curated artwork selection (round 6)
+- **Context:** The only filter was the date range, so rooms mixed paintings with sculpture, vessels, armour and prints, in whatever order AIC returned. AIC's API guidelines also ask that only public-domain images be shown unless permission is confirmed.
+- **Options considered:** type filter (flat works only); department filter (European only); highlights first (`is_boosted`) or a "hidden gems" mode (`has_not_been_viewed_much`); `/msearch` batching; blurred previews (`thumbnail.lqip`).
+- **Decision (owner):** flat works only (paintings first, drawings and watercolours to top up), public domain, highlights first, short description on the card. `/msearch` rejected: it saves 5 small requests out of ~90 and can delay the first room. Department filter, hidden gems and previews deferred.
+- **Consequences:** queries change for the first time since v1 (CLAUDE.md rule 3 allows it via SPEC-13); selection order is pure core and tested; same request count.
 
 ## 7. Technologies
 
