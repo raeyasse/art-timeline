@@ -4,6 +4,9 @@
 import { CanvasTexture, InstancedMesh, MeshBasicMaterial, Object3D, PlaneGeometry } from "three";
 import { SHADOW, shadowRect } from "../core/frame-profiles.js";
 
+/** How far floor-plan.js hangs slots in front of the wall face. */
+const SLOT_WALL_OFFSET = 0.05;
+
 const TEXTURE_SIZE = 128;
 const MAX_ALPHA = 255;
 /** Draw behind the paintings (default 0) so the shadow never covers a frame. */
@@ -66,6 +69,7 @@ export function createFrameShadows(scene, capacity) {
   mesh.count = 0;
   mesh.frustumCulled = false;
   mesh.renderOrder = RENDER_ORDER;
+  mesh.raycast = () => {};
   scene.add(mesh);
 
   const dummy = new Object3D();
@@ -77,9 +81,10 @@ export function createFrameShadows(scene, capacity) {
   }
 
   function set(index, slot, layout) {
-    const rect = shadowRect(slot, layout);
-    dummy.position.set(rect.x, rect.y, rect.z);
-    dummy.rotation.set(0, rect.rotationY, 0);
+    const rect = shadowRect(layout);
+    dummy.position.set(slot.x, rect.centerY, slot.z);
+    dummy.rotation.set(0, slot.rotationY, 0);
+    dummy.translateZ(SHADOW.wallOffset - SLOT_WALL_OFFSET);
     dummy.scale.set(rect.width, rect.height, 1);
     dummy.updateMatrix();
     mesh.setMatrixAt(index, dummy.matrix);
