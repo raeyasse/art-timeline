@@ -1,8 +1,7 @@
 /* Reading card and zoom state (SPEC-03, SPEC-10). Every selector is scoped under #gallery-root. */
 
-/* While zooming or zoomed, the start card, resume hint and crosshair stay hidden; the
+/* While zooming or zoomed, the resume hint and crosshair stay hidden; the
    HUD's unlocked state (resume hint) shows again once the camera is back. */
-#gallery-root.is-zoomed .gallery-start,
 #gallery-root.is-zoomed .gallery-resume-hint,
 #gallery-root.is-zoomed #gallery-crosshair {
   display: none;
@@ -95,6 +94,10 @@
   font-weight: 400;
   line-height: 1.12;
   overflow-wrap: anywhere;
+}
+
+#gallery-root .label-card .label-card-description {
+  margin-top: 12px;
 }
 
 /* Thin gold rule above the credit. */
