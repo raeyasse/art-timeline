@@ -84,7 +84,7 @@ async function showUnsupported(root) {
 async function startShell(root) {
   const params = new URLSearchParams(window.location.search);
   const { startGallery } = await import("./shell/app.js");
-  return startGallery(root, { debug: params.has(DEBUG_PARAM), onExit: returnToLanding });
+  return startGallery(root, { debug: params.has(DEBUG_PARAM), search: window.location.search, onExit: returnToLanding });
 }
 
 /**

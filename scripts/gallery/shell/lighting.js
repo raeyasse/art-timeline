@@ -69,14 +69,15 @@ function createAreaLight(room) {
  * Add the room lights and the soft fill to the scene.
  * @param {import("three").Scene} scene Target scene.
  * @param {ReadonlyArray<import("../core/floor-plan.js").Room>} rooms ROOMS; one light each.
+ * @param {{areaLights?:boolean}} [options] `areaLights: false` (dev-only ?debug&area=0) keeps only the fill.
  * @returns {{dispose:() => void}}
  */
-export function createRoomLights(scene, rooms) {
+export function createRoomLights(scene, rooms, { areaLights = true } = {}) {
   RectAreaLightUniformsLib.init();
   const lights = new Group();
   lights.add(
     new HemisphereLight(FILL_SKY_COLOR, FILL_GROUND_COLOR, FILL_INTENSITY),
-    ...rooms.map(createAreaLight),
+    ...(areaLights ? rooms.map(createAreaLight) : []),
   );
   scene.add(lights);
 
