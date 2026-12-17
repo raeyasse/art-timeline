@@ -1,8 +1,7 @@
 /* Bird's-eye map view (SPEC-07). Every selector is scoped under #gallery-root. */
 
-/* From the M press until the camera has landed, the start card, resume hint and crosshair stay
+/* From the M press until the camera has landed, the resume hint and crosshair stay
    hidden; the HUD's unlocked state (resume hint) shows again afterwards. */
-#gallery-root.is-map-view .gallery-start,
 #gallery-root.is-map-view .gallery-resume-hint,
 #gallery-root.is-map-view #gallery-crosshair {
   display: none;
