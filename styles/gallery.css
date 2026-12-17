@@ -176,9 +176,10 @@
   line-height: 1.5;
 }
 
-/* Boxless HUD text (owner revision of SPEC-12): soft ivory words with gold keys, readable on
-   any wall or floor thanks to a dark haze that fades out to nothing at its edges, so there is
-   no visible box. Used by the contextual hints, the controls list (H) and "Click to continue". */
+/* Boxless HUD text (owner revision of SPEC-12): plain ivory text, no box and no haze. A tight,
+   barely-there edge shadow keeps it crisp and readable on the parquet and the white trim.
+   Keys are the same colour, set apart by weight and spacing. Used by the contextual hints,
+   the controls list (H) and "Click to continue". */
 #gallery-root .gallery-hint,
 #gallery-root .gallery-controls,
 #gallery-root .gallery-resume-hint {
@@ -186,15 +187,14 @@
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
-  padding: 18px 56px;
-  background: radial-gradient(closest-side, rgba(18, 16, 14, 0.5), rgba(18, 16, 14, 0.28) 55%, rgba(18, 16, 14, 0));
-  color: rgba(246, 241, 232, 0.96);
+  padding: 0;
+  color: #f7f2e9;
   font-family: 'Jost', sans-serif;
   font-size: 15px;
-  font-weight: 300;
-  letter-spacing: 0.02em;
+  font-weight: 400;
+  letter-spacing: 0.06em;
   line-height: 22px;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.55), 0 0 2px rgba(0, 0, 0, 0.35);
   white-space: nowrap;
   pointer-events: none;
 }
@@ -227,15 +227,16 @@
 }
 
 #gallery-root .gallery-key {
-  margin-right: 0.45em;
-  color: #dcc083;
+  margin-right: 0.4em;
+  color: inherit;
   font-family: inherit;
-  font-weight: 400;
-  letter-spacing: 0.14em;
+  font-weight: 500;
+  letter-spacing: 0.12em;
 }
 
 #gallery-root .gallery-controls {
   max-width: calc(100vw - 96px);
+  text-align: center;
   white-space: normal;
 }
 
