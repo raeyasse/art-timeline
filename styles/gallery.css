@@ -233,9 +233,10 @@
   pointer-events: none;
 }
 
-/* "Click to continue" under the crosshair after Esc. */
+/* "Click to continue" takes the crosshair's place after Esc. */
 #gallery-root .gallery-resume-hint {
-  top: calc(50% + 20px);
+  top: 50%;
+  transform: translate(-50%, -50%);
 }
 
 /* Contextual hints and the controls list, low and centred, clear of the corner HUD. */
