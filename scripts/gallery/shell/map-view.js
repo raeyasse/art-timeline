@@ -99,18 +99,19 @@ export function createMapView({
   let path = null;
   let elapsed = 0;
   let overviewAspect = 0;
+  let overviewWidth = 0;
   let overviewHeight = 0;
   /** Visible floor of each room in the current overview. */
   let floors = [];
   /** Room shown in the caption bar, or null. */
   let activeRoom = null;
-  const labelSize = { width: 0, height: 0 };
   const floorSize = { width: 0, height: 0 };
 
   const layer = document.createElement("div");
   layer.className = "map-view";
   layer.hidden = true;
   const labels = eras.map(createLabel);
+  const measuredSizes = labels.map(() => ({ width: 0, height: 0 }));
   const hint = document.createElement("p");
   hint.className = "map-view-hint";
   hint.textContent = HINT_TEXT;
@@ -144,6 +145,7 @@ export function createMapView({
     if (state !== OPEN) setActiveRoom(null);
     layer.hidden = state !== OPEN;
     root.classList.toggle(MAP_VIEW_CLASS, state !== CLOSED);
+    if (state === OPEN) placeLabels();
   }
 
   function readCamera() {
@@ -162,6 +164,7 @@ export function createMapView({
 
   function overviewView() {
     overviewAspect = camera.aspect;
+    overviewWidth = canvas.clientWidth;
     overviewHeight = canvas.clientHeight;
     const { position } = overviewPose(ROOMS, camera.fov, camera.aspect, BOTTOM_BAR_HEIGHT / overviewHeight);
     floors = ROOMS.map((room) => visibleFloor(room, position));
@@ -223,11 +226,18 @@ export function createMapView({
   /**
    * Center each label on its room's visible floor, scaled to fit it. The camera looks straight
    * down with north up, so two opposite corners give the floor's rectangle on screen.
+   * Reads all DOM sizes before writing transforms to avoid forced synchronous layout thrashing.
    */
   function placeLabels() {
     camera.updateMatrixWorld();
     const { clientWidth, clientHeight } = canvas;
-    labels.forEach(({ button }, index) => {
+    for (let index = 0; index < labels.length; index += 1) {
+      const { button } = labels[index];
+      measuredSizes[index].width = button.offsetWidth;
+      measuredSizes[index].height = button.offsetHeight;
+    }
+    for (let index = 0; index < labels.length; index += 1) {
+      const { button } = labels[index];
       const floor = floors[index];
       projected.set(floor.minX, 0, floor.minZ).project(camera);
       const left = ((projected.x + 1) / 2) * clientWidth;
@@ -235,13 +245,11 @@ export function createMapView({
       projected.set(floor.maxX, 0, floor.maxZ).project(camera);
       floorSize.width = ((projected.x + 1) / 2) * clientWidth - left;
       floorSize.height = ((1 - projected.y) / 2) * clientHeight - top;
-      labelSize.width = button.offsetWidth;
-      labelSize.height = button.offsetHeight;
       const x = left + floorSize.width / 2;
       const y = top + floorSize.height / 2;
-      const scale = labelScale(labelSize, floorSize);
+      const scale = labelScale(measuredSizes[index], floorSize);
       button.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) scale(${scale})`;
-    });
+    }
   }
 
   /** Room under the pointer: the one a visible wall face belongs to, otherwise the floor's; or null. */
@@ -300,8 +308,13 @@ export function createMapView({
     if (state === CLOSED) return;
     if (state !== OPEN) stepFlight(dt);
     if (state !== OPEN) return;
-    if (camera.aspect !== overviewAspect || canvas.clientHeight !== overviewHeight) applyView(overviewView());
-    placeLabels();
+    const resized = camera.aspect !== overviewAspect
+      || canvas.clientWidth !== overviewWidth
+      || canvas.clientHeight !== overviewHeight;
+    if (resized) {
+      applyView(overviewView());
+      placeLabels();
+    }
   }
 
   /** True from the M press until the visitor stands in a room again. */
