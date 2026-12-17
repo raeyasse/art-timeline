@@ -1,14 +1,19 @@
-// Gallery lighting (SPEC-08b, SPEC-09b): one neutral laylight per room with soft fill, and a brass
-// picture light with a glowing strip above each painting, whose warm light falls on the wall, the
-// frame's top edge and the canvas. Sizes and positions come from core/picture-lights.js.
+// Gallery lighting (SPEC-08b, SPEC-09b, SPEC-14): one neutral laylight per room with soft fill, and a
+// brass picture light with a glowing strip above each painting, whose warm light falls on the wall,
+// the frame's top edge and the canvas. Sizes and positions come from core/picture-lights.js.
+// The laylight's light is baked into the static surfaces once at load (core/laylight-bake.js) and
+// added by the materials' shaders; ?debug&bake=0 brings back the live area lights for an A/B check.
 
 import {
   AdditiveBlending,
   BoxGeometry,
+  BufferAttribute,
   CanvasTexture,
+  Color,
   CylinderGeometry,
   Group,
   HemisphereLight,
+  InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   MeshBasicMaterial,
@@ -18,13 +23,13 @@ import {
   RectAreaLight,
   Vector3,
 } from "three";
-import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUniformsLib.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CEILING_HEIGHT, ROOMS, slotCapacity } from "../core/floor-plan.js";
 import {
   canvasWash, CATCH_PEAK, catchStrength, FAN_PEAK, fanStrength, frameCatch, laylightRect, lightFan, lightStrip, outerRect,
   pictureLightParts, WASH_PEAK, washStrength,
 } from "../core/picture-lights.js";
+import { bakedLight, LAYLIGHT_Y } from "../core/laylight-bake.js";
 
 const LIGHT_COLOR = 0xfff1dc;
 const FILL_SKY_COLOR = 0xfff4e4;
@@ -32,9 +37,17 @@ const FILL_GROUND_COLOR = 0x9a8468;
 
 const AREA_LIGHT_INTENSITY = 1.7;
 const FILL_INTENSITY = 0.7;
+/**
+ * Baked light relative to the old area light. The shader adds form factor × colour × intensity ×
+ * diffuse colour, which is the area light's own diffuse term, so 1 matches it exactly; only its
+ * specular highlight is gone.
+ */
+const BAKE_SCALE = 1;
+/** Name of the per-vertex (or per-instance) form factor attribute of baked meshes. */
+const BAKED_LIGHT_ATTRIBUTE = "bakedLight";
+const BAKED_LIGHT_CACHE_KEY = "baked-laylight";
 
 const PANEL_Y = CEILING_HEIGHT - 0.01;
-const AREA_LIGHT_Y = CEILING_HEIGHT - 0.02;
 const SURROUND_WIDTH = 0.14;
 const SURROUND_HEIGHT = 0.04;
 
@@ -56,32 +69,167 @@ const CATCH_RENDER_ORDER = 3;
 
 const UP = new Vector3(0, 1, 0);
 
-/** One light per room, filling the laylight panel and facing down. */
+/** Laylight colour × intensity, shared by every baked material; black while ?debug&bake=0. */
+const bakedLightColor = { value: new Color(LIGHT_COLOR).multiplyScalar(AREA_LIGHT_INTENSITY * BAKE_SCALE) };
+const BAKED_LIGHT_ON = bakedLightColor.value.clone();
+const BAKED_LIGHT_OFF = new Color(0, 0, 0);
+
+/** Add the baked laylight to a MeshStandardMaterial's shader, as the area light's diffuse term. */
+function addBakedLight(shader) {
+  shader.uniforms.bakedLightColor = bakedLightColor;
+  shader.vertexShader = shader.vertexShader
+    .replace("#include <common>", `#include <common>\nattribute float ${BAKED_LIGHT_ATTRIBUTE};\nvarying float vBakedLight;`)
+    .replace("#include <color_vertex>", `#include <color_vertex>\n\tvBakedLight = ${BAKED_LIGHT_ATTRIBUTE};`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace("#include <common>", "#include <common>\nuniform vec3 bakedLightColor;\nvarying float vBakedLight;")
+    .replace(
+      "#include <lights_fragment_maps>",
+      "#include <lights_fragment_maps>\n\treflectedLight.directDiffuse += vBakedLight * bakedLightColor * material.diffuseContribution;",
+    );
+}
+
+function bakedLightCacheKey() {
+  return BAKED_LIGHT_CACHE_KEY;
+}
+
+/**
+ * Make a MeshStandardMaterial add the baked laylight. Every mesh using it needs the attribute from
+ * bakeGeometry(), bakeInstances() or createInstanceBake().
+ * @template {import("three").MeshStandardMaterial} M
+ * @param {M} material
+ * @returns {M} The same material.
+ */
+export function useBakedLight(material) {
+  material.onBeforeCompile = addBakedLight;
+  material.customProgramCacheKey = bakedLightCacheKey;
+  return material;
+}
+
+/**
+ * Bake the laylight into every vertex of a geometry in world coordinates (it needs normals).
+ * @param {import("three").BufferGeometry} geometry
+ * @returns {import("three").BufferGeometry} The same geometry.
+ */
+export function bakeGeometry(geometry) {
+  const { position, normal } = geometry.attributes;
+  const values = new Float32Array(position.count);
+  const point = { x: 0, y: 0, z: 0 };
+  const direction = { x: 0, y: 0, z: 0 };
+  for (let i = 0; i < position.count; i++) {
+    point.x = position.getX(i);
+    point.y = position.getY(i);
+    point.z = position.getZ(i);
+    direction.x = normal.getX(i);
+    direction.y = normal.getY(i);
+    direction.z = normal.getZ(i);
+    values[i] = bakedLight(point, direction);
+  }
+  geometry.setAttribute(BAKED_LIGHT_ATTRIBUTE, new BufferAttribute(values, 1));
+  return geometry;
+}
+
+/**
+ * Give an instanced geometry one baked value per instance, all 0 until setInstanceBake().
+ * @param {import("three").BufferGeometry} geometry Geometry of the InstancedMesh.
+ * @param {number} capacity Number of instances.
+ * @returns {InstancedBufferAttribute}
+ */
+export function createInstanceBake(geometry, capacity) {
+  const attribute = new InstancedBufferAttribute(new Float32Array(capacity), 1);
+  geometry.setAttribute(BAKED_LIGHT_ATTRIBUTE, attribute);
+  return attribute;
+}
+
+/**
+ * Bake the laylight at one point into one instance (or into every vertex of a small mesh).
+ * @param {import("three").BufferAttribute} attribute From createInstanceBake() or createConstantBake().
+ * @param {number} index Instance index.
+ * @param {{x:number, y:number, z:number}} point World position.
+ * @param {{x:number, y:number, z:number}} normal Unit normal.
+ */
+export function setInstanceBake(attribute, index, point, normal) {
+  attribute.setX(index, bakedLight(point, normal));
+  attribute.needsUpdate = true;
+}
+
+/**
+ * Bake every instance of an InstancedMesh at its geometry's centre.
+ * @param {InstancedMesh} mesh Instances already placed.
+ * @param {(index:number) => {x:number, y:number, z:number}} normalOf Unit normal of an instance.
+ */
+export function bakeInstances(mesh, normalOf) {
+  const attribute = createInstanceBake(mesh.geometry, mesh.count);
+  mesh.geometry.computeBoundingBox();
+  const local = mesh.geometry.boundingBox.getCenter(new Vector3());
+  const matrix = new Matrix4();
+  const center = new Vector3();
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, matrix);
+    setInstanceBake(attribute, i, center.copy(local).applyMatrix4(matrix), normalOf(i));
+  }
+}
+
+/**
+ * Give a small mesh's geometry one baked value on every vertex; set it with setConstantBake().
+ * @param {import("three").BufferGeometry} geometry
+ * @returns {BufferAttribute}
+ */
+export function createConstantBake(geometry) {
+  const attribute = new BufferAttribute(new Float32Array(geometry.attributes.position.count), 1);
+  geometry.setAttribute(BAKED_LIGHT_ATTRIBUTE, attribute);
+  return attribute;
+}
+
+/**
+ * Bake the laylight at one point into every vertex of a createConstantBake() attribute.
+ * @param {BufferAttribute} attribute
+ * @param {{x:number, y:number, z:number}} point World position.
+ * @param {{x:number, y:number, z:number}} normal Unit normal.
+ */
+export function setConstantBake(attribute, point, normal) {
+  const value = bakedLight(point, normal);
+  for (let i = 0; i < attribute.count; i++) attribute.setX(i, value);
+  attribute.needsUpdate = true;
+}
+
+/** One live light per room, filling the laylight panel and facing down (only for ?debug&bake=0). */
 function createAreaLight(room) {
   const { center, width, depth } = laylightRect(room);
   const light = new RectAreaLight(LIGHT_COLOR, AREA_LIGHT_INTENSITY, width, depth);
-  light.position.set(center.x, AREA_LIGHT_Y, center.z);
+  light.position.set(center.x, LAYLIGHT_Y, center.z);
   light.rotation.x = -Math.PI / 2;
   return light;
 }
 
+/** Load the area-light tables only when asked for, then add the live lights. */
+async function addAreaLights(lights, rooms, isDisposed) {
+  const { RectAreaLightUniformsLib } = await import("three/addons/lights/RectAreaLightUniformsLib.js");
+  if (isDisposed()) return;
+  RectAreaLightUniformsLib.init();
+  lights.add(...rooms.map(createAreaLight));
+}
+
 /**
- * Add the room lights and the soft fill to the scene.
+ * Add the soft fill to the scene and switch the baked laylight on, or for the dev-only A/B check
+ * (?debug&bake=0) switch the bake off and add the six live area lights.
  * @param {import("three").Scene} scene Target scene.
  * @param {ReadonlyArray<import("../core/floor-plan.js").Room>} rooms ROOMS; one light each.
- * @param {{areaLights?:boolean}} [options] `areaLights: false` (dev-only ?debug&area=0) keeps only the fill.
+ * @param {{areaLights?:boolean, bake?:boolean}} [options] `bake: false` uses live area lights;
+ *   with it, `areaLights: false` (?debug&bake=0&area=0) keeps only the fill.
  * @returns {{dispose:() => void}}
  */
-export function createRoomLights(scene, rooms, { areaLights = true } = {}) {
-  RectAreaLightUniformsLib.init();
+export function createRoomLights(scene, rooms, { areaLights = true, bake = true } = {}) {
   const lights = new Group();
-  lights.add(
-    new HemisphereLight(FILL_SKY_COLOR, FILL_GROUND_COLOR, FILL_INTENSITY),
-    ...(areaLights ? rooms.map(createAreaLight) : []),
-  );
+  lights.add(new HemisphereLight(FILL_SKY_COLOR, FILL_GROUND_COLOR, FILL_INTENSITY));
   scene.add(lights);
+  bakedLightColor.value.copy(bake ? BAKED_LIGHT_ON : BAKED_LIGHT_OFF);
+  let disposed = false;
+  if (!bake && areaLights) {
+    addAreaLights(lights, rooms, () => disposed).catch((error) => console.warn("Area lights failed to load", error));
+  }
 
   function dispose() {
+    disposed = true;
     scene.remove(lights);
     lights.children.forEach((light) => light.dispose());
   }

@@ -8,6 +8,7 @@ import {
 } from "three";
 import { LABEL, labelRect, wrapText } from "../core/wall-labels.js";
 import { createFrameShadows } from "./frame-shadows.js";
+import { createInstanceBake, setInstanceBake, useBakedLight } from "./lighting.js";
 
 const CARD_COLOR = "#f6f1e6";
 const GOLD_COLOR = "#b8975a";
@@ -133,8 +134,11 @@ function loadFonts({ title, artist, date, medium = "", origin = "" }) {
 export function createWallLabels(scene, capacity) {
   const geometry = createCardGeometry();
   const nonsense = createCardTexture();
-  const material = new MeshStandardMaterial({ map: nonsense.texture, roughness: CARD_ROUGHNESS, metalness: 0 });
+  const material = useBakedLight(
+    new MeshStandardMaterial({ map: nonsense.texture, roughness: CARD_ROUGHNESS, metalness: 0 }),
+  );
   const cards = new InstancedMesh(geometry, material, capacity);
+  const cardBake = createInstanceBake(geometry, capacity);
   cards.count = 0;
   cards.frustumCulled = false;
   const shadows = createFrameShadows(scene, capacity);
@@ -189,6 +193,7 @@ export function createWallLabels(scene, capacity) {
     if (labels.has(painting) || labels.size >= capacity) return;
     const rect = labelRect(painting.slot, painting.placement);
     const label = { index: cards.count, shadowIndex: shadows.add(), rect };
+    setInstanceBake(cardBake, label.index, rect.center, { x: Math.sin(rect.rotationY), y: 0, z: Math.cos(rect.rotationY) });
     cards.count += 1;
     labels.set(painting, label);
     writeLabel(label, !(isLifted && painting === active));

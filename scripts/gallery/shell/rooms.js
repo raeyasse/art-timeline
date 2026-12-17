@@ -1,6 +1,6 @@
 // Floors, ceilings, walls, millwork and gilt era inscriptions built from core/floor-plan.js,
 // core/millwork.js and core/floors.js (SPEC-05c behavior 1, SPEC-08a, SPEC-11), and the laylight
-// panels in the ceilings (SPEC-08b).
+// panels in the ceilings (SPEC-08b). The laylight is baked into every lit surface (SPEC-14).
 
 import {
   BoxGeometry,
@@ -21,7 +21,7 @@ import {
   WALL_THICKNESS,
 } from "../core/floor-plan.js";
 import { INSCRIPTION, inscriptionRects } from "../core/floors.js";
-import { createLaylightGeometry, createLaylightSurroundGeometry } from "./lighting.js";
+import { bakeGeometry, createLaylightGeometry, createLaylightSurroundGeometry, useBakedLight } from "./lighting.js";
 import {
   createCeilingGeometry,
   createCrownGeometry,
@@ -85,26 +85,29 @@ function addLintelBlockers(group, geometry, material) {
 
 /**
  * Materials of all visible surfaces; `paint` has one wall colour per room. `vertexColors` adds the
- * contact shadows baked into walls and millwork, and the panels' own colours.
+ * contact shadows baked into walls and millwork, and the panels' own colours. Surfaces below the
+ * laylight add its baked light; the ceiling is above it and the gilt letters are metal, which has
+ * no diffuse light to add.
  */
 function createMaterials(eras, textures) {
+  const baked = (options) => useBakedLight(new MeshStandardMaterial(options));
   return {
-    floor: new MeshStandardMaterial({ map: textures.floor, roughness: FLOOR_ROUGHNESS }),
+    floor: baked({ map: textures.floor, roughness: FLOOR_ROUGHNESS }),
     inscription: new MeshStandardMaterial({
       map: textures.inscription, color: GILT_COLOR, metalness: GILT_METALNESS, roughness: GILT_ROUGHNESS,
       transparent: true, depthWrite: false,
     }),
     ceiling: new MeshStandardMaterial({ color: PALETTE.ceiling, roughness: WALL_ROUGHNESS }),
-    frieze: new MeshStandardMaterial({ color: PALETTE.frieze, roughness: WALL_ROUGHNESS, vertexColors: true }),
-    trim: new MeshStandardMaterial({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS, vertexColors: true }),
-    crown: new MeshStandardMaterial({
+    frieze: baked({ color: PALETTE.frieze, roughness: WALL_ROUGHNESS, vertexColors: true }),
+    trim: baked({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS, vertexColors: true }),
+    crown: baked({
       color: PALETTE.trim, roughness: TRIM_ROUGHNESS, vertexColors: true,
     }),
     laylight: new MeshBasicMaterial({ color: LAYLIGHT_COLOR }),
-    laylightSurround: new MeshStandardMaterial({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS }),
-    panel: new MeshStandardMaterial({ roughness: TRIM_ROUGHNESS, vertexColors: true }),
-    stone: new MeshStandardMaterial({ color: PALETTE.stone, roughness: STONE_ROUGHNESS }),
-    paint: eras.map(({ id }) => new MeshStandardMaterial({
+    laylightSurround: baked({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS }),
+    panel: baked({ roughness: TRIM_ROUGHNESS, vertexColors: true }),
+    stone: baked({ color: PALETTE.stone, roughness: STONE_ROUGHNESS }),
+    paint: eras.map(({ id }) => baked({
       color: ERA_STYLES[id].wallColor, roughness: WALL_ROUGHNESS, vertexColors: true,
     })),
   };
@@ -118,6 +121,19 @@ function createInscriptionGeometry(eraCount) {
     for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - (roomIndex + 1 - uv.getY(i)) / eraCount);
     return geometry.rotateY(rotationY).translate(center.x, center.y, center.z);
   }));
+}
+
+/**
+ * Bake the laylight into every merged surface whose material adds it. The wainscot panels are
+ * instanced and baked per panel by createWainscotPanels().
+ * @returns {number} Milliseconds spent.
+ */
+function bakeSurfaces(group, bakedMaterials) {
+  const start = performance.now();
+  for (const mesh of group.children) {
+    if (!mesh.isInstancedMesh && bakedMaterials.has(mesh.material)) bakeGeometry(mesh.geometry);
+  }
+  return performance.now() - start;
 }
 
 /** Add the visible surfaces, merged so each material needs at most one draw call per room. */
@@ -146,11 +162,11 @@ function addSurfaces(group, materials, eraCount) {
  * Build all room surfaces, millwork and era inscriptions and add them to the scene.
  * @param {import("three").Scene} scene Target scene.
  * @param {ReadonlyArray<{id:string, label:string, dates:string}>} eras One entry per room (ERAS).
- * @returns {{wallMeshes:Mesh[], setCeilingOpacity:(opacity:number) => void, dispose:() => void}}
+ * @returns {{wallMeshes:Mesh[], setCeilingOpacity:(opacity:number) => void, bakeMs:number, dispose:() => void}}
  *   `wallMeshes` are invisible boxes matching the walls and lintels, each with
  *   `userData.painting` = null, for createPaintings' `pickBlockers` and the map view's raycast
  *   (a Raycaster ignores `visible`); `setCeilingOpacity` fades every ceiling, laylight and
- *   crown molding (0 hides them).
+ *   crown molding (0 hides them); `bakeMs` is the time the laylight bake took (shown with ?debug).
  */
 export function createRooms(scene, eras) {
   const group = new Group();
@@ -163,6 +179,8 @@ export function createRooms(scene, eras) {
   const materials = createMaterials(eras, textures);
 
   addSurfaces(group, materials, eras.length);
+  const { floor, frieze, trim, crown, laylightSurround, panel, stone, paint } = materials;
+  const bakeMs = bakeSurfaces(group, new Set([floor, frieze, trim, crown, laylightSurround, panel, stone, ...paint]));
   const wallMeshes = [
     ...addWallBlockers(group, box, blockerMaterial),
     ...addLintelBlockers(group, box, blockerMaterial),
@@ -193,5 +211,5 @@ export function createRooms(scene, eras) {
     Object.values(textures).forEach((t) => t.dispose());
   }
 
-  return { wallMeshes, setCeilingOpacity, dispose };
+  return { wallMeshes, setCeilingOpacity, bakeMs, dispose };
 }

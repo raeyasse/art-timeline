@@ -1,5 +1,6 @@
 // Tufted leather benches on era-coloured rugs (SPEC-09a). Sizes, positions and colours come from
-// core/furniture.js. All benches share one merged mesh and one instanced mesh of buttons.
+// core/furniture.js. All benches share one merged mesh and one instanced mesh of buttons. The
+// laylight is baked into benches and rugs per vertex and into buttons per button (SPEC-14).
 
 import {
   BoxGeometry,
@@ -29,6 +30,7 @@ import {
   seatDrop,
   tuftPoints,
 } from "../core/furniture.js";
+import { bakeGeometry, bakeInstances, useBakedLight } from "./lighting.js";
 
 const LEATHER_COLOR = 0x6e341a;
 const BUTTON_COLOR = 0x4a2110;
@@ -64,6 +66,7 @@ const PATTERN_DOT_RADIUS = 0.022;
 const SHADOW_COLOR = "rgba(0, 0, 0, 0.45)";
 const SHADOW_BLUR = 0.16;
 const SHADOW_MARGIN = 0.02;
+const BUTTON_NORMAL = Object.freeze({ x: 0, y: 1, z: 0 });
 
 /** Give a geometry one vertex colour, so differently coloured parts can share a material. */
 function paint(geometry, hex) {
@@ -204,34 +207,42 @@ function createRugTexture(placement) {
   return texture;
 }
 
-/** A matte plane just above the parquet; polygonOffset keeps the two from flickering. */
+/**
+ * A matte plane just above the parquet, in world coordinates so it can be baked; polygonOffset
+ * keeps the two from flickering.
+ */
 function createRug(placement) {
   const rug = rugRect(placement);
-  const geometry = new PlaneGeometry(rug.maxX - rug.minX, rug.maxZ - rug.minZ).rotateX(-Math.PI / 2);
-  const material = new MeshStandardMaterial({
+  const geometry = new PlaneGeometry(rug.maxX - rug.minX, rug.maxZ - rug.minZ)
+    .rotateX(-Math.PI / 2)
+    .translate(placement.center.x, RUG_Y, placement.center.z);
+  const material = useBakedLight(new MeshStandardMaterial({
     map: createRugTexture(placement),
     roughness: RUG_ROUGHNESS,
     polygonOffset: true,
     polygonOffsetFactor: RUG_OFFSET_FACTOR,
     polygonOffsetUnits: RUG_OFFSET_UNITS,
-  });
-  const mesh = new Mesh(geometry, material);
-  mesh.position.set(placement.center.x, RUG_Y, placement.center.z);
-  return mesh;
+  }));
+  return new Mesh(geometry, material);
 }
 
 /**
  * Build the benches and rugs and add them to the scene.
  * @param {import("three").Scene} scene Target scene.
- * @returns {{setOpacity:(opacity:number) => void, dispose:() => void}}
- *   `setOpacity` fades all furniture; 0 hides it.
+ * @returns {{setOpacity:(opacity:number) => void, bakeMs:number, dispose:() => void}}
+ *   `setOpacity` fades all furniture; 0 hides it. `bakeMs` is the time the laylight bake took.
  */
 export function createFurniture(scene) {
   const group = new Group();
-  const benchMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: BENCH_ROUGHNESS });
+  const benchMaterial = useBakedLight(new MeshStandardMaterial({ vertexColors: true, roughness: BENCH_ROUGHNESS }));
   const benches = new Mesh(createBenchGeometry(), benchMaterial);
   const buttons = createButtons(benchMaterial);
   const rugs = furniturePlacements().map(createRug);
+  const bakeStart = performance.now();
+  bakeGeometry(benches.geometry);
+  bakeInstances(buttons, () => BUTTON_NORMAL);
+  for (const rug of rugs) bakeGeometry(rug.geometry);
+  const bakeMs = performance.now() - bakeStart;
   const materials = [benchMaterial, ...rugs.map((rug) => rug.material)];
   group.add(benches, buttons, ...rugs);
   scene.add(group);
@@ -256,5 +267,5 @@ export function createFurniture(scene) {
     materials.forEach((material) => material.dispose());
   }
 
-  return { setOpacity, dispose };
+  return { setOpacity, bakeMs, dispose };
 }
