@@ -64,6 +64,7 @@ export function createZoom({ root, camera, canvas, paintings, wallLabels, detail
 
   let state = IDLE;
   let hovered = null;
+  let outlinePlacement = null;
   let active = null;
   let savedPose = null;
   let tweenFrom = null;
@@ -79,12 +80,24 @@ export function createZoom({ root, camera, canvas, paintings, wallLabels, detail
   const viewport = { width: 0, height: 0 };
   let framedPlacement = null;
 
+  /** Cached camera pose and pickable list length to skip redundant raycasts while standing still. */
+  let lastCanPick = false;
+  let lastPickableCount = -1;
+  let lastCamX = NaN;
+  let lastCamY = NaN;
+  let lastCamZ = NaN;
+  let lastQuatX = NaN;
+  let lastQuatY = NaN;
+  let lastQuatZ = NaN;
+  let lastQuatW = NaN;
+
   const isLocked = () => document.pointerLockElement === canvas;
 
   function setHovered(painting) {
     if (painting === hovered) return;
     outline.removeFromParent();
     hovered = painting;
+    outlinePlacement = null;
     outline.visible = painting !== null;
     root.classList.toggle(HOVER_CLASS, painting !== null);
     if (painting) painting.group.add(outline);
@@ -92,15 +105,17 @@ export function createZoom({ root, camera, canvas, paintings, wallLabels, detail
 
   /** Keep the shared outline on the hovered frame's outer edge (the frame is resized after its texture loads). */
   function syncOutline() {
-    const { outerWidth, outerHeight, depth } = hovered.placement;
+    if (hovered.placement === outlinePlacement) return;
+    outlinePlacement = hovered.placement;
+    const { outerWidth, outerHeight, depth } = outlinePlacement;
     outline.position.set(0, 0, depth / 2);
     outline.scale.set(outerWidth, outerHeight, depth).multiplyScalar(OUTLINE_GROW);
   }
 
-  function pick() {
+  function pick(pickables) {
     hits.length = 0;
     raycaster.setFromCamera(screenCenter, camera);
-    raycaster.intersectObjects(paintings.getPickables(), false, hits);
+    raycaster.intersectObjects(pickables, false, hits);
     return hits.length > 0 ? hits[0].object.userData.painting : null;
   }
 
@@ -215,6 +230,7 @@ export function createZoom({ root, camera, canvas, paintings, wallLabels, detail
     corners = null;
     savedPose = null;
     state = IDLE;
+    lastCanPick = false;
     root.classList.remove(ZOOMED_CLASS);
   }
 
@@ -257,7 +273,31 @@ export function createZoom({ root, camera, canvas, paintings, wallLabels, detail
       return;
     }
     if (state !== IDLE) return;
-    setHovered(isLocked() && !isMapView() ? pick() : null);
+    const canPick = isLocked() && !isMapView();
+    if (!canPick) {
+      lastCanPick = false;
+      setHovered(null);
+      return;
+    }
+    const pickables = paintings.getPickables();
+    const { x, y, z } = camera.position;
+    const { x: qx, y: qy, z: qz, w: qw } = camera.quaternion;
+    const dirty = !lastCanPick
+      || pickables.length !== lastPickableCount
+      || x !== lastCamX || y !== lastCamY || z !== lastCamZ
+      || qx !== lastQuatX || qy !== lastQuatY || qz !== lastQuatZ || qw !== lastQuatW;
+    if (dirty) {
+      lastCanPick = true;
+      lastPickableCount = pickables.length;
+      lastCamX = x;
+      lastCamY = y;
+      lastCamZ = z;
+      lastQuatX = qx;
+      lastQuatY = qy;
+      lastQuatZ = qz;
+      lastQuatW = qw;
+      setHovered(pick(pickables));
+    }
     if (hovered) syncOutline();
   }
 
