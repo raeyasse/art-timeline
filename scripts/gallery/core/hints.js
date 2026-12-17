@@ -11,6 +11,19 @@ export const HINTS = Object.freeze({
 
 /** How long a hint stays if its action isn't done. */
 export const HINT_SHOW_MS = 6000;
+/** Shortest time a hint stays up, even if its action is done at once (no abrupt vanishing). */
+export const HINT_MIN_MS = 2500;
+/** Fade out, then in, when one hint gives way to the next (matches styles/gallery.css). */
+export const HINT_FADE_MS = 700;
+
+/**
+ * How long to wait before an action may end the hint on screen.
+ * @param {number} visibleForMs How long the hint has been showing.
+ * @returns {number} Milliseconds, 0 when it may go now.
+ */
+export function doneDelay(visibleForMs) {
+  return Math.max(0, HINT_MIN_MS - visibleForMs);
+}
 
 /** Event that brings up a hint, and event that means its action has been done. */
 const TRIGGERS = { arrive: "walk", paintingInSight: "inspect", roomChanged: "map" };

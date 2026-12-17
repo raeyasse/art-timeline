@@ -59,3 +59,12 @@ test("unknown events change nothing", () => {
   const state = run("arrive");
   assert.deepEqual(nextHints(state, "other"), state);
 });
+
+test("a hint stays up a minimum time before an action can end it", async () => {
+  const { HINT_MIN_MS, HINT_FADE_MS, doneDelay } = await import("../scripts/gallery/core/hints.js");
+  assert.ok(HINT_MIN_MS >= 2000 && HINT_MIN_MS < 6000);
+  assert.ok(HINT_FADE_MS >= 400 && HINT_FADE_MS <= 1000);
+  assert.equal(doneDelay(0), HINT_MIN_MS);
+  assert.equal(doneDelay(1000), HINT_MIN_MS - 1000);
+  assert.equal(doneDelay(HINT_MIN_MS + 500), 0);
+});
