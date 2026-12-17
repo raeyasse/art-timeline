@@ -86,7 +86,18 @@ body.gallery-active > footer {
   transition: border-color 0.2s, opacity 0.2s;
 }
 .landing-mute-btn:hover { border-color: rgba(250, 240, 202, 0.82); }
-.landing-mute-btn.muted { opacity: 0.35; }
+/* Sound off: the note dims and a diagonal line runs edge to edge across the circle. */
+.landing-mute-btn.muted span { opacity: 0.55; }
+.landing-mute-btn.muted::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: rgba(250, 240, 202, 0.82);
+  transform: rotate(-45deg);
+}
 
 #landing-page::before {
   content: '';

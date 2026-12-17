@@ -89,10 +89,55 @@
   outline-offset: 3px;
 }
 
-#gallery-root .gallery-exit {
+/* Exit and the sound button, bottom left. */
+#gallery-root .gallery-bottom-left {
   position: absolute;
   bottom: 16px;
   left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Round sound button, the size of the Exit pill's height; off = a diagonal line across it. */
+#gallery-root .gallery-sound {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(242, 236, 224, 0.35);
+  border-radius: 50%;
+  background: rgba(16, 16, 16, 0.72);
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#gallery-root .gallery-sound:hover {
+  background: rgba(242, 236, 224, 0.16);
+}
+
+#gallery-root .gallery-sound:focus-visible {
+  outline: 2px solid #f2ece0;
+  outline-offset: 3px;
+}
+
+#gallery-root .gallery-sound.is-muted .gallery-sound-note {
+  opacity: 0.55;
+}
+
+#gallery-root .gallery-sound.is-muted::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: rgba(242, 236, 224, 0.82);
+  transform: rotate(-45deg);
 }
 
 #gallery-root .gallery-error-chip {

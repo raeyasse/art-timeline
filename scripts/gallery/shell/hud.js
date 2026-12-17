@@ -6,6 +6,9 @@ import {
   initialEntry, initialStrip, nextEntry, nextStrip, shouldTuck, stripLayout,
   TUCK_DELAY_MS,
 } from "../core/hud-layout.js";
+import {
+  SOUND_CHANGE_EVENT, SOUND_KEY, SOUND_TOGGLE_EVENT, isSoundOn, soundLabel,
+} from "../core/sound.js";
 
 const LOADING_TEXT = "Loading artworks…";
 const RESUME_TEXT = "Click to continue · H for controls";
@@ -27,6 +30,7 @@ const CONTROLS = [
   { key: "M", word: "map" },
   { key: "ESC", word: "release" },
   { key: "H", word: "hide" },
+  { key: "N", word: "sound" },
   { key: "CLICK", word: "inspect" },
 ];
 
@@ -140,6 +144,11 @@ function createControlsBar(container) {
 export function createHud(container, crosshair, { onExit }) {
   const exitButton = createButton("gallery-exit", EXIT_TEXT);
   exitButton.setAttribute("aria-label", EXIT_LABEL);
+  const soundButton = createButton("gallery-sound");
+  soundButton.append(createElement("span", "gallery-sound-note", "♪"));
+  soundButton.firstChild.setAttribute("aria-hidden", "true");
+  const bottomLeft = createElement("div", "gallery-bottom-left");
+  bottomLeft.append(exitButton, soundButton);
   const chips = createElement("div", "gallery-chips");
   const roomChip = createElement("p", "gallery-chip gallery-room-chip");
   const loadingChip = createElement("p", "gallery-chip gallery-loading-chip", LOADING_TEXT);
@@ -149,7 +158,7 @@ export function createHud(container, crosshair, { onExit }) {
   const resumeHint = createElement("p", "gallery-resume-hint", RESUME_TEXT);
   resumeHint.setAttribute("role", "status");
   resumeHint.hidden = true;
-  container.append(resumeHint, exitButton, chips);
+  container.append(resumeHint, bottomLeft, chips);
   crosshair.hidden = true;
   const controlsBar = createControlsBar(container);
   const root = container.closest("#gallery-root");
@@ -161,6 +170,19 @@ export function createHud(container, crosshair, { onExit }) {
   const errorChips = new Map();
 
   exitButton.addEventListener("click", onExit);
+
+  /** Mirror the sound state that scripts/landing.js owns. */
+  function showSound() {
+    const on = isSoundOn(document.documentElement.dataset.sound);
+    soundButton.classList.toggle("is-muted", !on);
+    soundButton.setAttribute("aria-pressed", String(!on));
+    soundButton.setAttribute("aria-label", soundLabel(on));
+    soundButton.title = soundLabel(on);
+  }
+  const requestSoundToggle = () => document.dispatchEvent(new CustomEvent(SOUND_TOGGLE_EVENT));
+  soundButton.addEventListener("click", requestSoundToggle);
+  document.addEventListener(SOUND_CHANGE_EVENT, showSound);
+  showSound();
 
   /** Show "Room n of N — Era" for the room the visitor is in. */
   function setRoom(index, roomCount, eraLabel) {
@@ -194,6 +216,7 @@ export function createHud(container, crosshair, { onExit }) {
 
   const handleKeyDown = (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || root.hidden) return;
+    if (!event.repeat && event.key.toLowerCase() === SOUND_KEY) requestSoundToggle();
     if (HIDING_CLASSES.some((name) => root.classList.contains(name))) return;
     if (entry.walking && MOVEMENT_CODES.has(event.code)) controlsBar.moved();
     if (!event.repeat && event.key.toLowerCase() === TOGGLE_KEY) controlsBar.toggle();
@@ -219,10 +242,12 @@ export function createHud(container, crosshair, { onExit }) {
 
   function dispose() {
     exitButton.removeEventListener("click", onExit);
+    soundButton.removeEventListener("click", requestSoundToggle);
+    document.removeEventListener(SOUND_CHANGE_EVENT, showSound);
     document.removeEventListener("keydown", handleKeyDown);
     controlsBar.dispose();
     resumeHint.remove();
-    exitButton.remove();
+    bottomLeft.remove();
     chips.remove();
     errorChips.clear();
   }
