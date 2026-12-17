@@ -94,14 +94,14 @@ function createMaterials(eras, textures) {
       map: textures.inscription, color: GILT_COLOR, metalness: GILT_METALNESS, roughness: GILT_ROUGHNESS,
       transparent: true, depthWrite: false,
     }),
-    ceiling: new MeshStandardMaterial({ color: PALETTE.ceiling, roughness: WALL_ROUGHNESS, transparent: true }),
+    ceiling: new MeshStandardMaterial({ color: PALETTE.ceiling, roughness: WALL_ROUGHNESS }),
     frieze: new MeshStandardMaterial({ color: PALETTE.frieze, roughness: WALL_ROUGHNESS, vertexColors: true }),
     trim: new MeshStandardMaterial({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS, vertexColors: true }),
     crown: new MeshStandardMaterial({
-      color: PALETTE.trim, roughness: TRIM_ROUGHNESS, transparent: true, vertexColors: true,
+      color: PALETTE.trim, roughness: TRIM_ROUGHNESS, vertexColors: true,
     }),
-    laylight: new MeshBasicMaterial({ color: LAYLIGHT_COLOR, transparent: true }),
-    laylightSurround: new MeshStandardMaterial({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS, transparent: true }),
+    laylight: new MeshBasicMaterial({ color: LAYLIGHT_COLOR }),
+    laylightSurround: new MeshStandardMaterial({ color: PALETTE.trim, roughness: TRIM_ROUGHNESS }),
     panel: new MeshStandardMaterial({ roughness: TRIM_ROUGHNESS, vertexColors: true }),
     stone: new MeshStandardMaterial({ color: PALETTE.stone, roughness: STONE_ROUGHNESS }),
     paint: eras.map(({ id }) => new MeshStandardMaterial({
@@ -172,7 +172,12 @@ export function createRooms(scene, eras) {
   /** Ceilings, laylights and crowns each share their materials, so all rooms fade together. */
   function setCeilingOpacity(opacity) {
     const { ceiling, laylight, laylightSurround, crown } = materials;
+    const isTransparent = opacity < 1;
     for (const material of [ceiling, laylight, laylightSurround, crown]) {
+      if (material.transparent !== isTransparent) {
+        material.transparent = isTransparent;
+        material.needsUpdate = true;
+      }
       material.opacity = opacity;
       material.visible = opacity > 0;
     }
