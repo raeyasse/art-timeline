@@ -1,4 +1,4 @@
-// SPEC-12 and its owner fixes: the controls box's layout and visibility, walking and the
+// SPEC-12 and its owner fixes: the controls bar's layout and visibility, walking and the
 // "Click to continue" hint, and what a canvas click may do.
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -8,25 +8,28 @@ import {
   stripLayout,
 } from "../scripts/gallery/core/hud-layout.js";
 
-/** Representative measured widths: corner map, room chip, unwrapped controls box. */
-const WIDTHS = { leftWidth: 194, rightWidth: 230, fullWidth: 480 };
+/** Representative measured widths: corner map, room chip, the bar with words and without. */
+const WIDTHS = { leftWidth: 194, rightWidth: 230, fullWidth: 460, keysWidth: 280 };
+const STACKED_WIDTH = 100;
 
-test("the box keeps the minimum gap from map and chips from 1024 to 2560 px", () => {
+test("the bar keeps the minimum gap from map and chips from 1024 to 2560 px", () => {
   for (const rightWidth of [120, 230, 340]) {
     for (let windowWidth = 1024; windowWidth <= 2560; windowWidth += 1) {
       const widths = { ...WIDTHS, rightWidth, windowWidth };
-      const width = stripLayout(widths) === "full" ? widths.fullWidth : availableWidth(widths);
-      const boxLeft = (windowWidth - width) / 2;
-      assert.ok(boxLeft - (HUD_MARGIN + widths.leftWidth) >= HUD_GAP, `${windowWidth}px left`);
-      assert.ok(windowWidth - HUD_MARGIN - rightWidth - (boxLeft + width) >= HUD_GAP, `${windowWidth}px right`);
+      const width = { full: widths.fullWidth, keys: widths.keysWidth, stacked: STACKED_WIDTH }[stripLayout(widths)];
+      const barLeft = (windowWidth - width) / 2;
+      assert.ok(barLeft - (HUD_MARGIN + widths.leftWidth) >= HUD_GAP, `${windowWidth}px left`);
+      assert.ok(windowWidth - HUD_MARGIN - rightWidth - (barLeft + width) >= HUD_GAP, `${windowWidth}px right`);
     }
   }
 });
 
-test("stripLayout wraps the box exactly where it stops fitting", () => {
+test("stripLayout drops the words first, then stacks the keys", () => {
   assert.equal(stripLayout({ windowWidth: 2560, ...WIDTHS }), "full");
-  assert.equal(stripLayout({ windowWidth: 1004, ...WIDTHS }), "full");
-  assert.equal(stripLayout({ windowWidth: 1003, ...WIDTHS }), "narrow");
+  assert.equal(stripLayout({ windowWidth: 984, ...WIDTHS }), "full");
+  assert.equal(stripLayout({ windowWidth: 983, ...WIDTHS }), "keys");
+  assert.equal(stripLayout({ windowWidth: 804, ...WIDTHS }), "keys");
+  assert.equal(stripLayout({ windowWidth: 803, ...WIDTHS }), "stacked");
 });
 
 test("availableWidth is limited by the wider side and never negative", () => {

@@ -212,7 +212,7 @@
   background: transparent;
 }
 
-/* SPEC-12: controls box, top centre, on the same margin as the corner map and chips.
+/* SPEC-12: controls bar, top centre, on the same margin and glass as the room chip.
    shell/hud.js sets data-layout (core/hud-layout.js) and .is-visible. */
 #gallery-root .gallery-controls {
   position: absolute;
@@ -221,15 +221,15 @@
   transform: translateX(-50%);
   box-sizing: border-box;
   width: max-content;
-  padding: 16px 26px;
-  border-radius: 14px;
-  background: rgba(246, 241, 230, 0.93);
-  color: #1f1b16;
-  font-family: 'Cormorant Garamond', serif;
-  font-size: 1.15rem;
-  font-weight: 500;
-  line-height: 1.35;
-  text-align: center;
+  padding: 11px 22px;
+  border-radius: 12px;
+  background: rgba(40, 36, 34, 0.78);
+  color: #ece6da;
+  font-size: 13px;
+  font-weight: 300;
+  /* 11 + 10 + 11 = 32px, the height of the room chip. */
+  line-height: 10px;
+  white-space: nowrap;
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.6s ease, visibility 0s 0.6s;
@@ -244,45 +244,70 @@
 
 #gallery-root .gallery-controls-list {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
   align-items: center;
-  gap: 6px 22px;
-  margin: 0 0 8px;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
 #gallery-root .gallery-controls-item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 7px;
 }
 
-#gallery-root .gallery-keys {
-  display: flex;
-  gap: 3px;
+/* Gold hairline between items; positioned so it doesn't add to the bar's height. */
+#gallery-root .gallery-controls-item + .gallery-controls-item {
+  margin-left: 25px;
+}
+
+#gallery-root .gallery-controls-item + .gallery-controls-item::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: -13px;
+  width: 1px;
+  height: 12px;
+  margin-top: -6px;
+  background: rgba(200, 169, 106, 0.45);
 }
 
 #gallery-root .gallery-key {
-  min-width: 22px;
-  box-sizing: border-box;
-  padding: 0 5px;
-  border: 1px solid rgba(31, 27, 22, 0.45);
-  border-bottom-width: 2px;
-  border-radius: 5px;
+  color: #c8a96a;
   font-family: inherit;
-  font-size: 0.9rem;
-  font-weight: 600;
-  line-height: 20px;
+  font-weight: 400;
 }
 
-#gallery-root .gallery-controls-look {
-  margin: 0;
+/* The negative margin cancels the spacing after the last letter. */
+#gallery-root .gallery-key-wasd {
+  margin-right: -3px;
+  letter-spacing: 3px;
 }
 
-#gallery-root .gallery-controls[data-layout="full"] {
-  white-space: nowrap;
+#gallery-root .gallery-controls[data-layout="keys"] .gallery-controls-word,
+#gallery-root .gallery-controls[data-layout="stacked"] .gallery-controls-word {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+#gallery-root .gallery-controls[data-layout="stacked"] .gallery-controls-list {
+  flex-direction: column;
+}
+
+#gallery-root .gallery-controls[data-layout="stacked"] .gallery-controls-item + .gallery-controls-item {
+  margin: 13px 0 0;
+}
+
+#gallery-root .gallery-controls[data-layout="stacked"] .gallery-controls-item + .gallery-controls-item::before {
+  top: -7px;
+  left: 50%;
+  width: 12px;
+  height: 1px;
+  margin: 0 0 0 -6px;
 }
 
 /* Zoom and map view have their own controls. */
