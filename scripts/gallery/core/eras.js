@@ -1,4 +1,5 @@
-// Six continuous eras, 1400-1900 (SPEC-05b). Query shape is v1's (ADR-007).
+// Six continuous eras, 1400-1900 (SPEC-05b). Flat, public-domain works, highlights first
+// (SPEC-13, ADR-014).
 // `dates` is derived from startYear / endYear (BUG-02).
 
 /**
@@ -9,20 +10,31 @@
  * @property {number} startYear  First year queried.
  * @property {number} endYear    Last year queried.
  * @property {string} description One-line summary shown on the map.
- * @property {string} url        AIC search URL (limit=20).
+ * @property {string} url        AIC search URL (limit=40).
  */
 
 const SEARCH_BASE = "https://api.artic.edu/api/v1/artworks/search?params=";
-const SEARCH_FIELDS = "&fields=id,title,date_start,artist_title,image_id,artwork_type_title&limit=20";
+const SEARCH_FIELDS =
+  "&fields=id,title,date_start,artist_title,image_id,artwork_type_title,is_boosted,short_description&limit=40";
+/** AIC artwork type ids: Painting, Drawing and Watercolor. */
+const FLAT_TYPE_IDS = Object.freeze([1, 14]);
+/** AIC's highlighted works first, then its own relevance order. */
+const SEARCH_SORT = Object.freeze([{ is_boosted: { order: "desc" } }, "_score"]);
 
 /**
- * Build the AIC search URL for artworks whose date_start falls in a year range.
+ * Build the AIC search URL for public-domain paintings, drawings and watercolours whose
+ * date_start falls in a year range, highlighted works first.
  * @param {number} startYear First year (inclusive).
  * @param {number} endYear Last year (inclusive).
- * @returns {string} Search URL, same shape as v1's.
+ * @returns {string} Search URL (v1's GET `params` form).
  */
 export function eraSearchUrl(startYear, endYear) {
-  const params = { query: { range: { date_start: { gte: startYear, lte: endYear } } } };
+  const filter = [
+    { range: { date_start: { gte: startYear, lte: endYear } } },
+    { term: { is_public_domain: true } },
+    { terms: { artwork_type_id: FLAT_TYPE_IDS } },
+  ];
+  const params = { query: { bool: { filter } }, sort: SEARCH_SORT };
   return SEARCH_BASE + encodeURIComponent(JSON.stringify(params)) + SEARCH_FIELDS;
 }
 

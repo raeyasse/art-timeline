@@ -35,12 +35,26 @@ test("each era's dates label matches its years (BUG-02)", () => {
   ERAS.forEach((era) => assert.equal(era.dates, `${era.startYear} - ${era.endYear}`, era.label));
 });
 
-test("era URLs request the artwork fields the gallery uses, including artwork_type_title (SPEC-08c)", () => {
+test("era URLs request the artwork fields the gallery uses, 40 at a time (SPEC-13)", () => {
+  const suffix = "&fields=id,title,date_start,artist_title,image_id,artwork_type_title,is_boosted,short_description&limit=40";
+  ERAS.forEach((era) => assert.ok(era.url.endsWith(suffix), era.id));
+});
+
+test("era queries filter by range, public domain and flat types, highlights first (SPEC-13)", () => {
   ERAS.forEach((era) => {
-    assert.ok(
-      era.url.endsWith("&fields=id,title,date_start,artist_title,image_id,artwork_type_title&limit=20"),
-      era.id
-    );
+    const params = JSON.parse(new URL(era.url).searchParams.get("params"));
+    assert.deepEqual(params, {
+      query: {
+        bool: {
+          filter: [
+            { range: { date_start: { gte: era.startYear, lte: era.endYear } } },
+            { term: { is_public_domain: true } },
+            { terms: { artwork_type_id: [1, 14] } },
+          ],
+        },
+      },
+      sort: [{ is_boosted: { order: "desc" } }, "_score"],
+    });
   });
 });
 
