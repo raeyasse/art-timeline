@@ -46,7 +46,7 @@ IDs are referenced by specs (`docs/specs/`) and tests (`docs/test-plan.md`).
 
 | ID | Category | Requirement (measurable) |
 |---|---|---|
-| NFR-1 | Performance | ≥ 50 fps average on a mid-range laptop (integrated GPU) while walking a fully loaded room, measured with stats.js. |
+| NFR-1 | Performance | ≥ 50 fps average on a mid-range laptop (integrated GPU) while walking a fully loaded room, measured with stats.js (reference device: the owner's M1 MacBook, target ≥ 55 fps after SPEC-14). |
 | NFR-2 | Performance | First room is walkable (geometry visible) within 3 s on broadband; paintings stream in afterward. |
 | NFR-3 | Efficiency | ≤ 16 textures per room at ≤ 400 px wide on walls (room capacity from SPEC-05a, 82 total); zoom loads one 843 px image. *(v2; was ≤ 12)* |
 | NFR-4 | API etiquette | ≤ 1 API search request per room per session (cached); never more than 10 requests/min in normal use. |

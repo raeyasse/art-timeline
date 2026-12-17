@@ -126,6 +126,15 @@ The 2D timeline existed before this project; it was built while learning REST AP
 | D27 | Rejected the ivory controls box ("not elegant"), then the italic phrase | Owner chose option A: glass bar with gold key letters, same pattern for every item |
 | D28 | Asked about current API calls, filtering and other endpoints | Coordinator listed the 3 request types and AIC fields/endpoints from the docs; owner chose flat works only, highlights first, short description; `/msearch` dropped after the coordinator showed the gain is ~5 of ~90 requests (ADR-014) |
 
+## Phase 10 — Performance (Gemini audit, Claude review, owner measurement)
+
+| # | What happened | Decision |
+|---|---|---|
+| D29 | Owner brought a performance audit from Gemini (~16 fps on M1): nine optimisations plus room culling and a 3-light pool | Coordinator kept the nine, rejected culling and the pool with ray-cast evidence (every room sees 5 of 6 rooms); Gemini agreed |
+| D30 | Media re-encode: Gemini's plan targeted 2–3.5 MB with CRF 24 | Coordinator tested: CRF 23 grew the file to 30 MB (grass is very hard to compress); shipped CRF 31 at 9.5 MB with side-by-side stills, same frames (PR #45) |
+| D31 | Coordinator linked to the owner's PC folder; pushes are blocked from that sandbox, and an attempt to save via the owner's Chrome was blocked by auto mode | Owner's Claude Code tab pushes and merges; coordinator prepares branches in the folder |
+| D32 | Debug switches (PR #48): `area=0` gave 60 fps, others no gain | Bake the laylight (SPEC-14, ADR-015) |
+
 ## AI mistakes, failures & corrections (running list for README §4)
 | # | Phase | What the AI did wrong / misleading | How it was caught | Outcome |
 |---|---|---|---|---|
@@ -140,6 +149,7 @@ The 2D timeline existed before this project; it was built while learning REST AP
 | X9 | Deployment | Coordinator over-generalized from a 2026 article ("AIC blocks automated requests") to "AIC blocks all browsers" and recommended a static data snapshot | Owner: the gallery had shown artwork when served from GitHub Pages | Kept live API, hosting on GitHub Pages (ADR-008); snapshot kept as documented fallback |
 | X13 | Design | Coordinator placed the side doorways off-center with no design reason | Owner asked why they were "aligned oddly" | Re-drawn centered |
 | X15 | Round 2 | Coordinator's SPEC-05a removed functions the live shell still used, so merging it alone would break the live gallery | Lane G, at plan stage | Owner accepted the temporary break; merged G → H → I |
+| X19 | Performance | Gemini's patch 6 called `shadowRect(slot, layout)` and read `rect.x/y/z`, but core's `shadowRect(layout)` returns `{width, height, centerY}`; tests passed because shell code isn't unit-tested. The owner merged Gemini's original file instead of the coordinator's corrected one (PR #46), so shadows vanished live | Coordinator's diff review, then checking main after the merge | Fix merged in PR #47; lesson: always apply the reviewed patch, and shell-only changes need a live check |
 | X18 | Round 4 | Coordinator's SPEC-09c asked for 1:1 real artwork sizes without checking how they'd look with evenly spaced slots and a wide-angle camera | Owner's live check | Tried ×1.6, then reverted to uniform slot sizes (D17) |
 | X17 | Round 3 | Coordinator's SPEC-08b asked for a round glow "above and around" each painting, tinted by the wall, and then proposed warming the whole room light | Owner's live check and question | Downward fan from the fixture, no wall tint; neutral room light (SPEC-09b) |
 | X16 | Round 2 | Coordinator told Lane K to anchor labels at the floor center (they already were) and set years to 55% opacity (fails WCAG AA) | Lane K, at plan stage | Visible-floor anchor; 75% opacity |

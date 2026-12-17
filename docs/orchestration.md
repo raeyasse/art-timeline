@@ -199,4 +199,18 @@ Decisions in ADR-014.
 
 | Lane | Spec | Status | PR | Notes |
 |---|---|---|---|---|
-| U | 13 | not started | | |
+| U | 13 | merged | #44 | Highlights sorted in the query (coordinator addition at plan stage) |
+
+---
+
+# Round 7 — performance (Gemini audit, lane W)
+
+Decisions in ADR-015. Merged outside lanes: #45 media (coordinator), #46 Gemini phase 1, #47 shadow fix (coordinator), #48 debug switches (coordinator).
+
+| Lane | Spec | Branch | Model | Owns (may edit) |
+|---|---|---|---|---|
+| W | 14 baked laylight | `perf/baked-laylight` | Opus | `core/laylight-bake.js` + test, `core/perf-flags.js` + test, `shell/{lighting,rooms,millwork,furniture,scene}.js`, `shell/frames.js` (gilt env only), `core/millwork.js` + test (vertex density only) |
+
+| Lane | Spec | Status | PR | Notes |
+|---|---|---|---|---|
+| W | 14 | not started | | |
