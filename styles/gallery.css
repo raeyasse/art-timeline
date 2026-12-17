@@ -139,8 +139,8 @@
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
-  padding: 7px 18px;
-  border-radius: 12px;
+  padding: 8px 20px;
+  border-radius: 999px;
   background: rgba(40, 36, 34, 0.78);
   color: #ece6da;
   font-family: 'Jost', sans-serif;
@@ -217,23 +217,26 @@
   background: transparent;
 }
 
-/* SPEC-12: controls bar, top centre, on the same margin and glass as the room chip.
-   shell/hud.js sets data-layout (core/hud-layout.js) and .is-visible. */
+/* SPEC-12 (owner revision): controls pill centred just under the crosshair, clear of the corner
+   HUD. Full pill like the room chip, 44px tall. shell/hud.js sets data-layout
+   (core/hud-layout.js) and .is-visible. */
 #gallery-root .gallery-controls {
   position: absolute;
-  top: 16px;
+  top: calc(50% + 32px);
   left: 50%;
   transform: translateX(-50%);
   box-sizing: border-box;
   width: max-content;
-  padding: 11px 22px;
-  border-radius: 12px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 28px;
+  border-radius: 999px;
   background: rgba(40, 36, 34, 0.78);
   color: #ece6da;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 300;
-  /* 11 + 10 + 11 = 32px, the height of the room chip. */
-  line-height: 10px;
+  line-height: 20px;
   white-space: nowrap;
   opacity: 0;
   visibility: hidden;
@@ -264,17 +267,17 @@
 
 /* Gold hairline between items; positioned so it doesn't add to the bar's height. */
 #gallery-root .gallery-controls-item + .gallery-controls-item {
-  margin-left: 25px;
+  margin-left: 29px;
 }
 
 #gallery-root .gallery-controls-item + .gallery-controls-item::before {
   content: "";
   position: absolute;
   top: 50%;
-  left: -13px;
+  left: -15px;
   width: 1px;
-  height: 12px;
-  margin-top: -6px;
+  height: 14px;
+  margin-top: -7px;
   background: rgba(200, 169, 106, 0.45);
 }
 
@@ -299,6 +302,11 @@
   clip-path: inset(50%);
 }
 
+#gallery-root .gallery-controls[data-layout="stacked"] {
+  padding: 14px 22px;
+  border-radius: 22px;
+}
+
 #gallery-root .gallery-controls[data-layout="stacked"] .gallery-controls-list {
   flex-direction: column;
 }
@@ -313,6 +321,11 @@
   width: 12px;
   height: 1px;
   margin: 0 0 0 -6px;
+}
+
+/* While the controls are up, the "Click to continue" hint sits below them. */
+#gallery-root:has(.gallery-controls.is-visible) .gallery-resume-hint {
+  top: calc(50% + 92px);
 }
 
 /* Zoom and map view have their own controls. */

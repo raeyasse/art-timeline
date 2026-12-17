@@ -54,13 +54,13 @@ function createControlItem({ key, word, modifier }) {
 }
 
 /**
- * The top-centre controls bar (SPEC-12): up on arrival, faded out after the first move or
- * TUCK_DELAY_MS, then shown and hidden by H only. Drops its words, then stacks, to fit between the corner map and chips.
- * @param {HTMLElement} container HUD container; the corner map is looked up in it when measuring.
- * @param {HTMLElement} chips The top-right chips column.
+ * The controls bar (SPEC-12), centred just under the crosshair: up on arrival, faded out after the
+ * first move or TUCK_DELAY_MS, then shown and hidden by H only. Drops its words, then stacks, on
+ * narrow windows.
+ * @param {HTMLElement} container HUD container.
  * @returns {{arrive:() => void, moved:() => void, toggle:() => void, dispose:() => void}}
  */
-function createControlsBar(container, chips) {
+function createControlsBar(container) {
   const bar = createElement("section", "gallery-controls");
   bar.setAttribute("aria-label", CONTROLS_LABEL);
   const list = createElement("ul", "gallery-controls-list");
@@ -70,7 +70,6 @@ function createControlsBar(container, chips) {
 
   let state = initialStrip();
   let tuckTimer = null;
-  let cornerMap = null;
 
   function send(event) {
     state = nextStrip(state, event);
@@ -85,17 +84,11 @@ function createControlsBar(container, chips) {
 
   /** Pick the layout that fits; keeps the current one while the bar is not displayed. */
   function fit() {
-    if (!cornerMap) {
-      cornerMap = container.querySelector(".gallery-corner-map");
-      if (cornerMap) observer.observe(cornerMap);
-    }
     const previous = bar.dataset.layout;
     const fullWidth = widthAs("full");
     const keysWidth = widthAs("keys");
     bar.dataset.layout = fullWidth === 0 ? previous : stripLayout({
       windowWidth: container.clientWidth,
-      leftWidth: cornerMap?.offsetWidth ?? 0,
-      rightWidth: chips.offsetWidth,
       fullWidth,
       keysWidth,
     });
@@ -116,10 +109,9 @@ function createControlsBar(container, chips) {
   const toggle = () => send("toggle");
 
   window.addEventListener("resize", fit);
-  // The chips change width with the room name and errors; observing also gives the first fit,
-  // after the corner map has been added to the container.
+  // Observing the container also gives the first fit once it is laid out.
   const observer = new ResizeObserver(fit);
-  observer.observe(chips);
+  observer.observe(container);
   document.fonts?.ready.then(fit);
   bar.dataset.layout = "full";
 
@@ -159,7 +151,7 @@ export function createHud(container, crosshair, { onExit }) {
   resumeHint.hidden = true;
   container.append(resumeHint, exitButton, chips);
   crosshair.hidden = true;
-  const controlsBar = createControlsBar(container, chips);
+  const controlsBar = createControlsBar(container);
   const root = container.closest("#gallery-root");
 
   let entry = initialEntry();
