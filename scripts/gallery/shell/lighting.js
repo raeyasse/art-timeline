@@ -1,5 +1,6 @@
 // Gallery lighting (SPEC-08b, SPEC-09b): one neutral laylight per room with soft fill, and a brass
-// picture light above each painting whose warm light falls down the wall and the canvas. Sizes and positions come from core/picture-lights.js.
+// picture light with a glowing strip above each painting, whose warm light falls on the wall, the
+// frame's top edge and the canvas. Sizes and positions come from core/picture-lights.js.
 
 import {
   AdditiveBlending,
@@ -21,7 +22,8 @@ import { RectAreaLightUniformsLib } from "three/addons/lights/RectAreaLightUnifo
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CEILING_HEIGHT, ROOMS, slotCapacity } from "../core/floor-plan.js";
 import {
-  canvasWash, FAN_PEAK, fanStrength, laylightRect, lightFan, outerRect, pictureLightParts, WASH_PEAK, washStrength,
+  canvasWash, CATCH_PEAK, catchStrength, FAN_PEAK, fanStrength, frameCatch, laylightRect, lightFan, lightStrip, outerRect,
+  pictureLightParts, WASH_PEAK, washStrength,
 } from "../core/picture-lights.js";
 
 const LIGHT_COLOR = 0xfff1dc;
@@ -44,10 +46,13 @@ const PARTS_PER_FIXTURE = 3;
 
 /** Deep amber, so the light still reads warm on the blue walls. */
 const PICTURE_LIGHT_COLOR = 0xffbf6e;
+/** Pale warm white of the glowing strip; unlit, so it looks switched on from every side. */
+const STRIP_COLOR = 0xffe2ae;
 const LIGHT_TEXTURE_SIZE = 256;
 /** Draw the light after everything else that is transparent, nearest layer last. */
 const FAN_RENDER_ORDER = 1;
 const WASH_RENDER_ORDER = 2;
+const CATCH_RENDER_ORDER = 3;
 
 const UP = new Vector3(0, 1, 0);
 
@@ -148,12 +153,12 @@ function cylinderMatrix({ center, axis, radius, length }) {
   );
 }
 
-/** Matrix that turns the unit plane (facing +Z) into a light decal parallel to a slot's wall. */
-function decalMatrix({ center, width, height }, rotationY) {
+/** Matrix that turns the unit plane (facing +Z) or unit box into a decal or box parallel to a slot's wall. */
+function wallMatrix({ center, width, height, depth = 1 }, rotationY) {
   return new Matrix4().compose(
     new Vector3().copy(center),
     new Quaternion().setFromAxisAngle(UP, rotationY),
-    new Vector3(width, height, 1),
+    new Vector3(width, height, depth),
   );
 }
 
@@ -191,8 +196,8 @@ function addInstance(mesh, matrix) {
 }
 
 /**
- * Picture lights, and the light they throw on the wall (fan) and on the painting (wash), in one
- * draw call each. Starts empty; call add() per painting.
+ * Picture lights, their glowing strips, and the light they throw on the wall (fan), on the painting
+ * (wash) and on the frame's top edge (catch), in one draw call each. Starts empty; call add() per painting.
  * @param {import("three").Scene} scene Target scene.
  * @returns {{add:(painting:{slot:import("../core/floor-plan.js").Slot,
  *   placement:import("../core/frame-profiles.js").PaintingLayout}) => void, dispose:() => void}}
@@ -205,20 +210,27 @@ export function createPictureLights(scene) {
     new MeshStandardMaterial({ color: BRASS_COLOR, metalness: BRASS_METALNESS, roughness: BRASS_ROUGHNESS }),
     capacity * PARTS_PER_FIXTURE,
   );
+  const strips = createEmptyInstances(
+    new BoxGeometry(1, 1, 1), new MeshBasicMaterial({ color: STRIP_COLOR, toneMapped: false }), capacity,
+  );
   const fans = createLightDecals(fanStrength, FAN_PEAK, FAN_RENDER_ORDER, capacity);
   const washes = createLightDecals(washStrength, WASH_PEAK, WASH_RENDER_ORDER, capacity);
-  scene.add(fixtures, fans, washes);
+  const catches = createLightDecals(catchStrength, CATCH_PEAK, CATCH_RENDER_ORDER, capacity);
+  const meshes = [fixtures, strips, fans, washes, catches];
+  scene.add(...meshes);
 
   function add({ slot, placement }) {
     if (fans.count >= capacity) return;
     const rect = outerRect(placement);
     for (const part of pictureLightParts(slot, rect)) addInstance(fixtures, cylinderMatrix(part));
-    addInstance(fans, decalMatrix(lightFan(slot, rect), slot.rotationY));
-    addInstance(washes, decalMatrix(canvasWash(slot, rect), slot.rotationY));
+    addInstance(strips, wallMatrix(lightStrip(slot, rect), slot.rotationY));
+    addInstance(fans, wallMatrix(lightFan(slot, rect), slot.rotationY));
+    addInstance(washes, wallMatrix(canvasWash(slot, rect), slot.rotationY));
+    addInstance(catches, wallMatrix(frameCatch(slot, rect), slot.rotationY));
   }
 
   function dispose() {
-    for (const mesh of [fixtures, fans, washes]) {
+    for (const mesh of meshes) {
       scene.remove(mesh);
       mesh.geometry.dispose();
       mesh.material.map?.dispose();

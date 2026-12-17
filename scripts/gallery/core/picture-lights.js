@@ -1,5 +1,6 @@
 // Sizes and places the gallery lighting (SPEC-08b, SPEC-09b, FR-23): the laylight of each room, and
-// the brass picture light of each painting with the light it throws on the wall and the canvas.
+// the brass picture light of each painting with its glowing strip and the light it throws on the
+// wall, the frame and the canvas.
 // Pure numbers in meters, world coordinates;
 // shell/lighting.js turns them into meshes and lights.
 
@@ -20,6 +21,14 @@ const ARM_RADIUS = 0.007;
 const PLATE_RADIUS = 0.03;
 const PLATE_THICKNESS = 0.012;
 
+/** The glowing strip is this share of the bar's length, so brass shows at both ends. */
+const STRIP_LENGTH_SHARE = 0.94;
+const STRIP_DEPTH = 0.028;
+/** The strip starts this far below the bar's axis, inside the brass. */
+const STRIP_TOP_DROP = 0.01;
+/** How far the strip shows below the bar, so it is visible from eye height. */
+const STRIP_SHOWN = 0.008;
+
 const FAN_WALL_OFFSET = 0.015;
 /** How far the fan reaches past each side of the painting. */
 const FAN_SIDE_REACH = 0.15;
@@ -33,17 +42,19 @@ const FAN_RAIL_CLEARANCE = 0.02;
 const FAN_BOTTOM_LIMIT = Math.max(...PROFILES.chairRail.map(({ y }) => y)) + FAN_RAIL_CLEARANCE;
 const FAN_TOP_LIMIT = Math.min(...PROFILES.architrave.map(({ y }) => y)) - FAN_RAIL_CLEARANCE;
 /** Opacity of the fan where it is brightest. */
-export const FAN_PEAK = 0.14;
+export const FAN_PEAK = 0.22;
 
 /** The wash covers this share of the painting, from its top edge down. */
 const WASH_SHARE = 1 / 3;
-/** Gap between the deepest part of the frame and the wash. */
-const WASH_FRAME_CLEARANCE = 0.004;
+/** Gap between the deepest part of the frame and the light in front of it. */
+const FRAME_CLEARANCE = 0.004;
 /** Opacity of the wash where it is brightest; at most 0.1, so artwork colours stay true. */
 export const WASH_PEAK = 0.07;
+/** Opacity of the catch on the frame's top molding where it is brightest. */
+export const CATCH_PEAK = 0.35;
 
 /** @typedef {{x:number, y:number, z:number}} Point */
-/** A painting's outer size (with mat and frame), center height and frame depth. @typedef {{centerY:number, width:number, height:number, depth:number}} OuterRect */
+/** A painting's outer size (with mat and frame), center height, frame depth and face width. @typedef {{centerY:number, width:number, height:number, depth:number, frameWidth:number}} OuterRect */
 /** A cylinder; `axis` is a unit vector along its length. @typedef {{center:Point, axis:Point, radius:number, length:number}} Cylinder */
 
 /** Horizontal unit vectors of a slot: `out` into the room, `along` the wall. */
@@ -78,8 +89,8 @@ export function laylightRect({ center, minX, maxX, minZ, maxZ }) {
  * @param {import("./frame-profiles.js").PaintingLayout} placement The painting's final layout.
  * @returns {OuterRect}
  */
-export function outerRect({ centerY, outerWidth, outerHeight, depth }) {
-  return { centerY, width: outerWidth, height: outerHeight, depth };
+export function outerRect({ centerY, outerWidth, outerHeight, depth, frameWidth }) {
+  return { centerY, width: outerWidth, height: outerHeight, depth, frameWidth };
 }
 
 /** Height of the fixture's axis above the floor. */
@@ -104,6 +115,24 @@ export function pictureLightParts(slot, rect) {
 }
 
 /**
+ * The glowing strip set into the underside of a picture light's bar.
+ * @param {import("./floor-plan.js").Slot} slot Painting slot (gives the wall position).
+ * @param {OuterRect} rect The painting's outer rect.
+ * @returns {{center:Point, width:number, height:number, depth:number}} A box turned by
+ *   slot.rotationY; `width` runs along the bar.
+ */
+export function lightStrip(slot, rect) {
+  const { out } = slotAxes(slot);
+  const height = BAR_RADIUS + STRIP_SHOWN - STRIP_TOP_DROP;
+  return {
+    center: pointAtSlot(slot, out, fixtureHeight(rect) - STRIP_TOP_DROP - height / 2, ARM_LENGTH),
+    width: rect.width * BAR_WIDTH_SHARE * STRIP_LENGTH_SHARE,
+    height,
+    depth: STRIP_DEPTH,
+  };
+}
+
+/**
  * The light on the wall around a painting: it falls from the fixture's axis to the lower third of
  * the frame. It never reaches above the fixture, below the chair rail or a neighbour's fan.
  * @param {import("./floor-plan.js").Slot} slot Painting slot (gives the wall position).
@@ -122,6 +151,17 @@ export function lightFan(slot, rect) {
   };
 }
 
+/** A rectangle of light just in front of the frame, reaching `height` down from its top edge. */
+function lightOnFrame(slot, rect, height) {
+  const { out } = slotAxes(slot);
+  const y = rect.centerY + rect.height / 2 - height / 2;
+  return {
+    center: pointAtSlot(slot, out, y, SLOT_WALL_OFFSET + rect.depth + FRAME_CLEARANCE),
+    width: rect.width,
+    height,
+  };
+}
+
 /**
  * The faint light on the top third of a painting and its frame, just in front of the frame.
  * @param {import("./floor-plan.js").Slot} slot Painting slot (gives the wall position).
@@ -129,14 +169,18 @@ export function lightFan(slot, rect) {
  * @returns {{center:Point, width:number, height:number}} A rectangle facing along slot.rotationY.
  */
 export function canvasWash(slot, rect) {
-  const { out } = slotAxes(slot);
-  const height = rect.height * WASH_SHARE;
-  const y = rect.centerY + rect.height / 2 - height / 2;
-  return {
-    center: pointAtSlot(slot, out, y, SLOT_WALL_OFFSET + rect.depth + WASH_FRAME_CLEARANCE),
-    width: rect.width,
-    height,
-  };
+  return lightOnFrame(slot, rect, rect.height * WASH_SHARE);
+}
+
+/**
+ * The bright catch on the frame's top molding. It ends where the molding does, so the mat and the
+ * artwork keep their colours.
+ * @param {import("./floor-plan.js").Slot} slot Painting slot (gives the wall position).
+ * @param {OuterRect} rect The painting's outer rect.
+ * @returns {{center:Point, width:number, height:number}} A rectangle facing along slot.rotationY.
+ */
+export function frameCatch(slot, rect) {
+  return lightOnFrame(slot, rect, rect.frameWidth);
 }
 
 /** 0 up to `from`, 1 from `to` on, with a smooth S-curve between. */
@@ -166,4 +210,15 @@ export function fanStrength(across, down) {
 export function washStrength(across, down) {
   const sides = 1 - smoothstep(0.7, 1, Math.abs(across));
   return sides * smoothstep(0, 0.1, down) * (1 - smoothstep(0.1, 1, down));
+}
+
+/**
+ * Shape of the catch: brightest near the middle of the frame's top edge, fading softly all around.
+ * @param {number} across Position across the catch, -1 (left edge) to 1 (right edge).
+ * @param {number} down Position down the molding, 0 (top of the frame) to 1 (its inner edge).
+ * @returns {number} Strength from 0 to 1; 0 on every edge.
+ */
+export function catchStrength(across, down) {
+  const sides = 1 - smoothstep(0.4, 1, Math.abs(across));
+  return sides * smoothstep(0, 0.3, down) * (1 - smoothstep(0.3, 1, down));
 }
