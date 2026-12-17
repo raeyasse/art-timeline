@@ -1,15 +1,18 @@
 // The reading card (SPEC-10, ADR-013): a wall label lifted off the wall into free space beside
-// the painting. Real HTML; all text is set with textContent only (NFR-5, NFR-9).
+// the painting. It carries its real text all the way, blurred while small. Real HTML; all text is
+// set with textContent only (NFR-5, NFR-9).
 
 const TITLE_ID = "label-card-title";
-const LOADING_TEXT = "Loading…";
-const UNAVAILABLE_TEXT = "Details unavailable";
+const LOADING_DETAIL = Object.freeze({ medium: "Loading medium…", origin: "Loading place…" });
+const UNAVAILABLE_DETAIL = Object.freeze({ medium: "Details unavailable", origin: "" });
 const MEDIUM_LABEL = "Medium: ";
 const ORIGIN_LABEL = "Place of origin: ";
 const CREDIT_TEXT = "Art Institute of Chicago";
 const BACK_TEXT = "Back";
 const BACK_HINT = "Back to the gallery (Esc)";
-const READABLE_CLASS = "is-readable";
+const SETTLED_CLASS = "is-settled";
+const ENTERING_CLASS = "is-entering";
+const LEAVING_CLASS = "is-leaving";
 const BELOW_CLASS = "is-below";
 const BELOW = "below";
 
@@ -24,10 +27,24 @@ function createElement(tag, className, text = "") {
 /** A line with a label only screen readers get; `value` is the element to fill. */
 function createDetail(className, label) {
   const line = createElement("p", className);
-  const value = document.createElement("span");
+  const value = createElement("span", "label-card-value");
   line.append(createElement("span", "label-card-hidden", label), value);
   line.setAttribute("aria-live", "polite");
   return { line, value };
+}
+
+/** Put text in a detail's value; with `crossfade` the old text fades out underneath it. */
+function setValue(value, text, crossfade) {
+  const before = value.firstElementChild?.textContent ?? "";
+  if (before === text) return;
+  const entering = createElement("span", "", text);
+  value.replaceChildren(entering);
+  if (!crossfade) return;
+  entering.className = ENTERING_CLASS;
+  const leaving = createElement("span", LEAVING_CLASS, before);
+  leaving.setAttribute("aria-hidden", "true");
+  leaving.addEventListener("animationend", () => leaving.remove());
+  value.append(leaving);
 }
 
 /**
@@ -38,7 +55,7 @@ function createDetail(className, label) {
  * @returns {{open:(artwork:{title:string,artist:string,date:string}, detail:Promise<{medium:string,origin:string}>) => void,
  *   place:(area:import("../core/wall-labels.js").ScreenRect, mode:"beside"|"below") => void,
  *   getRest:() => import("../core/wall-labels.js").ScreenRect,
- *   show:(frame:{rect:import("../core/wall-labels.js").ScreenRect, opacity:number}) => void,
+ *   show:(frame:{rect:import("../core/wall-labels.js").ScreenRect, opacity:number}, text:{stretch:number, blur:number}) => void,
  *   settle:() => void, startClose:() => void, close:() => void, dispose:() => void}}
  */
 export function createInfoPanel(container, { onBack }) {
@@ -59,14 +76,16 @@ export function createInfoPanel(container, { onBack }) {
   back.setAttribute("aria-label", BACK_HINT);
   const text = createElement("div", "label-card-text");
   text.append(artist, origin.line, title, date, medium.line, credit);
-  const scribbles = createElement("div", "label-card-scribbles");
-  scribbles.setAttribute("aria-hidden", "true");
+  const content = createElement("div", "label-card-content");
+  content.append(text, back);
 
-  card.append(text, back, scribbles);
+  card.append(content);
   container.append(card);
   back.addEventListener("click", onBack);
 
   let request = 0;
+  /** True once a frame with the open card has been painted, so there is something to fade from. */
+  let isPainted = false;
   let area = null;
   let isBelow = false;
   let rest = { left: 0, top: 0, width: 0, height: 0 };
@@ -81,15 +100,15 @@ export function createInfoPanel(container, { onBack }) {
   }
 
   function showDetail(detail) {
-    medium.value.textContent = detail.medium;
-    origin.value.textContent = detail.origin;
+    setValue(medium.value, detail.medium, isPainted);
+    setValue(origin.value, detail.origin, isPainted);
     origin.line.hidden = detail.origin === "";
     measure();
   }
 
   /**
-   * Fill the card with room data right away, then medium and origin from `detail`. Results for an
-   * earlier open() are ignored. Focus moves to the Back button.
+   * Fill the card with room data right away; medium and origin show placeholders until `detail`
+   * resolves. Results for an earlier open() are ignored. Focus moves to the Back button.
    */
   function open(artwork, detail) {
     request += 1;
@@ -97,18 +116,22 @@ export function createInfoPanel(container, { onBack }) {
     title.textContent = artwork.title;
     artist.textContent = artwork.artist;
     date.textContent = artwork.date;
-    card.classList.remove(READABLE_CLASS);
+    card.classList.remove(SETTLED_CLASS);
     card.inert = false;
+    isPainted = false;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (current === request) isPainted = true;
+    }));
     card.hidden = false;
     text.scrollTop = 0;
-    showDetail({ medium: LOADING_TEXT, origin: "" });
+    showDetail(LOADING_DETAIL);
     back.focus({ preventScroll: true });
     detail.then(
       (loaded) => {
         if (current === request) showDetail(loaded);
       },
       () => {
-        if (current === request) showDetail({ medium: UNAVAILABLE_TEXT, origin: "" });
+        if (current === request) showDetail(UNAVAILABLE_DETAIL);
       },
     );
   }
@@ -127,24 +150,28 @@ export function createInfoPanel(container, { onBack }) {
     return rest;
   }
 
-  function show({ rect, opacity }) {
+  function show({ rect, opacity }, { stretch, blur }) {
     const move = `translate(${rect.left - rest.left}px, ${rect.top - rest.top}px)`;
     card.style.transform = `${move} scale(${rect.width / rest.width}, ${rect.height / rest.height})`;
     card.style.opacity = String(opacity);
+    content.style.transform = `scaleY(${stretch})`;
+    content.style.filter = blur > 0 ? `blur(${blur}px)` : "";
   }
 
   function settle() {
     card.style.transform = "";
     card.style.opacity = "";
-    card.classList.add(READABLE_CLASS);
+    content.style.transform = "";
+    content.style.filter = "";
+    card.classList.add(SETTLED_CLASS);
   }
 
-  /** Stop taking input and fade the text while the card glides back. */
+  /** Stop taking input while the card glides back. */
   function startClose() {
     request += 1;
     if (card.contains(document.activeElement)) back.blur();
     card.inert = true;
-    card.classList.remove(READABLE_CLASS);
+    card.classList.remove(SETTLED_CLASS);
   }
 
   function close() {

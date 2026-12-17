@@ -1,5 +1,6 @@
-// Museum wall labels (SPEC-10, ADR-013): scribbled cards beside the paintings, in one instanced
-// mesh with one shared texture, plus one overlay that shows the real text of the last card read.
+// Museum wall labels (SPEC-10, ADR-013): small cards beside the paintings, in one instanced mesh
+// with one shared texture of nonsense text, plus one overlay that shows the real text of the last
+// card read. Both textures are drawn by the same code, in the reading card's fonts and layout.
 // Positions and text wrapping come from core/wall-labels.js.
 
 import {
@@ -15,18 +16,14 @@ const SOFT_INK = "#5f574c";
 const CARD_ROUGHNESS = 0.9;
 const ANISOTROPY = 8;
 
-const SCRIBBLE_WIDTH = 384;
-const SCRIBBLE_HEIGHT = 256;
-/** Scribbled lines as [left, top, width, height, color], shares of the card. */
-const SCRIBBLES = [
-  [0.1, 0.14, 0.34, 0.05, "#6f675b"],
-  [0.1, 0.28, 0.66, 0.075, "#5c554a"],
-  [0.1, 0.45, 0.24, 0.04, "#a39b8d"],
-  [0.1, 0.56, 0.72, 0.04, "#b0a899"],
-  [0.1, 0.66, 0.52, 0.04, "#b0a899"],
-  [0.1, 0.79, 0.12, 0.018, GOLD_COLOR],
-  [0.1, 0.86, 0.4, 0.035, "#b9b1a3"],
-];
+/** What every label says at rest: made-up words, so it can't be mistaken for a real artwork. */
+const NONSENSE_TEXT = Object.freeze({
+  artist: "Averno Talisandi",
+  origin: "Vellona",
+  title: "Le mirande sul vale oscuro",
+  date: "mdclx",
+  medium: "Olum et tempra lindis on panola, con auro folianto in marga sestina",
+});
 /** Texture point of plain card, for the box's sides and back. */
 const BLANK_UV = 0.02;
 const FRONT_FACE_START = 16;
@@ -38,6 +35,7 @@ const SLOT_WALL_OFFSET = 0.05;
 /** Raises the shadow's center: shadowRect() drops it as far as a whole frame's. */
 const SHADOW_LIFT = 0.017;
 
+/** Canvas size of a label's text; drawCard() lays out in these pixels. */
 const TEXT_WIDTH = 768;
 const TEXT_HEIGHT = 512;
 const TEXT_LEFT = 60;
@@ -52,32 +50,18 @@ const BODY_FONT = "400 28px 'Jost'";
 const FONT_FALLBACK = ", serif";
 const FONT_TIMEOUT_MS = 3000;
 
-/** Canvas filled with the card color. */
-function createCardCanvas(width, height) {
+/** Blank card canvas and its texture; draw on `ctx`, then set `texture.needsUpdate`. */
+function createCardTexture() {
   const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = TEXT_WIDTH;
+  canvas.height = TEXT_HEIGHT;
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = CARD_COLOR;
-  ctx.fillRect(0, 0, width, height);
-  return { canvas, ctx };
-}
-
-function createCardTexture(canvas) {
+  ctx.fillRect(0, 0, TEXT_WIDTH, TEXT_HEIGHT);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = ANISOTROPY;
-  return texture;
-}
-
-/** The unreadable text every label shows at rest. */
-function createScribbleTexture() {
-  const { canvas, ctx } = createCardCanvas(SCRIBBLE_WIDTH, SCRIBBLE_HEIGHT);
-  for (const [left, top, width, height, color] of SCRIBBLES) {
-    ctx.fillStyle = color;
-    ctx.fillRect(left * SCRIBBLE_WIDTH, top * SCRIBBLE_HEIGHT, width * SCRIBBLE_WIDTH, height * SCRIBBLE_HEIGHT);
-  }
-  return createCardTexture(canvas);
+  return { ctx, texture };
 }
 
 /** Card box whose front shows the whole texture and whose other faces are plain. */
@@ -100,7 +84,7 @@ function drawText(ctx, text, y, { font, color, lineHeight, maxLines }) {
   return y + lines.length * lineHeight;
 }
 
-/** Draw a card's real text. `medium` and `origin` may still be missing. */
+/** Draw a card's text. `medium` and `origin` may still be missing. */
 function drawCard(ctx, { title, artist, date, medium = "", origin = "" }) {
   ctx.fillStyle = CARD_COLOR;
   ctx.fillRect(0, 0, TEXT_WIDTH, TEXT_HEIGHT);
@@ -143,22 +127,21 @@ function loadFonts({ title, artist, date, medium = "", origin = "" }) {
  *   lift:(painting:object) => void, setText:(painting:object, text:object) => void, land:() => void,
  *   dispose:() => void}}
  *   `add` hangs a label once a painting's size is final; `getRect` is null before that. `lift`
- *   takes a label off the wall and returns the previous one to scribbles; `setText` draws the
+ *   takes a label off the wall and returns the previous one to nonsense text; `setText` draws the
  *   lifted label's {title, artist, date, medium?, origin?}; `land` puts it back.
  */
 export function createWallLabels(scene, capacity) {
   const geometry = createCardGeometry();
-  const scribbles = createScribbleTexture();
-  const material = new MeshStandardMaterial({ map: scribbles, roughness: CARD_ROUGHNESS, metalness: 0 });
+  const nonsense = createCardTexture();
+  const material = new MeshStandardMaterial({ map: nonsense.texture, roughness: CARD_ROUGHNESS, metalness: 0 });
   const cards = new InstancedMesh(geometry, material, capacity);
   cards.count = 0;
   cards.frustumCulled = false;
   const shadows = createFrameShadows(scene, capacity);
 
-  const { canvas, ctx } = createCardCanvas(TEXT_WIDTH, TEXT_HEIGHT);
-  const textTexture = createCardTexture(canvas);
+  const real = createCardTexture();
   const overlayGeometry = new PlaneGeometry(LABEL.width, LABEL.height);
-  const overlayMaterial = new MeshStandardMaterial({ map: textTexture, roughness: CARD_ROUGHNESS, metalness: 0 });
+  const overlayMaterial = new MeshStandardMaterial({ map: real.texture, roughness: CARD_ROUGHNESS, metalness: 0 });
   const overlay = new Mesh(overlayGeometry, overlayMaterial);
   overlay.visible = false;
   scene.add(cards, overlay);
@@ -171,6 +154,16 @@ export function createWallLabels(scene, capacity) {
   let isDrawn = false;
   let textVersion = 0;
   let disposed = false;
+
+  /** Print text on a card once its fonts are ready, unless `isCurrent` says it is no longer wanted. */
+  async function print({ ctx, texture }, text, isCurrent) {
+    await loadFonts(text);
+    if (disposed || !isCurrent()) return false;
+    drawCard(ctx, text);
+    texture.needsUpdate = true;
+    return true;
+  }
+  print(nonsense, NONSENSE_TEXT, () => true);
 
   /** Show or hide one card and its shadow. */
   function writeLabel({ index, shadowIndex, rect }, visible) {
@@ -231,10 +224,7 @@ export function createWallLabels(scene, capacity) {
     if (painting !== active) return;
     textVersion += 1;
     const version = textVersion;
-    await loadFonts(text);
-    if (disposed || version !== textVersion) return;
-    drawCard(ctx, text);
-    textTexture.needsUpdate = true;
+    if (!(await print(real, text, () => version === textVersion))) return;
     isDrawn = true;
     updateOverlay();
   }
@@ -253,10 +243,10 @@ export function createWallLabels(scene, capacity) {
     cards.dispose();
     geometry.dispose();
     material.dispose();
-    scribbles.dispose();
+    nonsense.texture.dispose();
     overlayGeometry.dispose();
     overlayMaterial.dispose();
-    textTexture.dispose();
+    real.texture.dispose();
     labels.clear();
   }
 

@@ -7,7 +7,7 @@ import { paintingLayout, SHADOW } from "../scripts/gallery/core/frame-profiles.j
 import { ERAS } from "../scripts/gallery/core/eras.js";
 import { ERA_STYLES } from "../scripts/gallery/core/era-style.js";
 import {
-  cardFrame, LABEL, labelCorners, labelRect, liftProgress, wrapText,
+  cardFrame, cardText, LABEL, labelCorners, labelRect, liftProgress, wrapText,
 } from "../scripts/gallery/core/wall-labels.js";
 
 const EPS = 1e-9;
@@ -132,6 +132,29 @@ test("reduced motion, or no label to lift from: the card stays at rest and only 
     const expected = { rect: AT_REST, opacity: progress };
     assert.deepEqual(cardFrame({ label: ON_WALL, rest: AT_REST, progress, fade: true }), expected);
     assert.deepEqual(cardFrame({ label: null, rest: AT_REST, progress, fade: false }), expected);
+  }
+});
+
+test("the text keeps its proportions while the card changes shape", () => {
+  for (const progress of [0, 0.25, 0.5, 0.75, 1]) {
+    const { rect } = cardFrame({ label: ON_WALL, rest: AT_REST, progress, fade: false });
+    const { stretch } = cardText({ rect, rest: AT_REST, progress, fade: false });
+    const scaleX = rect.width / AT_REST.width;
+    const scaleY = (rect.height / AT_REST.height) * stretch;
+    close(scaleY, scaleX, `progress ${progress}`);
+  }
+});
+
+test("the text's light blur clears steadily and is gone at rest", () => {
+  const blurAt = (progress) => cardText({ rect: AT_REST, rest: AT_REST, progress, fade: false }).blur;
+  assert.ok(blurAt(0) > 0 && blurAt(0) <= 6, `light: ${blurAt(0)}`);
+  for (let step = 1; step <= 10; step += 1) assert.ok(blurAt(step / 10) < blurAt((step - 1) / 10));
+  assert.equal(blurAt(1), 0);
+});
+
+test("a card that only fades has no blur and no stretch", () => {
+  for (const progress of [0, 0.5, 1]) {
+    assert.deepEqual(cardText({ rect: AT_REST, rest: AT_REST, progress, fade: true }), { stretch: 1, blur: 0 });
   }
 });
 
