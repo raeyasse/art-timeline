@@ -15,7 +15,7 @@ import { createPictureLights, createRoomLights } from "./lighting.js";
 const FOV = 70;
 const NEAR = 0.1;
 const FAR = 100;
-const MAX_PIXEL_RATIO = 2;
+const MAX_PIXEL_RATIO = 1.5;
 const EYE_HEIGHT = 1.6;
 const BACKGROUND_COLOR = 0x101010;
 /** Low enough that the ivory trim isn't clipped to white (SPEC-09b). */
@@ -47,7 +47,7 @@ function createEnvironment(renderer) {
  *   `pictureLights` starts empty; add() each painting once its size is final.
  */
 export function createScene(container, rooms, start) {
-  const renderer = new WebGLRenderer({ antialias: true });
+  const renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = ACESFilmicToneMapping;
