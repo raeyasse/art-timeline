@@ -3,7 +3,9 @@
 // desktop-only notice (SPEC-04b). All text is set with textContent only.
 
 import { initialEntry, nextEntry } from "../core/hud-layout.js";
-import { HINTS, HINT_SHOW_MS, initialHints, nextHints } from "../core/hints.js";
+import {
+  HINTS, HINT_FADE_MS, HINT_SHOW_MS, doneDelay, initialHints, nextHints,
+} from "../core/hints.js";
 import {
   SOUND_CHANGE_EVENT, SOUND_KEY, SOUND_TOGGLE_EVENT, isSoundOn, soundLabel,
 } from "../core/sound.js";
@@ -11,6 +13,7 @@ import {
 const LOADING_TEXT = "Loading artworks…";
 const RESUME_TEXT = "Click to continue · H for controls";
 const EXIT_TEXT = "← Exit";
+const ESC_TEXT = "Esc";
 const EXIT_LABEL = "Exit to the landing page";
 const RETRY_TEXT = "Retry";
 const BACK_TEXT = "Back";
@@ -82,20 +85,53 @@ function createHints(container, root) {
   container.append(hint, list);
 
   let state = initialHints();
-  let timer = null;
+  let expireTimer = null;
+  let swapTimer = null;
+  /** An action that came too soon to end the hint on screen, waiting for HINT_MIN_MS. */
+  let deferred = null;
+  /** When the hint now on screen became visible (performance.now()), or null. */
+  let shownAt = null;
+
+  /** Fade the old hint out, then the new one in; never swap text while it is visible. */
+  function show(id) {
+    clearTimeout(expireTimer);
+    clearTimeout(swapTimer);
+    const reveal = () => {
+      shownAt = null;
+      if (!id) return;
+      hintKey.textContent = HINTS[id].key;
+      hintText.textContent = HINTS[id].text;
+      hint.classList.add(VISIBLE_CLASS);
+      shownAt = performance.now();
+      expireTimer = setTimeout(() => send("expire"), HINT_SHOW_MS);
+    };
+    if (hint.classList.contains(VISIBLE_CLASS)) {
+      hint.classList.remove(VISIBLE_CLASS);
+      swapTimer = setTimeout(reveal, HINT_FADE_MS);
+    } else {
+      reveal();
+    }
+  }
 
   function send(event) {
-    const before = state.current;
-    state = nextHints(state, event);
-    if (state.current === before) return;
-    clearTimeout(timer);
-    if (state.current) {
-      const { key, text } = HINTS[state.current];
-      hintKey.textContent = key;
-      hintText.textContent = text;
-      timer = setTimeout(() => send("expire"), HINT_SHOW_MS);
+    const next = nextHints(state, event);
+    if (next.current === state.current) {
+      state = next;
+      return;
     }
-    hint.classList.toggle(VISIBLE_CLASS, state.current !== null);
+    // An action may only end the hint on screen once it has been up HINT_MIN_MS.
+    const wait = event === "expire" || shownAt === null ? 0 : doneDelay(performance.now() - shownAt);
+    if (wait > 0) {
+      if (deferred === null) {
+        deferred = setTimeout(() => {
+          deferred = null;
+          send(event);
+        }, wait);
+      }
+      return;
+    }
+    state = next;
+    show(state.current);
   }
 
   // The first painting in sight, the first zoom and the first map view, from root's classes.
@@ -114,7 +150,9 @@ function createHints(container, root) {
   }
 
   function dispose() {
-    clearTimeout(timer);
+    clearTimeout(expireTimer);
+    clearTimeout(swapTimer);
+    clearTimeout(deferred);
     observer.disconnect();
     hint.remove();
     list.remove();
@@ -136,8 +174,12 @@ function createHints(container, root) {
  *   clearRoomError:(index:number) => void, dispose:() => void}}
  */
 export function createHud(container, crosshair, { onExit }) {
-  const exitButton = createButton("gallery-exit", EXIT_TEXT);
+  const exitButton = createButton("gallery-exit");
   exitButton.setAttribute("aria-label", EXIT_LABEL);
+  // While the mouse is captured the cursor is hidden, so Exit can't be clicked: show Esc beside it.
+  const escKey = createElement("kbd", "gallery-exit-key", ESC_TEXT);
+  escKey.setAttribute("aria-hidden", "true");
+  exitButton.append(escKey, createElement("span", "gallery-exit-text", EXIT_TEXT));
   const soundButton = createButton("gallery-sound");
   soundButton.append(createElement("span", "gallery-sound-note", "♪"));
   soundButton.firstChild.setAttribute("aria-hidden", "true");
@@ -199,6 +241,7 @@ export function createHud(container, crosshair, { onExit }) {
 
   function setLocked(isLocked) {
     locked = isLocked;
+    exitButton.classList.toggle("is-locked", locked);
     send(locked ? "lock" : "unlock");
   }
 

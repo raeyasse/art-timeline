@@ -93,6 +93,40 @@
   position: absolute;
   bottom: 16px;
   left: 16px;
+  display: flex;
+  align-items: center;
+}
+
+/* "Esc" key on the Exit pill, only while the mouse is captured (the cursor is hidden then, so
+   Esc is how to get out). It slides open and closed rather than popping. */
+#gallery-root .gallery-exit-key {
+  max-width: 0;
+  margin-right: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgba(242, 236, 224, 0);
+  border-radius: 4px;
+  font-family: inherit;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  line-height: 1.4;
+  opacity: 0;
+  transition: max-width 0.4s ease, margin 0.4s ease, padding 0.4s ease, opacity 0.3s ease,
+    border-color 0.3s ease;
+}
+
+#gallery-root .gallery-exit.is-locked .gallery-exit-key {
+  max-width: 3em;
+  margin-right: 8px;
+  padding: 0 5px;
+  border-color: rgba(242, 236, 224, 0.55);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #gallery-root .gallery-exit-key {
+    transition: none;
+  }
 }
 
 /* Round sound button in exactly the landing page's spot and size (styles/default.css
@@ -217,7 +251,7 @@
 #gallery-root .gallery-controls.is-visible {
   opacity: 1;
   visibility: visible;
-  transition: opacity 0.5s ease;
+  transition: opacity 0.7s ease;
 }
 
 /* The controls list takes the hint's place while it is open. */
