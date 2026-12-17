@@ -51,6 +51,11 @@ body.landing-active > footer {
   visibility: hidden;
 }
 
+body.gallery-active > header,
+body.gallery-active > footer {
+  display: none;
+}
+
 #landing-page {
   position: fixed;
   inset: 0;
@@ -109,6 +114,10 @@ body.landing-active > footer {
   visibility: hidden;
   opacity: 0;
   pointer-events: none;
+}
+
+#landing-page.is-dormant {
+  display: none;
 }
 
 .landing-about-btn {

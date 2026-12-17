@@ -1,12 +1,16 @@
 // ELEMENTS
 
 const landingPage = document.getElementById("landing-page");
+const landingVideo = document.getElementById("landing-video");
 const landingAboutBtn = document.getElementById("landing-about-btn");
 const landingEnterBtn = document.getElementById("landing-enter-btn");
 const landingClipProgress = document.getElementById("landing-clip-progress");
 const landingAboutPanel = document.getElementById("landing-about-panel");
 const landingAboutClose = document.getElementById("landing-about-close");
 const landingAboutText = document.querySelector(".landing-about-content p");
+
+const DORMANT_DELAY_MS = 400;
+let dormantTimer = null;
 
 // HELPERS
 
@@ -45,8 +49,14 @@ function resetLandingAboutWords() {
 }
 
 function enterGallery() {
+  clearTimeout(dormantTimer);
+  landingVideo?.pause();
   landingPage.classList.add("is-hidden");
   document.body.classList.remove("landing-active");
+  document.body.classList.add("gallery-active");
+  dormantTimer = setTimeout(() => {
+    landingPage.classList.add("is-dormant");
+  }, DORMANT_DELAY_MS);
   document.dispatchEvent(new CustomEvent("landing:enter"));
 }
 
@@ -114,11 +124,15 @@ function animateHoldTo(target, duration) {
 // Re-entry (SPEC-04b): the gallery's Exit/Back dispatches "gallery:exit"; show the landing
 // page again and reset hold-to-enter so it can be completed again.
 function showLanding() {
+  clearTimeout(dormantTimer);
   stopHoldAnimation();
   holdCompleted = false;
   setHoldProgress(0);
+  landingPage.classList.remove("is-dormant");
   landingPage.classList.remove("is-hidden");
+  document.body.classList.remove("gallery-active");
   document.body.classList.add("landing-active");
+  landingVideo?.play?.().catch(() => {});
 }
 
 function startHoldToEnter(e) {
