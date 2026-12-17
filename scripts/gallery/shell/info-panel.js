@@ -52,7 +52,7 @@ function setValue(value, text, crossfade) {
  * resting rect, show() on every frame of a glide and settle() at the end of the opening one.
  * @param {HTMLElement} container The #gallery-root element.
  * @param {{onBack:() => void}} callbacks `onBack` runs when the Back button is activated.
- * @returns {{open:(artwork:{title:string,artist:string,date:string}, detail:Promise<{medium:string,origin:string}>) => void,
+ * @returns {{open:(artwork:{title:string,artist:string,date:string,description:string}, detail:Promise<{medium:string,origin:string}>) => void,
  *   place:(area:import("../core/wall-labels.js").ScreenRect, mode:"beside"|"below") => void,
  *   getRest:() => import("../core/wall-labels.js").ScreenRect,
  *   show:(frame:{rect:import("../core/wall-labels.js").ScreenRect, opacity:number}, text:{stretch:number, blur:number}) => void,
@@ -70,12 +70,13 @@ export function createInfoPanel(container, { onBack }) {
   title.id = TITLE_ID;
   const date = createElement("p", "label-card-date");
   const medium = createDetail("label-card-medium", MEDIUM_LABEL);
+  const description = createElement("p", "label-card-description");
   const credit = createElement("p", "label-card-credit", CREDIT_TEXT);
   const back = createElement("button", "label-card-back", BACK_TEXT);
   back.type = "button";
   back.setAttribute("aria-label", BACK_HINT);
   const text = createElement("div", "label-card-text");
-  text.append(artist, origin.line, title, date, medium.line, credit);
+  text.append(artist, origin.line, title, date, medium.line, description, credit);
   const content = createElement("div", "label-card-content");
   content.append(text, back);
 
@@ -116,6 +117,8 @@ export function createInfoPanel(container, { onBack }) {
     title.textContent = artwork.title;
     artist.textContent = artwork.artist;
     date.textContent = artwork.date;
+    description.textContent = artwork.description;
+    description.hidden = artwork.description === "";
     card.classList.remove(SETTLED_CLASS);
     card.inert = false;
     isPainted = false;

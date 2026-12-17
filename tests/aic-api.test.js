@@ -88,7 +88,27 @@ test("normalizeArtwork maps a full record", () => {
     date: "1650",
     imageId: "img-1",
     artworkType: "Painting",
+    isBoosted: false,
+    description: "",
   });
+});
+
+test("normalizeArtwork keeps the highlight flag and strips markup from the description (SPEC-13)", () => {
+  const result = normalizeArtwork(rawArtwork(1, { is_boosted: true, short_description: "A <em>bodegón</em> &amp; more." }));
+  assert.equal(result.isBoosted, true);
+  assert.equal(result.description, "A bodegón & more.");
+  assert.equal(normalizeArtwork(rawArtwork(1, { short_description: null })).description, "");
+});
+
+test("fetchEraArtworks hangs highlighted paintings first and works on paper last (SPEC-13)", async () => {
+  const data = [
+    rawArtwork(1, { artwork_type_title: "Drawing and Watercolor", is_boosted: true }),
+    rawArtwork(2),
+    rawArtwork(3, { is_boosted: true }),
+  ];
+  const fetchFn = mockFetch([jsonResponse({ data })]);
+  const result = await fetchEraArtworks(ERA, { fetchFn, cache: new Map(), max: 2 });
+  assert.deepEqual(result.map((a) => a.id), [1003, 1002]);
 });
 
 test("normalizeArtwork keeps artwork_type_title and defaults it to an empty string", () => {

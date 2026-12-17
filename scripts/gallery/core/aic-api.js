@@ -1,5 +1,8 @@
 // All network access to the Art Institute of Chicago API (CLAUDE.md rule 3).
-// URLs and fields are v1's, unchanged (ADR-007). fetch is injected so tests can mock it.
+// Detail and image URLs are v1's (ADR-007); the search URL is built in eras.js (SPEC-13).
+// fetch is injected so tests can mock it.
+
+import { plainText, selectArtworks } from "./artwork-selection.js";
 
 const IIIF_BASE = "https://www.artic.edu/iiif/2";
 const API_BASE = "https://api.artic.edu/api/v1";
@@ -11,7 +14,7 @@ const UNKNOWN_ARTIST = "Unknown artist";
 const UNKNOWN_DATE = "Date unknown";
 const UNKNOWN_DETAIL = "Unknown";
 
-/** @typedef {{id:number,title:string,artist:string,date:string,imageId:string,artworkType:string}} Artwork */
+/** @typedef {{id:number,title:string,artist:string,date:string,imageId:string,artworkType:string,isBoosted:boolean,description:string}} Artwork */
 /** @typedef {{title:string,artist:string,date:string,medium:string,origin:string}} ArtworkDetail */
 
 /**
@@ -43,7 +46,7 @@ function textOr(value, fallback) {
 
 /**
  * Map a raw AIC search record to an Artwork.
- * @param {object|null|undefined} raw Record with v1's fields (id, title, date_start, artist_title, image_id).
+ * @param {object|null|undefined} raw Search record with the fields listed in eras.js.
  * @returns {Artwork|null} `null` when there is no `image_id`.
  */
 export function normalizeArtwork(raw) {
@@ -55,6 +58,8 @@ export function normalizeArtwork(raw) {
     date: textOr(raw.date_start, UNKNOWN_DATE),
     imageId: raw.image_id,
     artworkType: typeof raw.artwork_type_title === "string" ? raw.artwork_type_title : "",
+    isBoosted: raw.is_boosted === true,
+    description: plainText(raw.short_description),
   };
 }
 
@@ -79,7 +84,7 @@ function cachedRequest(cache, key, load) {
 }
 
 /**
- * Fetch an era's artworks with v1's fixed search URL (one request per era id per session).
+ * Fetch an era's artworks with its search URL (one request per era id per session).
  * @param {{id:string,url:string}} era An entry of ERAS.
  * @param {object} [options]
  * @param {typeof fetch} [options.fetchFn=fetch] fetch implementation.
@@ -87,14 +92,14 @@ function cachedRequest(cache, key, load) {
  *   (in-flight or resolved). Failed requests are removed. Pass the same Map on every call
  *   to get session caching; the cached array was cut with the first call's `max`.
  * @param {number} [options.max=20] Maximum artworks returned.
- * @returns {Promise<Artwork[]>} Artworks with images, at most `max`.
+ * @returns {Promise<Artwork[]>} The room's selection (see selectArtworks), at most `max`.
  * @throws {Error} "AIC request failed: <status>" on a non-2xx response.
  */
 export function fetchEraArtworks(era, { fetchFn = fetch, cache = new Map(), max = DEFAULT_MAX_ARTWORKS } = {}) {
   return cachedRequest(cache, era.id, async () => {
     const body = await fetchJson(era.url, fetchFn);
     const records = Array.isArray(body?.data) ? body.data : [];
-    return records.map(normalizeArtwork).filter(Boolean).slice(0, max);
+    return selectArtworks(records.map(normalizeArtwork), max);
   });
 }
 
