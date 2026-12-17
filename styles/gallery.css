@@ -89,28 +89,28 @@
   outline-offset: 3px;
 }
 
-/* Exit and the sound button, bottom left. */
-#gallery-root .gallery-bottom-left {
+#gallery-root .gallery-exit {
   position: absolute;
   bottom: 16px;
   left: 16px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
-/* Round sound button, the size of the Exit pill's height; off = a diagonal line across it. */
+/* Round sound button in exactly the landing page's spot and size (styles/default.css
+   .landing-mute-btn), so it stays put when the visitor enters; off = a diagonal line. */
 #gallery-root .gallery-sound {
-  position: relative;
-  width: 34px;
-  height: 34px;
+  position: absolute;
+  bottom: 28px;
+  right: 32px;
+  box-sizing: content-box;
+  width: 42px;
+  height: 42px;
   padding: 0;
   border: 1px solid rgba(242, 236, 224, 0.35);
   border-radius: 50%;
   background: rgba(16, 16, 16, 0.72);
   color: inherit;
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 1rem;
   line-height: 1;
   cursor: pointer;
   pointer-events: auto;
@@ -176,24 +176,98 @@
   line-height: 1.5;
 }
 
-/* "Click to continue" hint under the crosshair after Esc (SPEC-12): the same glass as the
-   controls bar and room chip, so it reads on any wall or floor. */
+/* Boxless HUD text (owner revision of SPEC-12): soft ivory words with gold keys, readable on
+   any wall or floor thanks to a dark haze that fades out to nothing at its edges, so there is
+   no visible box. Used by the contextual hints, the controls list (H) and "Click to continue". */
+#gallery-root .gallery-hint,
+#gallery-root .gallery-controls,
 #gallery-root .gallery-resume-hint {
   position: absolute;
-  top: calc(50% + 22px);
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
-  padding: 8px 20px;
-  border-radius: 999px;
-  background: rgba(40, 36, 34, 0.78);
-  color: #ece6da;
+  padding: 18px 56px;
+  background: radial-gradient(closest-side, rgba(18, 16, 14, 0.5), rgba(18, 16, 14, 0.28) 55%, rgba(18, 16, 14, 0));
+  color: rgba(246, 241, 232, 0.96);
   font-family: 'Jost', sans-serif;
+  font-size: 15px;
   font-weight: 300;
-  font-size: 13px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
+  line-height: 22px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
   white-space: nowrap;
   pointer-events: none;
+}
+
+/* "Click to continue" under the crosshair after Esc. */
+#gallery-root .gallery-resume-hint {
+  top: calc(50% + 20px);
+}
+
+/* Contextual hints and the controls list, low and centred, clear of the corner HUD. */
+#gallery-root .gallery-hint,
+#gallery-root .gallery-controls {
+  bottom: 12%;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.7s ease, visibility 0s 0.7s;
+}
+
+#gallery-root .gallery-hint.is-visible,
+#gallery-root .gallery-controls.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.5s ease;
+}
+
+/* The controls list takes the hint's place while it is open. */
+#gallery-root:has(.gallery-controls.is-visible) .gallery-hint {
+  opacity: 0;
+  visibility: hidden;
+}
+
+#gallery-root .gallery-key {
+  margin-right: 0.45em;
+  color: #dcc083;
+  font-family: inherit;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+}
+
+#gallery-root .gallery-controls {
+  max-width: calc(100vw - 96px);
+  white-space: normal;
+}
+
+#gallery-root .gallery-controls-list {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 30px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#gallery-root .gallery-controls-item {
+  white-space: nowrap;
+}
+
+/* Zoom and map view have their own controls. */
+#gallery-root.is-zoomed .gallery-hint,
+#gallery-root.is-zoomed .gallery-controls,
+#gallery-root.is-map-view .gallery-hint,
+#gallery-root.is-map-view .gallery-controls {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #gallery-root .gallery-hint,
+  #gallery-root .gallery-hint.is-visible,
+  #gallery-root .gallery-controls,
+  #gallery-root .gallery-controls.is-visible {
+    transition: none;
+  }
 }
 
 #gallery-root .gallery-resume-hint[hidden] {
@@ -260,128 +334,4 @@
   box-sizing: border-box;
   border: 1.5px solid rgba(242, 236, 224, 0.95);
   background: transparent;
-}
-
-/* SPEC-12 (owner revision): controls pill centred just under the crosshair, clear of the corner
-   HUD. Full pill like the room chip, 44px tall. shell/hud.js sets data-layout
-   (core/hud-layout.js) and .is-visible. */
-#gallery-root .gallery-controls {
-  position: absolute;
-  top: calc(50% + 32px);
-  left: 50%;
-  transform: translateX(-50%);
-  box-sizing: border-box;
-  width: max-content;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  padding: 0 28px;
-  border-radius: 999px;
-  background: rgba(40, 36, 34, 0.78);
-  color: #ece6da;
-  font-size: 14px;
-  font-weight: 300;
-  line-height: 20px;
-  white-space: nowrap;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.6s ease, visibility 0s 0.6s;
-}
-
-#gallery-root .gallery-controls.is-visible {
-  opacity: 1;
-  visibility: visible;
-  transition: opacity 0.25s ease;
-  pointer-events: auto;
-}
-
-#gallery-root .gallery-controls-list {
-  display: flex;
-  align-items: center;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-#gallery-root .gallery-controls-item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-}
-
-/* Gold hairline between items; positioned so it doesn't add to the bar's height. */
-#gallery-root .gallery-controls-item + .gallery-controls-item {
-  margin-left: 29px;
-}
-
-#gallery-root .gallery-controls-item + .gallery-controls-item::before {
-  content: "";
-  position: absolute;
-  top: 50%;
-  left: -15px;
-  width: 1px;
-  height: 14px;
-  margin-top: -7px;
-  background: rgba(200, 169, 106, 0.45);
-}
-
-#gallery-root .gallery-key {
-  color: #c8a96a;
-  font-family: inherit;
-  font-weight: 400;
-}
-
-/* The negative margin cancels the spacing after the last letter. */
-#gallery-root .gallery-key-wasd {
-  margin-right: -3px;
-  letter-spacing: 3px;
-}
-
-#gallery-root .gallery-controls[data-layout="keys"] .gallery-controls-word,
-#gallery-root .gallery-controls[data-layout="stacked"] .gallery-controls-word {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-#gallery-root .gallery-controls[data-layout="stacked"] {
-  padding: 14px 22px;
-  border-radius: 22px;
-}
-
-#gallery-root .gallery-controls[data-layout="stacked"] .gallery-controls-list {
-  flex-direction: column;
-}
-
-#gallery-root .gallery-controls[data-layout="stacked"] .gallery-controls-item + .gallery-controls-item {
-  margin: 13px 0 0;
-}
-
-#gallery-root .gallery-controls[data-layout="stacked"] .gallery-controls-item + .gallery-controls-item::before {
-  top: -7px;
-  left: 50%;
-  width: 12px;
-  height: 1px;
-  margin: 0 0 0 -6px;
-}
-
-/* While the controls are up, the "Click to continue" hint sits below them. */
-#gallery-root:has(.gallery-controls.is-visible) .gallery-resume-hint {
-  top: calc(50% + 92px);
-}
-
-/* Zoom and map view have their own controls. */
-#gallery-root.is-zoomed .gallery-controls,
-#gallery-root.is-map-view .gallery-controls {
-  display: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  #gallery-root .gallery-controls,
-  #gallery-root .gallery-controls.is-visible {
-    transition: none;
-  }
 }

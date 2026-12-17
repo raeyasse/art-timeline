@@ -240,6 +240,14 @@ landingMuteBtn?.addEventListener('click', (e) => {
   toggleSound();
 });
 
+// N toggles the sound on the landing page too (the gallery handles N itself while it is open).
+document.addEventListener('keydown', (e) => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.toLowerCase() !== 'n' || !document.body.classList.contains('landing-active')) return;
+  audioStarted = true;
+  toggleSound();
+});
+
 document.addEventListener('sound:toggle', () => {
   audioStarted = true;
   toggleSound();

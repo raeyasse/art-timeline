@@ -45,11 +45,11 @@ async function createStats(root, bakeMs) {
   const stats = new Stats();
   stats.dom.style.top = "auto";
   stats.dom.style.left = "auto";
-  stats.dom.style.bottom = "0";
+  stats.dom.style.bottom = "84px";
   stats.dom.style.right = "0";
   root.appendChild(stats.dom);
   const info = document.createElement("div");
-  info.style.cssText = "position:fixed;right:0;bottom:48px;padding:2px 6px;font:11px monospace;"
+  info.style.cssText = "position:fixed;right:0;bottom:132px;padding:2px 6px;font:11px monospace;"
     + "color:#0ff;background:rgba(0,0,34,0.85);z-index:10000;pointer-events:none";
   root.appendChild(info);
   let frames = 0;
