@@ -1,50 +1,33 @@
-// HTML overlay: controls strip, click-to-look hint, room chip, loading chip, crosshair (SPEC-02
-// behavior 8, SPEC-12), plus the Exit control, per-room error chips with Retry and the desktop-only
-// notice (SPEC-04b). The hint invites the first click on arrival and after Exit, and offers to
-// continue after any other unlock (Esc, zoom). All text is set with textContent only.
+// HTML overlay: controls box, "Click to continue" hint, room chip, loading chip, crosshair
+// (SPEC-02 behavior 8, SPEC-12), plus the Exit control, per-room error chips with Retry and the
+// desktop-only notice (SPEC-04b). All text is set with textContent only.
 
 import {
-  initialStrip, isStripOpen, nextStrip, shouldTuck, stripLayout, TUCK_DELAY_MS,
+  availableWidth, initialEntry, initialStrip, nextEntry, nextStrip, shouldTuck, stripLayout,
+  TUCK_DELAY_MS,
 } from "../core/hud-layout.js";
 
-const ARRIVAL_TEXT = "Click to look around";
 const LOADING_TEXT = "Loading artworks…";
-const RESUME_TEXT = "Click to continue";
+const RESUME_TEXT = "Click to continue · H for controls";
 const EXIT_TEXT = "← Exit";
 const EXIT_LABEL = "Exit to the landing page";
 const RETRY_TEXT = "Retry";
 const BACK_TEXT = "Back";
 const CONTROLS_LABEL = "Controls";
-const TOGGLE_LABEL = "Show or hide controls";
-const TOGGLE_TITLE = "Controls (H)";
 const TOGGLE_KEY = "h";
-const OPEN_CLASS = "is-open";
-/** The strip is hidden in these views (see styles/gallery.css), so H does nothing there. */
+const VISIBLE_CLASS = "is-visible";
+const LOOK_TEXT = "Look around with the mouse · click a painting to inspect";
+/** The box is hidden in these views (see styles/gallery.css), so keys do nothing to it there. */
 const HIDING_CLASSES = ["is-zoomed", "is-map-view"];
 const MOVEMENT_CODES = new Set([
   "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
 ]);
-const SVG_NS = "http://www.w3.org/2000/svg";
-const ICON_SIZE = 20;
-
-/** Icons on a 24 x 24 grid, as [tag, attributes] pairs. */
-const MOUSE_BODY = ["rect", { x: 6, y: 2, width: 12, height: 20, rx: 6 }];
-const MOUSE_WHEEL = ["path", { d: "M12 6v4" }];
-const ICONS = {
-  look: [MOUSE_BODY, MOUSE_WHEEL],
-  inspect: [MOUSE_BODY, ["path", { class: "gallery-icon-fill", d: "M12 2a6 6 0 0 0-6 6v2h6z" }], MOUSE_WHEEL],
-  keyboard: [
-    ["rect", { x: 2, y: 5, width: 20, height: 14, rx: 2 }],
-    ["path", { d: "M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 12.5h.01M10 12.5h.01M14 12.5h.01M18 12.5h.01M8 16h8" }],
-  ],
-};
-/** What the strip shows, in order: keycaps or a mouse icon, and a short word. */
+/** The keycap row, in order. */
 const CONTROLS = [
   { keys: ["W", "A", "S", "D"], word: "move" },
-  { icon: "look", word: "look" },
-  { icon: "inspect", word: "inspect" },
   { keys: ["M"], word: "map" },
   { keys: ["Esc"], word: "release" },
+  { keys: ["H"], word: "hide" },
 ];
 
 /** Create an element with a class and optional text. */
@@ -62,160 +45,88 @@ function createButton(className, text) {
   return button;
 }
 
-/** Create a decorative inline SVG icon from ICONS. */
-function createIcon(name) {
-  const svg = document.createElementNS(SVG_NS, "svg");
-  const attributes = { class: "gallery-icon", viewBox: "0 0 24 24", width: ICON_SIZE, height: ICON_SIZE };
-  for (const [key, value] of Object.entries(attributes)) svg.setAttribute(key, String(value));
-  svg.setAttribute("aria-hidden", "true");
-  for (const [tag, shapeAttributes] of ICONS[name]) {
-    const shape = document.createElementNS(SVG_NS, tag);
-    for (const [key, value] of Object.entries(shapeAttributes)) shape.setAttribute(key, String(value));
-    svg.append(shape);
-  }
-  return svg;
-}
-
-/** One list item of the strip. A mouse icon also carries a hidden name for screen readers. */
-function createControlItem({ keys, icon, word }) {
+/** One entry of the keycap row. */
+function createControlItem({ keys, word }) {
   const item = createElement("li", "gallery-controls-item");
-  if (keys) {
-    const cluster = createElement("span", `gallery-keys${keys.length > 1 ? " gallery-keys-wasd" : ""}`);
-    cluster.append(...keys.map((key) => createElement("kbd", "gallery-key", key)));
-    item.append(cluster);
-  } else {
-    const name = icon === "inspect" ? "Mouse click" : "Mouse";
-    item.append(createIcon(icon), createElement("span", "gallery-visually-hidden", name));
-  }
-  item.append(createElement("span", "gallery-controls-word", word));
+  const cluster = createElement("span", "gallery-keys");
+  cluster.append(...keys.map((key) => createElement("kbd", "gallery-key", key)));
+  item.append(cluster, createElement("span", "gallery-controls-word", word));
   return item;
 }
 
 /**
- * The top-centre controls strip (SPEC-12): open on arrival, tucked into a keyboard icon after the
- * first move or TUCK_DELAY_MS of looking around. Sized to fit between the corner map and the chips.
+ * The top-centre controls box (SPEC-12): up on arrival, faded out after the first move or
+ * TUCK_DELAY_MS, then shown and hidden by H only. Wraps to fit between the corner map and chips.
  * @param {HTMLElement} container HUD container; the corner map is looked up in it when measuring.
  * @param {HTMLElement} chips The top-right chips column.
- * @returns {{setLocked:(locked:boolean) => void, reset:() => void, dispose:() => void}}
+ * @returns {{arrive:() => void, moved:() => void, toggle:() => void, dispose:() => void}}
  */
-function createControlsStrip(container, chips) {
-  const root = container.closest("#gallery-root");
-  const strip = createElement("section", "gallery-controls");
-  strip.setAttribute("aria-label", CONTROLS_LABEL);
-  const toggle = createButton("gallery-controls-toggle", "");
-  toggle.setAttribute("aria-label", TOGGLE_LABEL);
-  toggle.title = TOGGLE_TITLE;
-  toggle.append(createIcon("keyboard"));
+function createControlsBox(container, chips) {
+  const box = createElement("section", "gallery-controls");
+  box.setAttribute("aria-label", CONTROLS_LABEL);
   const list = createElement("ul", "gallery-controls-list");
   list.append(...CONTROLS.map(createControlItem));
-  strip.append(toggle, list);
-  container.append(strip);
+  box.append(list, createElement("p", "gallery-controls-look", LOOK_TEXT));
+  container.append(box);
 
   let state = initialStrip();
-  let locked = false;
   let tuckTimer = null;
   let cornerMap = null;
 
-  function render() {
-    const open = isStripOpen(state);
-    strip.classList.toggle(OPEN_CLASS, open);
-    toggle.setAttribute("aria-expanded", String(open));
-  }
-
   function send(event) {
     state = nextStrip(state, event);
-    render();
+    box.classList.toggle(VISIBLE_CLASS, state.visible);
   }
 
-  /** Width of the open strip in one layout. */
-  function widthAs(layout) {
-    strip.dataset.layout = layout;
-    strip.classList.add(OPEN_CLASS);
-    return strip.offsetWidth;
-  }
-
-  /** Pick the layout that fits; keeps the current one while the strip is not displayed. */
+  /** Pick the layout that fits; keeps the current one while the box is not displayed. */
   function fit() {
     if (!cornerMap) {
       cornerMap = container.querySelector(".gallery-corner-map");
       if (cornerMap) observer.observe(cornerMap);
     }
-    const previous = strip.dataset.layout;
-    const fullWidth = widthAs("full");
-    const iconsWidth = widthAs("icons");
-    strip.dataset.layout = fullWidth === 0 ? previous : stripLayout({
+    const previous = box.dataset.layout;
+    box.dataset.layout = "full";
+    box.style.maxWidth = "";
+    const fullWidth = box.offsetWidth;
+    const widths = {
       windowWidth: container.clientWidth,
       leftWidth: cornerMap?.offsetWidth ?? 0,
       rightWidth: chips.offsetWidth,
-      fullWidth,
-      iconsWidth,
-    });
-    render();
-  }
-
-  function stopTimer() {
-    clearTimeout(tuckTimer);
-    tuckTimer = null;
+    };
+    box.dataset.layout = fullWidth === 0 ? previous : stripLayout({ ...widths, fullWidth });
+    if (box.dataset.layout === "narrow") box.style.maxWidth = `${availableWidth(widths)}px`;
   }
 
   function tuck(progress) {
-    if (!shouldTuck(progress)) return;
-    stopTimer();
-    if (!state.tucked) send("tuck");
+    if (shouldTuck(progress)) send("tuck");
   }
 
-  function setLocked(isLocked) {
-    locked = isLocked;
-    stopTimer();
-    if (!locked) return;
-    toggle.blur();
-    send("release");
-    if (!state.tucked) tuckTimer = setTimeout(() => tuck({ moved: false, lockedMs: TUCK_DELAY_MS }), TUCK_DELAY_MS);
+  /** Show the box and start its countdown (entry and re-entry). */
+  function arrive() {
+    clearTimeout(tuckTimer);
+    send("arrive");
+    tuckTimer = setTimeout(() => tuck({ moved: false, elapsedMs: TUCK_DELAY_MS }), TUCK_DELAY_MS);
   }
 
-  /** Back to the arrival state (after Exit). */
-  function reset() {
-    stopTimer();
-    state = initialStrip();
-    render();
-  }
+  const moved = () => tuck({ moved: true, elapsedMs: 0 });
+  const toggle = () => send("toggle");
 
-  const handleEnter = () => send("hover");
-  const handleLeave = () => send("unhover");
-  const handleFocus = () => send("focus");
-  const handleBlur = () => send("blur");
-  const handleClick = () => send("toggle");
-  const handleKeyDown = (event) => {
-    if (locked && MOVEMENT_CODES.has(event.code)) tuck({ moved: true, lockedMs: 0 });
-    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.key.toLowerCase() !== TOGGLE_KEY || root.hidden) return;
-    if (HIDING_CLASSES.some((name) => root.classList.contains(name))) return;
-    send("toggle");
-  };
-
-  strip.addEventListener("pointerenter", handleEnter);
-  strip.addEventListener("pointerleave", handleLeave);
-  toggle.addEventListener("focus", handleFocus);
-  toggle.addEventListener("blur", handleBlur);
-  toggle.addEventListener("click", handleClick);
-  document.addEventListener("keydown", handleKeyDown);
   window.addEventListener("resize", fit);
   // The chips change width with the room name and errors; observing also gives the first fit,
   // after the corner map has been added to the container.
   const observer = new ResizeObserver(fit);
   observer.observe(chips);
-  strip.dataset.layout = "full";
-  render();
+  document.fonts?.ready.then(fit);
+  box.dataset.layout = "full";
 
   function dispose() {
-    stopTimer();
+    clearTimeout(tuckTimer);
     observer.disconnect();
-    document.removeEventListener("keydown", handleKeyDown);
     window.removeEventListener("resize", fit);
-    strip.remove();
+    box.remove();
   }
 
-  return { setLocked, reset, dispose };
+  return { arrive, moved, toggle, dispose };
 }
 
 /**
@@ -223,10 +134,10 @@ function createControlsStrip(container, chips) {
  * @param {HTMLElement} container HUD container inside #gallery-root.
  * @param {HTMLElement} crosshair Crosshair element (shown only while looking around).
  * @param {{onExit:() => void}} callbacks `onExit` runs when the visitor clicks "← Exit". Looking
- *   around starts with a click on the canvas, which the caller handles.
+ *   around with a canvas click is the caller's job.
  * @returns {{setRoom:(index:number, roomCount:number, eraLabel:string) => void,
- *   setLoading:(loading:boolean) => void, setLocked:(locked:boolean) => void, showStartCard:() => void,
- *   isStartCardShown:() => boolean,
+ *   setLoading:(loading:boolean) => void, setLocked:(locked:boolean) => void, arrive:() => void,
+ *   leaveMap:() => void,
  *   showRoomError:(index:number, eraLabel:string, onRetry:() => void) => void,
  *   clearRoomError:(index:number) => void, dispose:() => void}}
  */
@@ -239,15 +150,16 @@ export function createHud(container, crosshair, { onExit }) {
   loadingChip.setAttribute("role", "status");
   loadingChip.hidden = true;
   chips.append(roomChip, loadingChip);
-  const resumeHint = createElement("p", "gallery-resume-hint", ARRIVAL_TEXT);
+  const resumeHint = createElement("p", "gallery-resume-hint", RESUME_TEXT);
   resumeHint.setAttribute("role", "status");
+  resumeHint.hidden = true;
   container.append(resumeHint, exitButton, chips);
   crosshair.hidden = true;
-  const strip = createControlsStrip(container, chips);
+  const controlsBox = createControlsBox(container, chips);
+  const root = container.closest("#gallery-root");
 
+  let entry = initialEntry();
   let locked = false;
-  /** True until the first lock, and again after Exit. */
-  let arriving = true;
 
   /** Room index → its error chip. */
   const errorChips = new Map();
@@ -263,31 +175,34 @@ export function createHud(container, crosshair, { onExit }) {
     loadingChip.hidden = !loading;
   }
 
-  function render() {
-    resumeHint.textContent = arriving ? ARRIVAL_TEXT : RESUME_TEXT;
-    resumeHint.hidden = locked;
+  /** Apply an entry event: the hint follows it, the crosshair follows the lock. */
+  function send(event) {
+    entry = nextEntry(entry, event);
+    resumeHint.hidden = !entry.hint;
     crosshair.hidden = !locked;
   }
 
-  /** Locked: crosshair only. Unlocked: the hint. */
   function setLocked(isLocked) {
     locked = isLocked;
-    if (locked) arriving = false;
-    strip.setLocked(locked);
-    render();
+    send(locked ? "lock" : "unlock");
   }
 
-  /** Back to the arrival state: full controls strip and the first-click hint. Used after Exit. */
-  function showStartCard() {
-    arriving = true;
-    strip.reset();
-    render();
+  /** Entry and re-entry: the controls box, and no hint. */
+  function arrive() {
+    send("arrive");
+    controlsBox.arrive();
   }
 
-  /** True while the gallery still waits for the arrival click. */
-  function isStartCardShown() {
-    return arriving && !locked;
-  }
+  /** The visitor left the map view: no hint, even though the lock may still be off. */
+  const leaveMap = () => send("leaveMap");
+
+  const handleKeyDown = (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || root.hidden) return;
+    if (HIDING_CLASSES.some((name) => root.classList.contains(name))) return;
+    if (entry.walking && MOVEMENT_CODES.has(event.code)) controlsBox.moved();
+    if (!event.repeat && event.key.toLowerCase() === TOGGLE_KEY) controlsBox.toggle();
+  };
+  document.addEventListener("keydown", handleKeyDown);
 
   /** Show "Couldn't load <Era> paintings" with a Retry button for one room (FR-11). */
   function showRoomError(index, eraLabel, onRetry) {
@@ -308,14 +223,15 @@ export function createHud(container, crosshair, { onExit }) {
 
   function dispose() {
     exitButton.removeEventListener("click", onExit);
-    strip.dispose();
+    document.removeEventListener("keydown", handleKeyDown);
+    controlsBox.dispose();
     resumeHint.remove();
     exitButton.remove();
     chips.remove();
     errorChips.clear();
   }
 
-  return { setRoom, setLoading, setLocked, showStartCard, isStartCardShown, showRoomError, clearRoomError, dispose };
+  return { setRoom, setLoading, setLocked, arrive, leaveMap, showRoomError, clearRoomError, dispose };
 }
 
 /**

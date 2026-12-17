@@ -131,7 +131,7 @@
   line-height: 1.5;
 }
 
-/* Faint hint under the crosshair: "Click to look around" / "Click to continue" (SPEC-12). */
+/* Faint "Click to continue" hint under the crosshair after Esc (SPEC-12). */
 #gallery-root .gallery-resume-hint {
   position: absolute;
   top: calc(50% + 18px);
@@ -212,152 +212,77 @@
   background: transparent;
 }
 
-/* SPEC-12: controls strip, top centre, on the same line and margin as the corner map and chips.
-   shell/hud.js sets data-layout (core/hud-layout.js) and .is-open. */
+/* SPEC-12: controls box, top centre, on the same margin as the corner map and chips.
+   shell/hud.js sets data-layout (core/hud-layout.js) and .is-visible. */
 #gallery-root .gallery-controls {
   position: absolute;
   top: 16px;
   left: 50%;
   transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 14px;
   box-sizing: border-box;
   width: max-content;
-  padding: 3px;
-  border-radius: 999px;
-  background: rgba(16, 16, 16, 0.55);
-  white-space: nowrap;
+  padding: 16px 26px;
+  border-radius: 14px;
+  background: rgba(246, 241, 230, 0.93);
+  color: #1f1b16;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.15rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-align: center;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.6s ease, visibility 0s 0.6s;
+}
+
+#gallery-root .gallery-controls.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.25s ease;
   pointer-events: auto;
 }
 
-#gallery-root .gallery-controls.is-open {
-  padding-right: 16px;
-}
-
-#gallery-root .gallery-controls-toggle {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  color: inherit;
-  cursor: pointer;
-}
-
-#gallery-root .gallery-controls-toggle:hover {
-  background: rgba(242, 236, 224, 0.16);
-}
-
-#gallery-root .gallery-controls-toggle:focus-visible {
-  outline: 2px solid #f2ece0;
-  outline-offset: 2px;
-}
-
 #gallery-root .gallery-controls-list {
-  display: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 14px;
-  margin: 0;
+  gap: 6px 22px;
+  margin: 0 0 8px;
   padding: 0;
   list-style: none;
-}
-
-#gallery-root .gallery-controls.is-open .gallery-controls-list {
-  display: flex;
-  animation: gallery-controls-in 0.25s ease-out;
-}
-
-@keyframes gallery-controls-in {
-  from { opacity: 0; }
 }
 
 #gallery-root .gallery-controls-item {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 0.8rem;
-}
-
-#gallery-root .gallery-controls-word {
-  color: #d6ccba;
+  gap: 7px;
 }
 
 #gallery-root .gallery-keys {
   display: flex;
-  gap: 2px;
+  gap: 3px;
 }
 
 #gallery-root .gallery-key {
-  min-width: 18px;
+  min-width: 22px;
   box-sizing: border-box;
-  padding: 0 4px;
-  border: 1px solid rgba(242, 236, 224, 0.5);
+  padding: 0 5px;
+  border: 1px solid rgba(31, 27, 22, 0.45);
   border-bottom-width: 2px;
-  border-radius: 4px;
+  border-radius: 5px;
   font-family: inherit;
-  font-size: 0.7rem;
-  line-height: 16px;
-  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 20px;
 }
 
-/* W above A S D, as on a keyboard; kept low so the pill matches the chip's line. */
-#gallery-root .gallery-keys-wasd {
-  display: grid;
-  grid-template-columns: repeat(3, 16px);
-  gap: 1px;
+#gallery-root .gallery-controls-look {
+  margin: 0;
 }
 
-#gallery-root .gallery-keys-wasd .gallery-key {
-  min-width: 0;
-  padding: 0;
-  font-size: 0.6rem;
-  line-height: 12px;
-}
-
-#gallery-root .gallery-keys-wasd .gallery-key:first-child {
-  grid-column: 2;
-}
-
-#gallery-root .gallery-keys-wasd .gallery-key:nth-child(2) {
-  grid-column: 1;
-}
-
-#gallery-root .gallery-icon {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-}
-
-#gallery-root .gallery-icon-fill {
-  fill: currentColor;
-}
-
-#gallery-root .gallery-visually-hidden,
-#gallery-root .gallery-controls[data-layout="icons"] .gallery-controls-word {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-/* Only the button fits on the top row: the open list drops below it as a narrow column. */
-#gallery-root .gallery-controls[data-layout="button"].is-open {
-  flex-direction: column;
-  gap: 8px;
-  padding: 3px 14px 12px;
-  border-radius: 16px;
-}
-
-#gallery-root .gallery-controls[data-layout="button"] .gallery-controls-list {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+#gallery-root .gallery-controls[data-layout="full"] {
+  white-space: nowrap;
 }
 
 /* Zoom and map view have their own controls. */
@@ -367,7 +292,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #gallery-root .gallery-controls.is-open .gallery-controls-list {
-    animation: none;
+  #gallery-root .gallery-controls,
+  #gallery-root .gallery-controls.is-visible {
+    transition: none;
   }
 }

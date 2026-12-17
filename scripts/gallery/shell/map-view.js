@@ -75,13 +75,15 @@ function createLabel(era, index) {
  * @param {import("three").Mesh[]} options.wallMeshes Walls and lintels from createRooms().
  * @param {(opacity:number) => void} options.setCeilingOpacity Fades every ceiling; 0 hides them.
  * @param {() => number} options.getCurrentRoom Room the visitor is in (the last one, in a doorway).
- * @param {() => boolean} options.canOpen False on the start card, while paused and while zoomed.
+ * @param {() => boolean} options.canOpen False while paused and while zoomed.
+ * @param {() => void} options.onLeave Runs as the visitor starts to leave (M, Esc or a room),
+ *   inside that key press or click.
  * @param {(index:number) => void} options.onSelectRoom Runs when a flight to a room starts.
  * @returns {{update:(dt:number) => void, isActive:() => boolean, cancel:() => void, dispose:() => void}}
  *   `cancel` ends map view at once, without a tween (for Exit).
  */
 export function createMapView({
-  root, container, camera, canvas, eras, wallMeshes, setCeilingOpacity, getCurrentRoom, canOpen, onSelectRoom,
+  root, container, camera, canvas, eras, wallMeshes, setCeilingOpacity, getCurrentRoom, canOpen, onSelectRoom, onLeave,
 }) {
   const raycaster = new Raycaster();
   const pointer = new Vector2();
@@ -185,6 +187,7 @@ export function createMapView({
 
   function close() {
     startFlight(CLOSING, endView);
+    onLeave();
   }
 
   function flyToRoom(index) {
@@ -193,6 +196,7 @@ export function createMapView({
     const previousRoom = (index + ROOMS.length - 1) % ROOMS.length;
     endView = { ...roomEntryPose(index, previousRoom), pitch: 0 };
     startFlight(FLYING, endView);
+    onLeave();
   }
 
   /** End map view at once, standing where the visitor would have ended up. */

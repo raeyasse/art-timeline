@@ -6,6 +6,7 @@ import { PointerLockControls } from "three/addons/controls/PointerLockControls.j
 import { velocityFromKeys, stepPosition } from "../core/movement.js";
 import { resolveMovement } from "../core/collision.js";
 import { COLLISION_PADDING } from "../core/floor-plan.js";
+import { initialEntry, nextEntry } from "../core/hud-layout.js";
 
 const MOVEMENT_CODES = new Set([
   "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
@@ -17,26 +18,39 @@ const COLLISION_RADIUS = VISITOR_RADIUS + COLLISION_PADDING;
 
 /**
  * Pointer-lock look plus collision-checked WASD/arrow movement on the XZ plane.
- * Movement only happens while the pointer is locked.
+ * Walking does not need the pointer lock on arrival or after the map view (see nextEntry).
  * @param {import("three").PerspectiveCamera} camera Camera to move (its y stays at eye height).
  * @param {HTMLCanvasElement} canvas Renderer canvas (pointer lock target).
  * @param {Array<{start:{x:number,z:number}, end:{x:number,z:number}}>} walls Wall centerlines from collisionWalls().
  * @param {{onLockChange:(locked:boolean) => void}} callbacks Notified when the pointer locks or unlocks.
- * @returns {{requestLock:() => void, update:(dt:number) => void, getYaw:() => number, dispose:() => void}}
- *   `getYaw` returns the camera's yaw in radians (0 faces −Z), unaffected by pitch.
+ * @returns {{requestLock:() => void, arrive:() => void, leaveMap:() => void, pause:() => void,
+ *   update:(dt:number) => void, getYaw:() => number, dispose:() => void}}
+ *   `arrive` and `leaveMap` let the visitor walk at once, `pause` stops them; `getYaw` returns the camera's yaw in radians (0 faces −Z), unaffected by pitch.
  */
 export function createControls(camera, canvas, walls, { onLockChange }) {
   const controls = new PointerLockControls(camera, canvas);
   const keys = new Set();
   const view = new Euler(0, 0, 0, YAW_ORDER);
 
-  const handleLock = () => onLockChange(true);
+  let entry = initialEntry();
+
+  /** Apply an entry event; held keys are dropped when walking stops. */
+  function send(event) {
+    entry = nextEntry(entry, event);
+    if (!entry.walking) keys.clear();
+  }
+
+  const handleLock = () => {
+    send("lock");
+    onLockChange(true);
+  };
   const handleUnlock = () => {
-    keys.clear();
+    send("unlock");
     onLockChange(false);
   };
   const handleKeyDown = (event) => {
-    if (!controls.isLocked || !MOVEMENT_CODES.has(event.code)) return;
+    if (!entry.walking || !MOVEMENT_CODES.has(event.code)) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
     keys.add(event.code);
   };
@@ -51,7 +65,7 @@ export function createControls(camera, canvas, walls, { onLockChange }) {
 
   /**
    * Ask for pointer lock. Must run inside a user gesture. A refused request (e.g. the
-   * browser's short re-lock delay after Esc) is ignored; the start card stays up.
+   * browser's short re-lock delay after Esc) is ignored; a later click on the canvas asks again.
    */
   function requestLock() {
     const request = canvas.requestPointerLock();
@@ -59,7 +73,7 @@ export function createControls(camera, canvas, walls, { onLockChange }) {
   }
 
   function update(dt) {
-    if (!controls.isLocked || keys.size === 0) return;
+    if (!entry.walking || keys.size === 0) return;
     view.setFromQuaternion(camera.quaternion, YAW_ORDER);
     const velocity = velocityFromKeys(keys, view.y);
     const target = stepPosition(camera.position, velocity, dt);
@@ -83,5 +97,9 @@ export function createControls(camera, canvas, walls, { onLockChange }) {
     controls.dispose();
   }
 
-  return { requestLock, update, getYaw, dispose };
+  const arrive = () => send("arrive");
+  const leaveMap = () => send("leaveMap");
+  const pause = () => send("pause");
+
+  return { requestLock, arrive, leaveMap, pause, update, getYaw, dispose };
 }
