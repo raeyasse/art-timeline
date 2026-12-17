@@ -2,7 +2,8 @@
 // behaviors 1 and 2, SPEC-11).
 // Every function returns geometry in world coordinates that the caller disposes. Walls and
 // millwork have positions, normals and colours (the baked contact shadows of SPEC-09b), so they
-// can all be merged; their materials need `vertexColors`.
+// can all be merged; their materials need `vertexColors`. Floors, walls and moldings have enough
+// vertices for the per-vertex baked laylight of SPEC-14 (see bakeGeometry in lighting.js).
 
 import {
   BoxGeometry, BufferGeometry, Color, ExtrudeGeometry, Float32BufferAttribute, InstancedMesh, Matrix4,
@@ -11,6 +12,7 @@ import {
 import { mergeGeometries, toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import { CEILING_HEIGHT, ROOMS } from "../core/floor-plan.js";
 import { floorUv } from "../core/floors.js";
+import { bakeInstances } from "./lighting.js";
 import {
   bandStops, casingPieces, doorLinings, mitered, overdoorPieces, panelQuads, profileLight, PROFILES, thresholds,
   trimRuns, wainscotPanels, wallBands, wallCores,
@@ -18,6 +20,12 @@ import {
 
 /** Profile edges that turn by less than this (radians) are shaded as one smooth curve. */
 const CREASE_ANGLE = 0.7;
+/** Largest vertex spacing on floors and flat walls, so the baked laylight is smooth (SPEC-14). */
+const SURFACE_STEP = 0.5;
+/** Largest ring spacing along moldings: small on screen, and the light changes slowly along them. */
+const MOLDING_STEP = 1;
+/** Extruded rings this close to a piece's end are its end ring, which gets the miter. */
+const END_TOLERANCE = 1e-4;
 /** Corner order of the two triangles of a quad. */
 const QUAD_TRIANGLES = [0, 1, 2, 0, 2, 3];
 
@@ -65,17 +73,45 @@ function nearestPoint(profile, x, y) {
   return nearest;
 }
 
-/** Extrude a closed profile along a piece, cut its miters and place it. */
+/** Number of segments so none is longer than `step`. */
+function segmentsFor(length, step) {
+  return Math.max(1, Math.ceil(length / step));
+}
+
+/** Whether an extruded vertex lies on the first or last ring of a piece. */
+function isEndRing(piece, distance) {
+  return distance < END_TOLERANCE || distance > piece.length - END_TOLERANCE;
+}
+
+/** How far a miter moves a piece's end ring along it: the profile's reach across the cut. */
+function miterReach(profile, piece) {
+  return Math.max(...profile.map((point) => Math.abs(piece.miterBy === "x" ? point.x : point.y)));
+}
+
+/**
+ * Rings along a piece: at most MOLDING_STEP apart, and at least twice the miter reach apart, so a
+ * mitered end ring never passes the ring next to it.
+ */
+function moldingSteps(profile, piece) {
+  const reach = miterReach(profile, piece);
+  const roomForMiters = reach > 0 ? Math.floor(piece.length / (2 * reach)) : Infinity;
+  return Math.max(1, Math.min(segmentsFor(piece.length, MOLDING_STEP), roomForMiters));
+}
+
+/** Extrude a closed profile along a piece, cut its miters at both ends and place it. */
 function extrudePiece(profile, piece) {
+  const steps = moldingSteps(profile, piece);
   const geometry = toPlainGeometry(
-    new ExtrudeGeometry(new Shape(profile), { depth: piece.length, steps: 1, bevelEnabled: false }),
+    new ExtrudeGeometry(new Shape(profile), { depth: piece.length, steps, bevelEnabled: false }),
   );
   const { position } = geometry.attributes;
   const light = PROFILE_LIGHT.get(profile);
   setLight(geometry, (i) => light[nearestPoint(profile, position.getX(i), position.getY(i))]);
   for (let i = 0; i < position.count; i++) {
+    const distance = position.getZ(i);
+    if (!isEndRing(piece, distance)) continue;
     const across = piece.miterBy === "x" ? position.getX(i) : position.getY(i);
-    position.setZ(i, mitered(piece, position.getZ(i), across));
+    position.setZ(i, mitered(piece, distance, across));
   }
   return toCreasedNormals(geometry, CREASE_ANGLE)
     .applyMatrix4(basisMatrix(piece.out, piece.across, piece.along, piece.origin));
@@ -86,9 +122,10 @@ function bandGeometry({ finish, run, bottom, top }) {
   const middle = new Vector3().copy(run.along).multiplyScalar(run.length / 2).add(run.origin);
   middle.y = 0;
   const stops = bandStops(finish, bottom, top).reverse();
-  const geometry = new PlaneGeometry(run.length, top - bottom, 1, stops.length - 1);
-  // A plane has two vertices per row, from the top row down.
-  const stopOf = (i) => stops[Math.floor(i / 2)];
+  const columns = segmentsFor(run.length, SURFACE_STEP);
+  const geometry = new PlaneGeometry(run.length, top - bottom, columns, stops.length - 1);
+  // A plane's vertices go row by row, from the top row down.
+  const stopOf = (i) => stops[Math.floor(i / (columns + 1))];
   const { position } = geometry.attributes;
   for (let i = 0; i < position.count; i++) position.setY(i, stopOf(i).y);
   setLight(geometry, (i) => stopOf(i).light);
@@ -104,14 +141,20 @@ function boxGeometries(boxes) {
     toPlainGeometry(new BoxGeometry(size.x, size.y, size.z)).translate(center.x, center.y, center.z));
 }
 
-/** Horizontal plane of one room up to its wall centerlines, so doorways have no gap. */
-function roomPlane({ center, minX, maxX, minZ, maxZ }, y, rotationX) {
-  return new PlaneGeometry(maxX - minX, maxZ - minZ).rotateX(rotationX).translate(center.x, y, center.z);
+/**
+ * Horizontal plane of one room up to its wall centerlines, so doorways have no gap.
+ * `step` is the largest vertex spacing (Infinity: one quad).
+ */
+function roomPlane({ center, minX, maxX, minZ, maxZ }, y, rotationX, step = Infinity) {
+  const width = maxX - minX;
+  const depth = maxZ - minZ;
+  return new PlaneGeometry(width, depth, segmentsFor(width, step), segmentsFor(depth, step))
+    .rotateX(rotationX).translate(center.x, y, center.z);
 }
 
-/** Floor of one room with the UVs of floorUv(). */
+/** Floor of one room with the UVs of floorUv(), fine enough for the baked laylight. */
 function floorPlane(room) {
-  const geometry = roomPlane(room, 0, -Math.PI / 2);
+  const geometry = roomPlane(room, 0, -Math.PI / 2, SURFACE_STEP);
   const { position, uv } = geometry.attributes;
   for (let i = 0; i < position.count; i++) {
     const { u, v } = floorUv(room, position.getX(i), position.getZ(i));
@@ -125,7 +168,7 @@ export function createFloorGeometry() {
   return mergeGeometries(ROOMS.map(floorPlane));
 }
 
-/** Ceilings of all rooms. @returns {import("three").BufferGeometry} */
+/** Ceilings of all rooms; one quad each, as they are above the laylight. @returns {import("three").BufferGeometry} */
 export function createCeilingGeometry() {
   return mergeGeometries(ROOMS.map((room) => roomPlane(room, CEILING_HEIGHT, Math.PI / 2)));
 }
@@ -199,9 +242,9 @@ function panelGeometry(finishColors) {
 }
 
 /**
- * The wainscot panels of all rooms in one draw call. The caller disposes the mesh and its
- * geometry.
- * @param {import("three").Material} material White material with `vertexColors`.
+ * The wainscot panels of all rooms in one draw call, each with the baked laylight at its centre.
+ * The caller disposes the mesh and its geometry.
+ * @param {import("three").Material} material White material with `vertexColors` and useBakedLight().
  * @param {{trim:string, panel:string}} finishColors Colours of the molding and of the field inside it.
  * @returns {InstancedMesh}
  */
@@ -213,5 +256,6 @@ export function createWainscotPanels(material, finishColors) {
     widthScale.x = panel.width;
     mesh.setMatrixAt(i, wallMatrix(panel, panel.origin).scale(widthScale));
   });
+  bakeInstances(mesh, (i) => panels[i].out);
   return mesh;
 }
