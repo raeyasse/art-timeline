@@ -81,7 +81,7 @@ era room comes within range (lazy)
 ```
 
 **API calls are reused from v1 unchanged** (ADR-007):
-- Era list: v1's `CENTURIES[i].url` (search by `date_start` range, `fields=id,title,date_start,artist_title,image_id`, `limit=20`).
+- Era list: one search per room by `date_start` range, public domain, Painting or Drawing and Watercolor, highlights first, `limit=40` (SPEC-13, ADR-014); `core/artwork-selection.js` orders and trims to the room's capacity.
 - Detail on zoom: v1's `/artworks/{id}?fields=id,title,date_start,artist_title,artist_id,image_id,medium_display,place_of_origin`.
 - Images: v1's `IIIF(imageId, size)` helper.
 
@@ -185,6 +185,12 @@ Five rooms in a straight line along −Z, entered from the Renaissance end:
 - **Options considered:** type filter (flat works only); department filter (European only); highlights first (`is_boosted`) or a "hidden gems" mode (`has_not_been_viewed_much`); `/msearch` batching; blurred previews (`thumbnail.lqip`).
 - **Decision (owner):** flat works only (paintings first, drawings and watercolours to top up), public domain, highlights first, short description on the card. `/msearch` rejected: it saves 5 small requests out of ~90 and can delay the first room. Department filter, hidden gems and previews deferred.
 - **Consequences:** queries change for the first time since v1 (CLAUDE.md rule 3 allows it via SPEC-13); selection order is pure core and tested; same request count.
+
+### ADR-015 — Performance: measure first, then bake the laylight (round 7)
+- **Context:** ~16 fps on the owner's M1 MacBook (60 on an RTX 5080). A Gemini audit proposed nine safe optimisations plus room culling and a 3-light pool; ray-casting from every point in every room showed each room can see 5 of 6 rooms, so culling would leave voids and the pool would dim visible rooms. The nine were merged (PR #46; one shadow bug fixed in #47): ~22–25 fps. Dev-only switches (PR #48) then showed `?debug&area=0` at a steady 60 fps while draw calls (68–109) and triangles (~55k) were low.
+- **Options:** fewer live area lights (visible rooms go dim); cheaper live lights (hotspots the owner rejected in round 3); bake the static laylight once at load.
+- **Decision:** bake the laylight's diffuse light into the static surfaces with an exact rectangle form factor (SPEC-14); keep the fill, emissive panels, reflections and picture-light decals. `?debug&bake=0` keeps the old lights for an A/B check until the owner approves.
+- **Consequences:** close to free per frame; a short bake at load; the laylight's glossy highlight on floors becomes the general environment reflection.
 
 ## 7. Technologies
 
