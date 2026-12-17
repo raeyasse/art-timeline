@@ -89,10 +89,55 @@
   outline-offset: 3px;
 }
 
-#gallery-root .gallery-exit {
+/* Exit and the sound button, bottom left. */
+#gallery-root .gallery-bottom-left {
   position: absolute;
   bottom: 16px;
   left: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Round sound button, the size of the Exit pill's height; off = a diagonal line across it. */
+#gallery-root .gallery-sound {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(242, 236, 224, 0.35);
+  border-radius: 50%;
+  background: rgba(16, 16, 16, 0.72);
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#gallery-root .gallery-sound:hover {
+  background: rgba(242, 236, 224, 0.16);
+}
+
+#gallery-root .gallery-sound:focus-visible {
+  outline: 2px solid #f2ece0;
+  outline-offset: 3px;
+}
+
+#gallery-root .gallery-sound.is-muted .gallery-sound-note {
+  opacity: 0.55;
+}
+
+#gallery-root .gallery-sound.is-muted::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 1px;
+  background: rgba(242, 236, 224, 0.82);
+  transform: rotate(-45deg);
 }
 
 #gallery-root .gallery-error-chip {
@@ -131,18 +176,23 @@
   line-height: 1.5;
 }
 
-/* Faint "Click to continue" hint under the crosshair after Esc (SPEC-12). */
+/* "Click to continue" hint under the crosshair after Esc (SPEC-12): the same glass as the
+   controls bar and room chip, so it reads on any wall or floor. */
 #gallery-root .gallery-resume-hint {
   position: absolute;
-  top: calc(50% + 18px);
+  top: calc(50% + 22px);
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
-  color: rgba(242, 236, 224, 0.75);
-  font-size: 0.85rem;
-  letter-spacing: 0.08em;
+  padding: 8px 20px;
+  border-radius: 999px;
+  background: rgba(40, 36, 34, 0.78);
+  color: #ece6da;
+  font-family: 'Jost', sans-serif;
+  font-weight: 300;
+  font-size: 13px;
+  letter-spacing: 0.04em;
   white-space: nowrap;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
   pointer-events: none;
 }
 
@@ -212,23 +262,26 @@
   background: transparent;
 }
 
-/* SPEC-12: controls bar, top centre, on the same margin and glass as the room chip.
-   shell/hud.js sets data-layout (core/hud-layout.js) and .is-visible. */
+/* SPEC-12 (owner revision): controls pill centred just under the crosshair, clear of the corner
+   HUD. Full pill like the room chip, 44px tall. shell/hud.js sets data-layout
+   (core/hud-layout.js) and .is-visible. */
 #gallery-root .gallery-controls {
   position: absolute;
-  top: 16px;
+  top: calc(50% + 32px);
   left: 50%;
   transform: translateX(-50%);
   box-sizing: border-box;
   width: max-content;
-  padding: 11px 22px;
-  border-radius: 12px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 28px;
+  border-radius: 999px;
   background: rgba(40, 36, 34, 0.78);
   color: #ece6da;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 300;
-  /* 11 + 10 + 11 = 32px, the height of the room chip. */
-  line-height: 10px;
+  line-height: 20px;
   white-space: nowrap;
   opacity: 0;
   visibility: hidden;
@@ -259,17 +312,17 @@
 
 /* Gold hairline between items; positioned so it doesn't add to the bar's height. */
 #gallery-root .gallery-controls-item + .gallery-controls-item {
-  margin-left: 25px;
+  margin-left: 29px;
 }
 
 #gallery-root .gallery-controls-item + .gallery-controls-item::before {
   content: "";
   position: absolute;
   top: 50%;
-  left: -13px;
+  left: -15px;
   width: 1px;
-  height: 12px;
-  margin-top: -6px;
+  height: 14px;
+  margin-top: -7px;
   background: rgba(200, 169, 106, 0.45);
 }
 
@@ -294,6 +347,11 @@
   clip-path: inset(50%);
 }
 
+#gallery-root .gallery-controls[data-layout="stacked"] {
+  padding: 14px 22px;
+  border-radius: 22px;
+}
+
 #gallery-root .gallery-controls[data-layout="stacked"] .gallery-controls-list {
   flex-direction: column;
 }
@@ -308,6 +366,11 @@
   width: 12px;
   height: 1px;
   margin: 0 0 0 -6px;
+}
+
+/* While the controls are up, the "Click to continue" hint sits below them. */
+#gallery-root:has(.gallery-controls.is-visible) .gallery-resume-hint {
+  top: calc(50% + 92px);
 }
 
 /* Zoom and map view have their own controls. */

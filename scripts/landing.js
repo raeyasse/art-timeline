@@ -187,21 +187,62 @@ document.addEventListener("keydown", e => {
   }
 });
 
-// Audio: autoplay on first user interaction
+// Audio: starts on the first click, plays across the landing page and the gallery.
+// Turning it off pauses it (no decoding), and the choice is remembered. The gallery's
+// sound button and the N key ask for a toggle with "sound:toggle" (scripts/gallery/core/sound.js).
 const landingAudio = document.getElementById('landing-audio');
 const landingMuteBtn = document.getElementById('landing-mute-btn');
+const SOUND_STORAGE_KEY = 'reverie-sound';
 let audioStarted = false;
+let soundOn = readSoundPreference();
+
+function readSoundPreference() {
+  try {
+    return localStorage.getItem(SOUND_STORAGE_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+function saveSoundPreference() {
+  try {
+    localStorage.setItem(SOUND_STORAGE_KEY, soundOn ? 'on' : 'off');
+  } catch {
+    // Storage unavailable: the choice lasts for this visit only.
+  }
+}
+
+function applySound() {
+  document.documentElement.dataset.sound = soundOn ? 'on' : 'off';
+  landingMuteBtn?.classList.toggle('muted', !soundOn);
+  landingMuteBtn?.setAttribute('aria-pressed', String(!soundOn));
+  landingMuteBtn?.setAttribute('aria-label', soundOn ? 'Turn sound off' : 'Turn sound on');
+  if (soundOn && audioStarted) landingAudio.play().catch(() => {});
+  else landingAudio.pause();
+  document.dispatchEvent(new CustomEvent('sound:change', { detail: { on: soundOn } }));
+}
+
+function toggleSound() {
+  soundOn = !soundOn;
+  saveSoundPreference();
+  applySound();
+}
 
 document.addEventListener('click', () => {
-  if (!audioStarted) {
-    landingAudio.play().catch(() => {});
-    audioStarted = true;
-  }
+  if (audioStarted) return;
+  audioStarted = true;
+  if (soundOn) landingAudio.play().catch(() => {});
 });
 
 landingMuteBtn?.addEventListener('click', (e) => {
   e.stopPropagation();
-  landingAudio.muted = !landingAudio.muted;
-  landingMuteBtn.classList.toggle('muted', landingAudio.muted);
-  landingMuteBtn.textContent = landingAudio.muted ? '♪̶' : '♪';
+  audioStarted = true;
+  toggleSound();
 });
+
+document.addEventListener('sound:toggle', () => {
+  audioStarted = true;
+  toggleSound();
+});
+
+applySound();

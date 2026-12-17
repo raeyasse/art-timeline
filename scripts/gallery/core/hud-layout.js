@@ -1,32 +1,29 @@
 // HUD rules (SPEC-12, FR-33 and owner fixes): the controls bar's layout and visibility, when the
 // visitor can walk or is asked to continue, and when a click may open a painting. Pure.
 
-/** Pixels between the HUD and the window edge (matches styles/gallery.css). */
-export const HUD_MARGIN = 16;
-/** Smallest gap kept between the controls bar and its neighbours, in pixels. */
-export const HUD_GAP = 16;
+/** Smallest space kept between the controls bar and each side of the window, in pixels. */
+export const SIDE_MARGIN = 48;
 /** Time after arrival at which the controls fade away without a move. */
 export const TUCK_DELAY_MS = 8000;
 
 /**
- * Widest a centred bar can be while clearing both neighbours.
- * @param {{windowWidth:number, leftWidth:number, rightWidth:number}} widths Pixels: the window,
- *   the corner map and the chips column.
+ * Widest the controls bar can be. It sits centred under the crosshair, clear of the corner HUD,
+ * so only the window's sides limit it.
+ * @param {{windowWidth:number}} widths Pixels.
  * @returns {number} Pixels, never negative.
  */
-export function availableWidth({ windowWidth, leftWidth, rightWidth }) {
-  return Math.max(0, windowWidth - 2 * (HUD_MARGIN + Math.max(leftWidth, rightWidth) + HUD_GAP));
+export function availableWidth({ windowWidth }) {
+  return Math.max(0, windowWidth - 2 * SIDE_MARGIN);
 }
 
 /**
- * The widest form of the controls bar that clears both neighbours.
- * @param {{windowWidth:number, leftWidth:number, rightWidth:number, fullWidth:number,
- *   keysWidth:number}} widths As for availableWidth, plus the bar on one line with words and
- *   with keys only.
+ * The widest form of the controls bar that fits.
+ * @param {{windowWidth:number, fullWidth:number, keysWidth:number}} widths Pixels: the window,
+ *   and the bar on one line with words and with keys only.
  * @returns {"full"|"keys"|"stacked"} `"stacked"`: keys only, one above another.
  */
-export function stripLayout({ fullWidth, keysWidth, ...widths }) {
-  const available = availableWidth(widths);
+export function stripLayout({ windowWidth, fullWidth, keysWidth }) {
+  const available = availableWidth({ windowWidth });
   if (fullWidth <= available) return "full";
   return keysWidth <= available ? "keys" : "stacked";
 }
