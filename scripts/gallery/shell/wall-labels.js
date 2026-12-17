@@ -8,7 +8,7 @@ import {
 } from "three";
 import { LABEL, labelRect, wrapText } from "../core/wall-labels.js";
 import { createFrameShadows } from "./frame-shadows.js";
-import { createInstanceBake, setInstanceBake, useBakedLight } from "./lighting.js";
+import { createConstantBake, createInstanceBake, setConstantBake, setInstanceBake, useBakedLight } from "./lighting.js";
 
 const CARD_COLOR = "#f6f1e6";
 const GOLD_COLOR = "#b8975a";
@@ -63,6 +63,11 @@ function createCardTexture() {
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = ANISOTROPY;
   return { ctx, texture };
+}
+
+/** Unit normal of a label's front face (SPEC-14 bake). */
+function facing({ rotationY }) {
+  return { x: Math.sin(rotationY), y: 0, z: Math.cos(rotationY) };
 }
 
 /** Card box whose front shows the whole texture and whose other faces are plain. */
@@ -145,7 +150,10 @@ export function createWallLabels(scene, capacity) {
 
   const real = createCardTexture();
   const overlayGeometry = new PlaneGeometry(LABEL.width, LABEL.height);
-  const overlayMaterial = new MeshStandardMaterial({ map: real.texture, roughness: CARD_ROUGHNESS, metalness: 0 });
+  const overlayBake = createConstantBake(overlayGeometry);
+  const overlayMaterial = useBakedLight(
+    new MeshStandardMaterial({ map: real.texture, roughness: CARD_ROUGHNESS, metalness: 0 }),
+  );
   const overlay = new Mesh(overlayGeometry, overlayMaterial);
   overlay.visible = false;
   scene.add(cards, overlay);
@@ -193,7 +201,7 @@ export function createWallLabels(scene, capacity) {
     if (labels.has(painting) || labels.size >= capacity) return;
     const rect = labelRect(painting.slot, painting.placement);
     const label = { index: cards.count, shadowIndex: shadows.add(), rect };
-    setInstanceBake(cardBake, label.index, rect.center, { x: Math.sin(rect.rotationY), y: 0, z: Math.cos(rect.rotationY) });
+    setInstanceBake(cardBake, label.index, rect.center, facing(rect));
     cards.count += 1;
     labels.set(painting, label);
     writeLabel(label, !(isLifted && painting === active));
@@ -212,6 +220,7 @@ export function createWallLabels(scene, capacity) {
     overlay.position.copy(rect.center);
     overlay.rotation.y = rect.rotationY;
     overlay.translateZ(LABEL.thickness / 2 + OVERLAY_OFFSET);
+    setConstantBake(overlayBake, rect.center, facing(rect));
   }
 
   function lift(painting) {
