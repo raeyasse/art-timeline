@@ -7,7 +7,7 @@ import {
   BoxGeometry, EdgesGeometry, LineBasicMaterial, LineSegments, Quaternion, Raycaster, Vector2, Vector3,
 } from "three";
 import { fetchArtworkDetail } from "../core/aic-api.js";
-import { cardFrame, labelCorners, liftProgress } from "../core/wall-labels.js";
+import { cardFrame, cardText, labelCorners, liftProgress } from "../core/wall-labels.js";
 import { composeZoom, lerpPose, projectRect } from "../core/zoom-math.js";
 import { createInfoPanel } from "./info-panel.js";
 
@@ -154,7 +154,9 @@ export function createZoom({ root, camera, canvas, paintings, wallLabels, detail
   function moveCard(t, target) {
     lift = liftProgress(t, liftFrom, target);
     const label = isFading ? null : projectRect(corners, currentPose(), camera.fov, viewport);
-    panel.show(cardFrame({ label, rest: panel.getRest(), progress: lift, fade: isFading }));
+    const rest = panel.getRest();
+    const frame = cardFrame({ label, rest, progress: lift, fade: isFading });
+    panel.show(frame, cardText({ rect: frame.rect, rest, progress: lift, fade: isFading }));
   }
 
   /** Load the details once for both the card and the wall label. */

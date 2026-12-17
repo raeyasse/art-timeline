@@ -6,6 +6,8 @@ import { easeInOut } from "./zoom-math.js";
 /** How far floor-plan.js hangs slots in front of the wall face (checked by the tests). */
 const SLOT_WALL_OFFSET = 0.05;
 const ELLIPSIS = "…";
+/** Blur of the card's text on the wall, in CSS pixels at the card's full size. */
+const MAX_BLUR = 4;
 
 /**
  * The label card. `gap` is its distance from the frame's outer edge; `standoff` is the distance
@@ -85,6 +87,22 @@ export function cardFrame({ label, rest, progress, fade }) {
     },
     opacity: 1,
   };
+}
+
+/**
+ * How the card's text looks at one moment of the lift. The card changes shape on its way, so its
+ * content is stretched back to keep the letters' proportions (what doesn't fit is clipped).
+ * @param {object} options
+ * @param {ScreenRect} options.rect The card's rect from cardFrame().
+ * @param {ScreenRect} options.rest The card's resting rect.
+ * @param {number} options.progress From liftProgress().
+ * @param {boolean} options.fade True when the card fades instead of moving.
+ * @returns {{stretch:number, blur:number}} Vertical scale for the content inside the scaled card,
+ *   and its blur in CSS pixels before scaling.
+ */
+export function cardText({ rect, rest, progress, fade }) {
+  if (fade) return { stretch: 1, blur: 0 };
+  return { stretch: (rect.width / rest.width) / (rect.height / rest.height), blur: MAX_BLUR * (1 - progress) };
 }
 
 /** Shorten `text` until it fits with an ellipsis. */
