@@ -4,10 +4,12 @@
 import {
   CanvasTexture,
   Group,
+  ImageBitmapLoader,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
   SRGBColorSpace,
+  Texture,
   TextureLoader,
 } from "three";
 import { fetchEraArtworks, iiifUrl } from "../core/aic-api.js";
@@ -28,6 +30,19 @@ const PLACEHOLDER_BACKGROUND = "#2a2724";
 const PLACEHOLDER_TEXT_COLOR = "#cfc6b6";
 const PLACEHOLDER_FONT = "300 40px 'Jost', Arial, sans-serif";
 const PLACEHOLDER_TEXT = "Image unavailable";
+/** Maximum painting texture uploads / frame rebuilds per animation frame to prevent micro-stutters. */
+const MAX_UPLOADS_PER_FRAME = 2;
+
+/** Close any live ImageBitmap backing a texture before disposing GPU resources. */
+function disposeTexture(texture) {
+  if (!texture) return;
+  texture.onUpdate = null;
+  if (texture.image?.close) {
+    texture.image.close();
+    texture.image = null;
+  }
+  texture.dispose();
+}
 
 /** Shared "Image unavailable" texture for paintings whose image fails (FR-10). */
 function createPlaceholderTexture() {
@@ -70,17 +85,58 @@ function setPaintingSize(painting, aspect, shared) {
   shared.shadows.set(painting.shadowIndex, painting.baseSlot, layout);
 }
 
+/** Load via standard TextureLoader (fallback when ImageBitmapLoader is unavailable or unsupported). */
+function loadViaTextureLoader(url, shared, onLoad, onError) {
+  shared.loader.load(
+    url,
+    (texture) => {
+      texture.colorSpace = SRGBColorSpace;
+      onLoad(texture);
+    },
+    undefined,
+    onError,
+  );
+}
+
+/**
+ * Decode an image off the main thread via ImageBitmapLoader when supported, falling back to
+ * TextureLoader if unavailable or if the browser rejects `{ imageOrientation: "flipY" }`.
+ */
+function loadImageTexture(url, shared, onLoad, onError) {
+  if (shared.bitmapLoader) {
+    shared.bitmapLoader.load(
+      url,
+      (bitmap) => {
+        const texture = new Texture(bitmap);
+        texture.colorSpace = SRGBColorSpace;
+        texture.flipY = false;
+        texture.needsUpdate = true;
+        texture.onUpdate = () => {
+          if (texture.image?.close) {
+            texture.image.close();
+            texture.image = null;
+            texture.userData.bitmapClosed = true;
+          }
+          texture.onUpdate = null;
+        };
+        onLoad(texture);
+      },
+      undefined,
+      (error) => {
+        if (error && (error.name === "TypeError" || error.name === "NotSupportedError")) {
+          shared.bitmapLoader = null;
+        }
+        loadViaTextureLoader(url, shared, onLoad, onError);
+      },
+    );
+    return;
+  }
+  loadViaTextureLoader(url, shared, onLoad, onError);
+}
+
 /**
  * Create, place and add the paintings of one room, then load their textures.
  * Fetch and texture errors are contained here; they never reach the render loop.
- * @param {object} options
- * @param {import("three").Scene} options.scene Target scene.
- * @param {{id:string,url:string}} options.era ERAS entry for the room (its id picks the frame style).
- * @param {number} options.roomIndex Room index.
- * @param {Map<string, Promise<object[]>>} options.eraCache Long-lived promise cache for fetchEraArtworks.
- * @param {object} options.shared Geometries, materials, loader and placeholder shared by all paintings.
- * @param {() => boolean} options.isDisposed True once the paintings have been disposed.
- * @returns {Promise<void>} Resolves when every texture has loaded or failed.
  */
 async function loadRoomPaintings({ scene, era, roomIndex, eraCache, shared, isDisposed }) {
   const capacity = slotCapacity(roomIndex);
@@ -118,33 +174,48 @@ function createPainting(slot, artwork, era, shared) {
   return painting;
 }
 
-/** Load one image; on success fit the painting to it, on failure show the placeholder. */
+/** Load one image and enqueue its GPU upload/frame resize so frames stay smooth. */
 function loadTexture(painting, url, shared, isDisposed) {
   return new Promise((resolve) => {
-    shared.loader.load(
+    loadImageTexture(
       url,
+      shared,
       (texture) => {
         if (isDisposed()) {
-          texture.dispose();
+          disposeTexture(texture);
           resolve();
           return;
         }
-        texture.colorSpace = SRGBColorSpace;
-        painting.texture = texture;
-        painting.material.map = texture;
-        painting.material.color.setHex(LOADED_COLOR);
-        painting.material.needsUpdate = true;
-        setPaintingSize(painting, texture.image.width / texture.image.height, shared);
-        shared.onSized(painting);
+        shared.uploadQueue.push({
+          apply: () => {
+            if (isDisposed()) {
+              disposeTexture(texture);
+              return;
+            }
+            const aspect = texture.image.width / texture.image.height;
+            painting.texture = texture;
+            painting.material.map = texture;
+            painting.material.color.setHex(LOADED_COLOR);
+            painting.material.needsUpdate = true;
+            setPaintingSize(painting, aspect, shared);
+            shared.onSized(painting);
+          },
+          cancel: () => disposeTexture(texture),
+        });
         resolve();
       },
-      undefined,
       () => {
         if (!isDisposed()) {
-          painting.material.map = shared.placeholder;
-          painting.material.color.setHex(LOADED_COLOR);
-          painting.material.needsUpdate = true;
-          shared.onSized(painting);
+          shared.uploadQueue.push({
+            apply: () => {
+              if (isDisposed()) return;
+              painting.material.map = shared.placeholder;
+              painting.material.color.setHex(LOADED_COLOR);
+              painting.material.needsUpdate = true;
+              shared.onSized(painting);
+            },
+            cancel: () => {},
+          });
         }
         resolve();
       },
@@ -163,10 +234,9 @@ function loadTexture(painting, url, shared, isDisposed) {
  *   (texture loaded, or the placeholder shown after a failure); read `painting.placement` or getPlacement().
  * @param {import("three").Mesh[]} options.pickBlockers Wall meshes with `userData.painting` = null: a pick
  *   that hits one first finds no painting, so paintings can't be picked through walls.
- * @returns {{loadRoom:(index:number) => void, getPickables:() => import("three").Mesh[],
+ * @returns {{loadRoom:(index:number) => void, flushUploads:() => void, onContextRestored:() => void,
+ *   getPickables:() => import("three").Mesh[], getPlacement:(painting:object) => object,
  *   swapTexture:(painting:object) => void, restoreTexture:(painting:object) => void, dispose:() => void}}
- *   Each picture mesh in getPickables() has `userData.painting` = {artwork, slot, frame, picture, …};
- *   the pick blockers in it have `userData.painting` = null.
  */
 export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBlockers, onSized = () => {} }) {
   let disposed = false;
@@ -174,8 +244,15 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBl
   const loading = new Set();
   const loader = new TextureLoader();
   loader.setCrossOrigin(CROSS_ORIGIN);
+  let bitmapLoader = null;
+  if (typeof createImageBitmap === "function") {
+    bitmapLoader = new ImageBitmapLoader();
+    bitmapLoader.setCrossOrigin(CROSS_ORIGIN);
+    bitmapLoader.setOptions({ imageOrientation: "flipY" });
+  }
   const shared = {
     loader,
+    bitmapLoader,
     plane: new PlaneGeometry(1, 1),
     frames: createFrames(),
     shadows: createFrameShadows(scene, ROOMS.reduce((sum, room) => sum + slotCapacity(room.index), 0)),
@@ -183,6 +260,7 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBl
     placeholder: createPlaceholderTexture(),
     paintings: [],
     pickables: [...pickBlockers],
+    uploadQueue: [],
   };
   const isDisposed = () => disposed;
 
@@ -206,6 +284,77 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBl
       .finally(() => finishRoom(index));
   }
 
+  /** Drain up to MAX_UPLOADS_PER_FRAME queued texture applications per animation frame. */
+  function flushUploads() {
+    let count = 0;
+    while (count < MAX_UPLOADS_PER_FRAME && shared.uploadQueue.length > 0) {
+      shared.uploadQueue.shift().apply();
+      count += 1;
+    }
+  }
+
+  /**
+   * After a WebGL context loss and restoration, re-request any painting texture whose
+   * ImageBitmap was already closed post-upload so Three.js can re-upload it cleanly.
+   */
+  function onContextRestored() {
+    if (disposed) return;
+    for (const painting of shared.paintings) {
+      const oldTexture = painting.texture;
+      if (oldTexture?.userData?.bitmapClosed) {
+        loadImageTexture(
+          iiifUrl(painting.artwork.imageId, IMAGE_SIZE),
+          shared,
+          (nextTexture) => {
+            if (disposed || painting.texture !== oldTexture) {
+              disposeTexture(nextTexture);
+              return;
+            }
+            shared.uploadQueue.push({
+              apply: () => {
+                if (disposed || painting.texture !== oldTexture) {
+                  disposeTexture(nextTexture);
+                  return;
+                }
+                painting.texture = nextTexture;
+                if (painting.material.map === oldTexture) {
+                  painting.material.map = nextTexture;
+                  painting.material.needsUpdate = true;
+                }
+                if (painting.baseMap === oldTexture) painting.baseMap = nextTexture;
+                disposeTexture(oldTexture);
+              },
+              cancel: () => disposeTexture(nextTexture),
+            });
+          },
+          () => {},
+        );
+      }
+
+      const oldZoom = painting.zoomTexture;
+      if (oldZoom?.userData?.bitmapClosed) {
+        const request = painting.zoomRequest;
+        loadImageTexture(
+          iiifUrl(painting.artwork.imageId, ZOOM_IMAGE_SIZE),
+          shared,
+          (nextTexture) => {
+            if (disposed || request !== painting.zoomRequest || painting.zoomTexture !== oldZoom) {
+              disposeTexture(nextTexture);
+              return;
+            }
+            painting.zoomTexture = nextTexture;
+            if (painting.material.map === oldZoom) {
+              painting.material.map = nextTexture;
+              painting.material.needsUpdate = true;
+            }
+            disposeTexture(oldZoom);
+          },
+          () => {},
+        );
+      }
+    }
+  }
+
   /** Pick blockers and the picture meshes of every painting created so far (live array; do not mutate). */
   function getPickables() {
     return shared.pickables;
@@ -223,19 +372,23 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBl
   function swapTexture(painting) {
     painting.zoomRequest += 1;
     const request = painting.zoomRequest;
-    shared.loader.load(iiifUrl(painting.artwork.imageId, ZOOM_IMAGE_SIZE), (texture) => {
-      if (disposed || request !== painting.zoomRequest) {
-        texture.dispose();
-        return;
-      }
-      texture.colorSpace = SRGBColorSpace;
-      painting.baseMap = painting.material.map;
-      painting.baseColor = painting.material.color.getHex();
-      painting.zoomTexture = texture;
-      painting.material.map = texture;
-      painting.material.color.setHex(LOADED_COLOR);
-      painting.material.needsUpdate = true;
-    });
+    loadImageTexture(
+      iiifUrl(painting.artwork.imageId, ZOOM_IMAGE_SIZE),
+      shared,
+      (texture) => {
+        if (disposed || request !== painting.zoomRequest) {
+          disposeTexture(texture);
+          return;
+        }
+        painting.baseMap = painting.material.map;
+        painting.baseColor = painting.material.color.getHex();
+        painting.zoomTexture = texture;
+        painting.material.map = texture;
+        painting.material.color.setHex(LOADED_COLOR);
+        painting.material.needsUpdate = true;
+      },
+      () => {},
+    );
   }
 
   /**
@@ -251,25 +404,26 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBl
       painting.material.needsUpdate = true;
     }
     painting.baseMap = null;
-    painting.zoomTexture.dispose();
+    disposeTexture(painting.zoomTexture);
     painting.zoomTexture = null;
   }
 
   function dispose() {
     disposed = true;
+    for (const entry of shared.uploadQueue) entry.cancel();
+    shared.uploadQueue.length = 0;
     for (const painting of shared.paintings) {
       scene.remove(painting.group);
       shared.frames.release(painting.parts);
       painting.material.dispose();
-      painting.texture?.dispose();
-      painting.zoomTexture?.dispose();
+      disposeTexture(painting.texture);
+      disposeTexture(painting.zoomTexture);
     }
-    shared.pickables.length = 0;
     shared.plane.dispose();
     shared.frames.dispose();
     shared.shadows.dispose();
     shared.placeholder.dispose();
   }
 
-  return { loadRoom, getPickables, getPlacement, swapTexture, restoreTexture, dispose };
+  return { loadRoom, flushUploads, onContextRestored, getPickables, getPlacement, swapTexture, restoreTexture, dispose };
 }

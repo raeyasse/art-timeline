@@ -94,6 +94,8 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
     },
   });
   const canvas = view.renderer.domElement;
+  canvas.addEventListener("webglcontextlost", (event) => event.preventDefault());
+  canvas.addEventListener("webglcontextrestored", () => paintings.onContextRestored());
   const zoom = createZoom({
     root, camera: view.camera, canvas, paintings, wallLabels, detailCache, requestLock: controls.requestLock,
     isMapView: () => mapView.isActive(),
@@ -204,6 +206,7 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
     zoom.update(dt);
     mapView.update(dt);
     if (!mapView.isActive()) trackRoom();
+    paintings.flushUploads();
     cornerMap.setHidden(zoom.isActive() || mapView.isActive());
     cornerMap.update(view.camera.position.x, view.camera.position.z, controls.getYaw(), currentRoom);
     view.renderer.render(view.scene, view.camera);
