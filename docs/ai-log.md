@@ -120,6 +120,11 @@ The 2D timeline existed before this project; it was built while learning REST AP
 | D21 | Picked Versailles parquet and plain oak planks from image search | Option B: Versailles in the three large rooms, planks in the small ones (symmetric) |
 | D22 | The black room plaque looks out of place; wanted a crown moulding above the doors | Coordinator sketched gilt lettering in the frieze plus an overdoor cornice; owner approved (FR-32) |
 | D23 | The start card breaks immersion; wanted the controls out of sight and as icons (WASD keycaps), strip at the top, spawn unchanged | Coordinator noted browsers need one click for mouse-look; card removed, faint hint, top-centre icon strip that tucks away and avoids the map and room chip (FR-33) |
+| D24 | Liked the Versailles floor so much: "do the other floor for all" | Versailles in all six rooms; planks removed |
+| D25 | Grey bars swapping to text during the lift looked jarring | Real text from the start of the lift, coming into focus; tiny nonsense text on wall labels |
+| D26 | Wanted no click-to-start on arrival or after the map, no permanent keyboard icon, and a box like a reference image | Coordinator explained the browser rule for mouse lock; walking works without a click, lock attempted where allowed |
+| D27 | Rejected the ivory controls box ("not elegant"), then the italic phrase | Owner chose option A: glass bar with gold key letters, same pattern for every item |
+| D28 | Asked about current API calls, filtering and other endpoints | Coordinator listed the 3 request types and AIC fields/endpoints from the docs; owner chose flat works only, highlights first, short description; `/msearch` dropped after the coordinator showed the gain is ~5 of ~90 requests (ADR-014) |
 
 ## AI mistakes, failures & corrections (running list for README §4)
 | # | Phase | What the AI did wrong / misleading | How it was caught | Outcome |

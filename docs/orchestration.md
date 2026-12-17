@@ -183,6 +183,20 @@ Wave 1 (parallel)   R wall labels ─┐
 
 | Lane | Spec | Status | PR | Notes |
 |---|---|---|---|---|
-| R | 10 | not started | | |
-| S | 11 | not started | | |
-| T | 12 | not started | | |
+| R | 10 | merged | + #40 | Follow-up: real text comes into focus during the lift |
+| S | 11 | merged | + #38, #39 | Follow-ups: Versailles in all rooms; picture lights read as on |
+| T | 12 | merged | + #41, #42 | Follow-ups: walk without a click, no keyboard icon, glass controls bar |
+
+---
+
+# Round 6 — artwork selection (lane U)
+
+Decisions in ADR-014.
+
+| Lane | Spec | Branch | Model | Owns (may edit) |
+|---|---|---|---|---|
+| U | 13 artwork selection | `feature/artwork-selection` | Sonnet | `core/artwork-selection.js` + test, `core/{eras,aic-api}.js` + tests, `shell/info-panel.js`, `styles/info-panel.css`, `styles/map-view.css` (clean-up only) |
+
+| Lane | Spec | Status | PR | Notes |
+|---|---|---|---|---|
+| U | 13 | not started | | |

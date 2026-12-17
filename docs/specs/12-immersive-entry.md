@@ -34,3 +34,8 @@ New: `scripts/gallery/core/hud-layout.js` + test. Modified: `scripts/gallery/she
 
 ## Out of scope
 Changing the spawn point or starting view, the landing page, touch controls, tutorials.
+
+## Revision (owner, after merge)
+- No keyboard icon: the controls show on arrival, fade out fully after the first move (or 8 s), and only H brings them back (PR #41).
+- Walking works on arrival and after the map view without a click; mouse lock is attempted on entry and when the map closes; "Click to continue · H for controls" appears only after Esc. An unlocked click never opens a painting (PR #41; also touched controls.js, map-view.js and zoom.js with owner approval).
+- Look: one-line glass bar matching the room chip, gold key letters (no keycaps), Jost words: WASD move · M map · ESC release · H hide · CLICK inspect (PR #42).
