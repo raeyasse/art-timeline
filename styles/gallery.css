@@ -89,28 +89,28 @@
   outline-offset: 3px;
 }
 
-/* Exit and the sound button, bottom left. */
-#gallery-root .gallery-bottom-left {
+#gallery-root .gallery-exit {
   position: absolute;
   bottom: 16px;
   left: 16px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
-/* Round sound button, the size of the Exit pill's height; off = a diagonal line across it. */
+/* Round sound button in exactly the landing page's spot and size (styles/default.css
+   .landing-mute-btn), so it stays put when the visitor enters; off = a diagonal line. */
 #gallery-root .gallery-sound {
-  position: relative;
-  width: 34px;
-  height: 34px;
+  position: absolute;
+  bottom: 28px;
+  right: 32px;
+  box-sizing: content-box;
+  width: 42px;
+  height: 42px;
   padding: 0;
   border: 1px solid rgba(242, 236, 224, 0.35);
   border-radius: 50%;
   background: rgba(16, 16, 16, 0.72);
   color: inherit;
   font: inherit;
-  font-size: 0.95rem;
+  font-size: 1rem;
   line-height: 1;
   cursor: pointer;
   pointer-events: auto;

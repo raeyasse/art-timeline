@@ -147,8 +147,7 @@ export function createHud(container, crosshair, { onExit }) {
   const soundButton = createButton("gallery-sound");
   soundButton.append(createElement("span", "gallery-sound-note", "♪"));
   soundButton.firstChild.setAttribute("aria-hidden", "true");
-  const bottomLeft = createElement("div", "gallery-bottom-left");
-  bottomLeft.append(exitButton, soundButton);
+
   const chips = createElement("div", "gallery-chips");
   const roomChip = createElement("p", "gallery-chip gallery-room-chip");
   const loadingChip = createElement("p", "gallery-chip gallery-loading-chip", LOADING_TEXT);
@@ -158,7 +157,7 @@ export function createHud(container, crosshair, { onExit }) {
   const resumeHint = createElement("p", "gallery-resume-hint", RESUME_TEXT);
   resumeHint.setAttribute("role", "status");
   resumeHint.hidden = true;
-  container.append(resumeHint, bottomLeft, chips);
+  container.append(resumeHint, exitButton, soundButton, chips);
   crosshair.hidden = true;
   const controlsBar = createControlsBar(container);
   const root = container.closest("#gallery-root");
@@ -247,7 +246,8 @@ export function createHud(container, crosshair, { onExit }) {
     document.removeEventListener("keydown", handleKeyDown);
     controlsBar.dispose();
     resumeHint.remove();
-    bottomLeft.remove();
+    exitButton.remove();
+    soundButton.remove();
     chips.remove();
     errorChips.clear();
   }
