@@ -11,6 +11,7 @@ import {
 } from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { createPictureLights, createRoomLights } from "./lighting.js";
+import { DEFAULT_PERF_FLAGS } from "../core/perf-flags.js";
 
 const FOV = 70;
 const NEAR = 0.1;
@@ -42,13 +43,15 @@ function createEnvironment(renderer) {
  * @param {HTMLElement} container Element that receives the canvas.
  * @param {ReadonlyArray<{center:{x:number,z:number}}>} rooms ROOMS; each gets a laylight.
  * @param {{x:number,z:number,yaw:number}} start Where the visitor starts, from spawnPoint().
+ * @param {{pixelRatio:number|null, antialias:boolean, areaLights:boolean, environment:boolean}} [perf]
+ *   Dev-only switches from core/perf-flags.js; the defaults are the shipped look.
  * @returns {{renderer:WebGLRenderer, scene:Scene, camera:PerspectiveCamera, eyeHeight:number,
  *   pictureLights:ReturnType<typeof createPictureLights>, dispose:() => void}}
  *   `pictureLights` starts empty; add() each painting once its size is final.
  */
-export function createScene(container, rooms, start) {
-  const renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+export function createScene(container, rooms, start, perf = DEFAULT_PERF_FLAGS) {
+  const renderer = new WebGLRenderer({ antialias: perf.antialias, powerPreference: "high-performance" });
+  renderer.setPixelRatio(perf.pixelRatio ?? Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = EXPOSURE;
@@ -57,14 +60,14 @@ export function createScene(container, rooms, start) {
   const scene = new Scene();
   scene.background = new Color(BACKGROUND_COLOR);
   const environment = createEnvironment(renderer);
-  scene.environment = environment.texture;
+  if (perf.environment) scene.environment = environment.texture;
   scene.environmentIntensity = ENVIRONMENT_INTENSITY;
 
   const camera = new PerspectiveCamera(FOV, window.innerWidth / window.innerHeight, NEAR, FAR);
   camera.position.set(start.x, EYE_HEIGHT, start.z);
   camera.rotation.y = start.yaw;
 
-  const roomLights = createRoomLights(scene, rooms);
+  const roomLights = createRoomLights(scene, rooms, { areaLights: perf.areaLights });
   const pictureLights = createPictureLights(scene);
 
   function handleResize() {

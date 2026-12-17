@@ -8,6 +8,7 @@
 // SPEC-09a: benches and rugs; the benches collide, and all of it fades with the ceilings.
 
 import { fetchEraArtworks } from "../core/aic-api.js";
+import { parsePerfFlags } from "../core/perf-flags.js";
 import { ERAS } from "../core/eras.js";
 import { collisionWalls, DOORWAYS, neighbours, roomIndexAt, ROOMS, slotCapacity, spawnPoint } from "../core/floor-plan.js";
 import { loadOrder, prioritize } from "../core/load-queue.js";
@@ -33,10 +34,12 @@ const ROOM_FAILED = "failed";
 
 /** Session cache for fetchEraArtworks: era id → promise of artworks. One per page load. */
 const eraCache = new Map();
+/** How often the ?debug draw-call readout refreshes. */
+const INFO_EVERY_FRAMES = 30;
 /** Session cache for fetchArtworkDetail (used by SPEC-03): artwork id → promise of detail. */
 export const detailCache = new Map();
 
-/** Load the stats.js panel (only with ?debug). */
+/** Load the stats.js panel and a draw-call / triangle readout (only with ?debug). */
 async function createStats(root) {
   const { default: Stats } = await import("three/addons/libs/stats.module.js");
   const stats = new Stats();
@@ -45,20 +48,35 @@ async function createStats(root) {
   stats.dom.style.bottom = "0";
   stats.dom.style.right = "0";
   root.appendChild(stats.dom);
-  return stats;
+  const info = document.createElement("div");
+  info.style.cssText = "position:fixed;right:0;bottom:48px;padding:2px 6px;font:11px monospace;"
+    + "color:#0ff;background:rgba(0,0,34,0.85);z-index:10000;pointer-events:none";
+  root.appendChild(info);
+  let frames = 0;
+  return {
+    update(renderer) {
+      stats.update();
+      frames += 1;
+      if (frames % INFO_EVERY_FRAMES !== 0) return;
+      const { calls, triangles } = renderer.info.render;
+      info.textContent = `${calls} calls · ${Math.round(triangles / 1000)}k tris`;
+    },
+  };
 }
 
 /**
  * Start the 3D gallery inside #gallery-root.
  * @param {HTMLElement} root The #gallery-root element (already visible).
- * @param {{debug?:boolean, onExit?:() => void}} [options] `debug` shows the stats.js panel;
+ * @param {{debug?:boolean, search?:string, onExit?:() => void}} [options] `debug` shows the stats.js panel;
+ *   `search` is the page's query string, for the dev-only performance switches (core/perf-flags.js);
  *   `onExit` runs after the visitor clicks "← Exit" (the gallery is already paused).
  * @returns {Promise<{pause:() => void, resume:() => void, requestRoomFirst:(index:number) => void}>}
  *   `pause` releases pointer lock and stops the render loop; `resume` restarts it with the visitor
  *   where they were; `requestRoomFirst` moves a room that isn't loaded yet to the front of the queue.
  */
-export async function startGallery(root, { debug = false, onExit = () => {} } = {}) {
-  const view = createScene(root.querySelector("#gallery-canvas"), ROOMS, spawnPoint());
+export async function startGallery(root, { debug = false, search = "", onExit = () => {} } = {}) {
+  const perf = parsePerfFlags(search);
+  const view = createScene(root.querySelector("#gallery-canvas"), ROOMS, spawnPoint(), perf);
   const rooms = createRooms(view.scene, ERAS);
   const furniture = createFurniture(view.scene);
   const setCeilingOpacity = (opacity) => {
@@ -210,7 +228,7 @@ export async function startGallery(root, { debug = false, onExit = () => {} } = 
     cornerMap.setHidden(zoom.isActive() || mapView.isActive());
     cornerMap.update(view.camera.position.x, view.camera.position.z, controls.getYaw(), currentRoom);
     view.renderer.render(view.scene, view.camera);
-    stats?.update();
+    stats?.update(view.renderer);
   }
 
   function pause() {
