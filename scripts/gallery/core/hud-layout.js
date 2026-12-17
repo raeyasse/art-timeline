@@ -1,15 +1,15 @@
-// HUD rules (SPEC-12, FR-33 and owner fixes): the controls box's layout and visibility, when the
+// HUD rules (SPEC-12, FR-33 and owner fixes): the controls bar's layout and visibility, when the
 // visitor can walk or is asked to continue, and when a click may open a painting. Pure.
 
 /** Pixels between the HUD and the window edge (matches styles/gallery.css). */
 export const HUD_MARGIN = 16;
-/** Smallest gap kept between the controls box and its neighbours, in pixels. */
+/** Smallest gap kept between the controls bar and its neighbours, in pixels. */
 export const HUD_GAP = 16;
 /** Time after arrival at which the controls fade away without a move. */
 export const TUCK_DELAY_MS = 8000;
 
 /**
- * Widest a centred box can be while clearing both neighbours.
+ * Widest a centred bar can be while clearing both neighbours.
  * @param {{windowWidth:number, leftWidth:number, rightWidth:number}} widths Pixels: the window,
  *   the corner map and the chips column.
  * @returns {number} Pixels, never negative.
@@ -19,13 +19,16 @@ export function availableWidth({ windowWidth, leftWidth, rightWidth }) {
 }
 
 /**
- * Whether the controls box fits on unwrapped lines or has to wrap to availableWidth().
- * @param {{windowWidth:number, leftWidth:number, rightWidth:number, fullWidth:number}} widths
- *   As for availableWidth, plus the unwrapped box.
- * @returns {"full"|"narrow"}
+ * The widest form of the controls bar that clears both neighbours.
+ * @param {{windowWidth:number, leftWidth:number, rightWidth:number, fullWidth:number,
+ *   keysWidth:number}} widths As for availableWidth, plus the bar on one line with words and
+ *   with keys only.
+ * @returns {"full"|"keys"|"stacked"} `"stacked"`: keys only, one above another.
  */
-export function stripLayout({ fullWidth, ...widths }) {
-  return fullWidth <= availableWidth(widths) ? "full" : "narrow";
+export function stripLayout({ fullWidth, keysWidth, ...widths }) {
+  const available = availableWidth(widths);
+  if (fullWidth <= available) return "full";
+  return keysWidth <= available ? "keys" : "stacked";
 }
 
 /**

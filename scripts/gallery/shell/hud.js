@@ -1,9 +1,9 @@
-// HTML overlay: controls box, "Click to continue" hint, room chip, loading chip, crosshair
+// HTML overlay: controls bar, "Click to continue" hint, room chip, loading chip, crosshair
 // (SPEC-02 behavior 8, SPEC-12), plus the Exit control, per-room error chips with Retry and the
 // desktop-only notice (SPEC-04b). All text is set with textContent only.
 
 import {
-  availableWidth, initialEntry, initialStrip, nextEntry, nextStrip, shouldTuck, stripLayout,
+  initialEntry, initialStrip, nextEntry, nextStrip, shouldTuck, stripLayout,
   TUCK_DELAY_MS,
 } from "../core/hud-layout.js";
 
@@ -16,18 +16,18 @@ const BACK_TEXT = "Back";
 const CONTROLS_LABEL = "Controls";
 const TOGGLE_KEY = "h";
 const VISIBLE_CLASS = "is-visible";
-const LOOK_TEXT = "Look around with the mouse · click a painting to inspect";
-/** The box is hidden in these views (see styles/gallery.css), so keys do nothing to it there. */
+/** The bar is hidden in these views (see styles/gallery.css), so keys do nothing to it there. */
 const HIDING_CLASSES = ["is-zoomed", "is-map-view"];
 const MOVEMENT_CODES = new Set([
   "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
 ]);
-/** The keycap row, in order. */
+/** The bar's items, in order. */
 const CONTROLS = [
-  { keys: ["W", "A", "S", "D"], word: "move" },
-  { keys: ["M"], word: "map" },
-  { keys: ["Esc"], word: "release" },
-  { keys: ["H"], word: "hide" },
+  { key: "WASD", word: "move", modifier: "wasd" },
+  { key: "M", word: "map" },
+  { key: "ESC", word: "release" },
+  { key: "H", word: "hide" },
+  { key: "CLICK", word: "inspect" },
 ];
 
 /** Create an element with a class and optional text. */
@@ -45,29 +45,28 @@ function createButton(className, text) {
   return button;
 }
 
-/** One entry of the keycap row. */
-function createControlItem({ keys, word }) {
+/** One item of the bar: a gold key and its word. */
+function createControlItem({ key, word, modifier }) {
   const item = createElement("li", "gallery-controls-item");
-  const cluster = createElement("span", "gallery-keys");
-  cluster.append(...keys.map((key) => createElement("kbd", "gallery-key", key)));
-  item.append(cluster, createElement("span", "gallery-controls-word", word));
+  const keyClass = modifier ? `gallery-key gallery-key-${modifier}` : "gallery-key";
+  item.append(createElement("kbd", keyClass, key), createElement("span", "gallery-controls-word", word));
   return item;
 }
 
 /**
- * The top-centre controls box (SPEC-12): up on arrival, faded out after the first move or
- * TUCK_DELAY_MS, then shown and hidden by H only. Wraps to fit between the corner map and chips.
+ * The top-centre controls bar (SPEC-12): up on arrival, faded out after the first move or
+ * TUCK_DELAY_MS, then shown and hidden by H only. Drops its words, then stacks, to fit between the corner map and chips.
  * @param {HTMLElement} container HUD container; the corner map is looked up in it when measuring.
  * @param {HTMLElement} chips The top-right chips column.
  * @returns {{arrive:() => void, moved:() => void, toggle:() => void, dispose:() => void}}
  */
-function createControlsBox(container, chips) {
-  const box = createElement("section", "gallery-controls");
-  box.setAttribute("aria-label", CONTROLS_LABEL);
+function createControlsBar(container, chips) {
+  const bar = createElement("section", "gallery-controls");
+  bar.setAttribute("aria-label", CONTROLS_LABEL);
   const list = createElement("ul", "gallery-controls-list");
   list.append(...CONTROLS.map(createControlItem));
-  box.append(list, createElement("p", "gallery-controls-look", LOOK_TEXT));
-  container.append(box);
+  bar.append(list);
+  container.append(bar);
 
   let state = initialStrip();
   let tuckTimer = null;
@@ -75,33 +74,38 @@ function createControlsBox(container, chips) {
 
   function send(event) {
     state = nextStrip(state, event);
-    box.classList.toggle(VISIBLE_CLASS, state.visible);
+    bar.classList.toggle(VISIBLE_CLASS, state.visible);
   }
 
-  /** Pick the layout that fits; keeps the current one while the box is not displayed. */
+  /** Width of the bar in one layout. */
+  function widthAs(layout) {
+    bar.dataset.layout = layout;
+    return bar.offsetWidth;
+  }
+
+  /** Pick the layout that fits; keeps the current one while the bar is not displayed. */
   function fit() {
     if (!cornerMap) {
       cornerMap = container.querySelector(".gallery-corner-map");
       if (cornerMap) observer.observe(cornerMap);
     }
-    const previous = box.dataset.layout;
-    box.dataset.layout = "full";
-    box.style.maxWidth = "";
-    const fullWidth = box.offsetWidth;
-    const widths = {
+    const previous = bar.dataset.layout;
+    const fullWidth = widthAs("full");
+    const keysWidth = widthAs("keys");
+    bar.dataset.layout = fullWidth === 0 ? previous : stripLayout({
       windowWidth: container.clientWidth,
       leftWidth: cornerMap?.offsetWidth ?? 0,
       rightWidth: chips.offsetWidth,
-    };
-    box.dataset.layout = fullWidth === 0 ? previous : stripLayout({ ...widths, fullWidth });
-    if (box.dataset.layout === "narrow") box.style.maxWidth = `${availableWidth(widths)}px`;
+      fullWidth,
+      keysWidth,
+    });
   }
 
   function tuck(progress) {
     if (shouldTuck(progress)) send("tuck");
   }
 
-  /** Show the box and start its countdown (entry and re-entry). */
+  /** Show the bar and start its countdown (entry and re-entry). */
   function arrive() {
     clearTimeout(tuckTimer);
     send("arrive");
@@ -117,13 +121,13 @@ function createControlsBox(container, chips) {
   const observer = new ResizeObserver(fit);
   observer.observe(chips);
   document.fonts?.ready.then(fit);
-  box.dataset.layout = "full";
+  bar.dataset.layout = "full";
 
   function dispose() {
     clearTimeout(tuckTimer);
     observer.disconnect();
     window.removeEventListener("resize", fit);
-    box.remove();
+    bar.remove();
   }
 
   return { arrive, moved, toggle, dispose };
@@ -155,7 +159,7 @@ export function createHud(container, crosshair, { onExit }) {
   resumeHint.hidden = true;
   container.append(resumeHint, exitButton, chips);
   crosshair.hidden = true;
-  const controlsBox = createControlsBox(container, chips);
+  const controlsBar = createControlsBar(container, chips);
   const root = container.closest("#gallery-root");
 
   let entry = initialEntry();
@@ -187,10 +191,10 @@ export function createHud(container, crosshair, { onExit }) {
     send(locked ? "lock" : "unlock");
   }
 
-  /** Entry and re-entry: the controls box, and no hint. */
+  /** Entry and re-entry: the controls bar, and no hint. */
   function arrive() {
     send("arrive");
-    controlsBox.arrive();
+    controlsBar.arrive();
   }
 
   /** The visitor left the map view: no hint, even though the lock may still be off. */
@@ -199,8 +203,8 @@ export function createHud(container, crosshair, { onExit }) {
   const handleKeyDown = (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || root.hidden) return;
     if (HIDING_CLASSES.some((name) => root.classList.contains(name))) return;
-    if (entry.walking && MOVEMENT_CODES.has(event.code)) controlsBox.moved();
-    if (!event.repeat && event.key.toLowerCase() === TOGGLE_KEY) controlsBox.toggle();
+    if (entry.walking && MOVEMENT_CODES.has(event.code)) controlsBar.moved();
+    if (!event.repeat && event.key.toLowerCase() === TOGGLE_KEY) controlsBar.toggle();
   };
   document.addEventListener("keydown", handleKeyDown);
 
@@ -224,7 +228,7 @@ export function createHud(container, crosshair, { onExit }) {
   function dispose() {
     exitButton.removeEventListener("click", onExit);
     document.removeEventListener("keydown", handleKeyDown);
-    controlsBox.dispose();
+    controlsBar.dispose();
     resumeHint.remove();
     exitButton.remove();
     chips.remove();
