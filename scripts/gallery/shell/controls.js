@@ -22,12 +22,12 @@ const COLLISION_RADIUS = VISITOR_RADIUS + COLLISION_PADDING;
  * @param {import("three").PerspectiveCamera} camera Camera to move (its y stays at eye height).
  * @param {HTMLCanvasElement} canvas Renderer canvas (pointer lock target).
  * @param {Array<{start:{x:number,z:number}, end:{x:number,z:number}}>} walls Wall centerlines from collisionWalls().
- * @param {{onLockChange:(locked:boolean) => void}} callbacks Notified when the pointer locks or unlocks.
+ * @param {{onLockChange:(locked:boolean) => void, onMove:() => void}} callbacks Pointer lock changes and movement input.
  * @returns {{requestLock:() => void, arrive:() => void, leaveMap:() => void, pause:() => void,
  *   update:(dt:number) => void, getYaw:() => number, dispose:() => void}}
  *   `arrive` and `leaveMap` let the visitor walk at once, `pause` stops them; `getYaw` returns the camera's yaw in radians (0 faces −Z), unaffected by pitch.
  */
-export function createControls(camera, canvas, walls, { onLockChange }) {
+export function createControls(camera, canvas, walls, { onLockChange, onMove }) {
   const controls = new PointerLockControls(camera, canvas);
   const keys = new Set();
   const view = new Euler(0, 0, 0, YAW_ORDER);
@@ -53,6 +53,7 @@ export function createControls(camera, canvas, walls, { onLockChange }) {
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     event.preventDefault();
     keys.add(event.code);
+    if (!event.repeat) onMove();
   };
   const handleKeyUp = (event) => keys.delete(event.code);
   const handleBlur = () => keys.clear();

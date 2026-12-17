@@ -58,6 +58,8 @@ function createControlItem({ key, word }) {
 }
 
 const HOVER_CLASS = "is-painting-hover";
+const BENCH_HOVER_CLASS = "is-bench-hover";
+const SEATED_CLASS = "is-seated";
 const ZOOMED_CLASS = "is-zoomed";
 const MAP_VIEW_CLASS = "is-map-view";
 
@@ -76,13 +78,15 @@ function createHints(container, root) {
   const hintKey = createElement("kbd", "gallery-key");
   const hintText = createElement("span", "gallery-hint-text");
   hint.append(hintKey, hintText);
+  const standHint = createElement("p", "gallery-stand-hint");
+  standHint.append(createElement("kbd", "gallery-key", "WASD"), createElement("span", "gallery-hint-text", "to stand"));
 
   const list = createElement("section", "gallery-controls");
   list.setAttribute("aria-label", CONTROLS_LABEL);
   const items = createElement("ul", "gallery-controls-list");
   items.append(...CONTROLS.map(createControlItem));
   list.append(items);
-  container.append(hint, list);
+  container.append(hint, standHint, list);
 
   let state = initialHints();
   let expireTimer = null;
@@ -137,6 +141,8 @@ function createHints(container, root) {
   // The first painting in sight, the first zoom and the first map view, from root's classes.
   const observer = new MutationObserver(() => {
     if (root.classList.contains(HOVER_CLASS)) send("paintingInSight");
+    if (root.classList.contains(BENCH_HOVER_CLASS)) send("benchInSight");
+    if (root.classList.contains(SEATED_CLASS)) send("sat");
     if (root.classList.contains(ZOOMED_CLASS)) send("zoomed");
     if (root.classList.contains(MAP_VIEW_CLASS)) send("mapOpened");
   });
@@ -155,6 +161,7 @@ function createHints(container, root) {
     clearTimeout(deferred);
     observer.disconnect();
     hint.remove();
+    standHint.remove();
     list.remove();
   }
 

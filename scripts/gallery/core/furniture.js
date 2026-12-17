@@ -10,6 +10,9 @@ export const BENCH_LENGTH = 2;
 export const BENCH_WIDTH = 0.6;
 /** Height of the seat's top. */
 export const SEAT_TOP = 0.45;
+const SEATED_EYE_HEIGHT = SEAT_TOP + 0.75;
+const SEAT_EDGE_CLEARANCE = 0.15;
+const SEAT_SIDE_OFFSET = 0.12;
 
 /** Rug size per furnished room: `length` along the bench, `width` across it. */
 const RUG_SIZES = Object.freeze({
@@ -93,6 +96,21 @@ export function rugRect(placement) {
  */
 export function benchToWorld({ center, axis }, u, v) {
   return axis === "x" ? { x: center.x + u, z: center.z + v } : { x: center.x + v, z: center.z - u };
+}
+
+/** Sit near the clicked part of the cushion, on the side the visitor approached from. */
+export function benchSeatAt(hit, visitor) {
+  const placement = PLACEMENTS.find((bench) => {
+    const { minX, maxX, minZ, maxZ } = benchRect(bench);
+    return hit.x >= minX && hit.x <= maxX && hit.z >= minZ && hit.z <= maxZ;
+  });
+  if (!placement) return null;
+  const { center, axis } = placement;
+  const along = axis === "x" ? hit.x - center.x : center.z - hit.z;
+  const across = axis === "x" ? visitor.z - center.z : visitor.x - center.x;
+  const end = BENCH_LENGTH / 2 - SEAT_EDGE_CLEARANCE;
+  const side = across < 0 ? -SEAT_SIDE_OFFSET : SEAT_SIDE_OFFSET;
+  return { ...benchToWorld(placement, Math.max(-end, Math.min(along, end)), side), y: SEATED_EYE_HEIGHT };
 }
 
 /**
