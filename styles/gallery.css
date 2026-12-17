@@ -131,18 +131,23 @@
   line-height: 1.5;
 }
 
-/* Faint "Click to continue" hint under the crosshair after Esc (SPEC-12). */
+/* "Click to continue" hint under the crosshair after Esc (SPEC-12): the same glass as the
+   controls bar and room chip, so it reads on any wall or floor. */
 #gallery-root .gallery-resume-hint {
   position: absolute;
-  top: calc(50% + 18px);
+  top: calc(50% + 22px);
   left: 50%;
   transform: translateX(-50%);
   margin: 0;
-  color: rgba(242, 236, 224, 0.75);
-  font-size: 0.85rem;
-  letter-spacing: 0.08em;
+  padding: 7px 18px;
+  border-radius: 12px;
+  background: rgba(40, 36, 34, 0.78);
+  color: #ece6da;
+  font-family: 'Jost', sans-serif;
+  font-weight: 300;
+  font-size: 13px;
+  letter-spacing: 0.04em;
   white-space: nowrap;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
   pointer-events: none;
 }
 
