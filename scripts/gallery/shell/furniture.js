@@ -37,8 +37,8 @@ const BENCH_ROUGHNESS = 0.48;
 
 const SEAT_THICKNESS = 0.13;
 /** About 3 cm per cell: enough for the dimples at under 5,000 vertices a bench. */
-const SEAT_SEGMENTS_LENGTH = 60;
-const SEAT_SEGMENTS_WIDTH = 20;
+const SEAT_SEGMENTS_LENGTH = 36;
+const SEAT_SEGMENTS_WIDTH = 14;
 const FRAME_HEIGHT = 0.1;
 const FRAME_INSET = 0.02;
 const LEG_HEIGHT = SEAT_TOP - SEAT_THICKNESS - FRAME_HEIGHT;
@@ -54,7 +54,7 @@ const RUG_Y = 0.005;
 const RUG_ROUGHNESS = 0.95;
 const RUG_OFFSET_FACTOR = -1;
 const RUG_OFFSET_UNITS = -4;
-const PIXELS_PER_METER = 200;
+const PIXELS_PER_METER = 128;
 const BORDER_WIDTH = 0.22;
 const LINE_GAP = 0.06;
 const LINE_WIDTH = 0.02;

@@ -12,17 +12,10 @@
 
 :root {
   --bg: #000000;
-  --surface: #161616;
   --surface-2: #1e1e1e;
-  --border: rgba(255, 255, 255, 0.07);
   --text: #e8e4dc;
   --text-muted: rgba(232, 228, 220, 0.48);
   --accent: #c9a96e;
-  --accent-dim: rgba(201, 169, 110, 0.15);
-  --radius: 14px;
-  --card-w: 340px;
-  --card-h: 420px;
-  --timeline-h: 1px;
 }
 
 html { scroll-behavior: smooth; }
@@ -103,8 +96,6 @@ body.gallery-active > footer {
   pointer-events: none;
   background:
     linear-gradient(rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0.40));
-  background-position: 0 0, 0 0, 1px 2px;
- 
   opacity: 1;
 }
 
@@ -178,6 +169,8 @@ body.gallery-active > footer {
   font-size: 0.78rem;
   letter-spacing: 0.18em;
   text-transform: uppercase;
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .landing-clip {
@@ -216,11 +209,6 @@ body.gallery-active > footer {
 .landing-enter-btn span {
   color: #FAF0CA;
 }
-.landing-enter-btn {
-  -webkit-user-select: none;
-  user-select: none;
-}
-
 .landing-about-panel {
   position: fixed;
   inset: 0;
@@ -247,14 +235,6 @@ body.gallery-active > footer {
   background: transparent;
   box-shadow: none;
   text-align: center;
-}
-
-.landing-about-content h2 {
-  margin-bottom: 16px;
-  color: #FAF0CA;
-  font-family: 'Cormorant Garamond', serif;
-  font-size: 2.4rem;
-  font-weight: 300;
 }
 
 .landing-about-content p {
