@@ -28,7 +28,6 @@ import { createFurniture } from "./furniture.js";
 import { createSeating } from "./seating.js";
 import { createVisitors } from "./visitors.js";
 import { createCamera } from "./camera.js";
-import { createOrb } from "./orb.js";
 
 const MS_PER_SECOND = 1000;
 const NO_ROOM = -1;
@@ -158,9 +157,8 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   canvas.addEventListener("webglcontextrestored", () => paintings.onContextRestored());
   const zoom = createZoom({
     root, camera: view.camera, canvas, paintings, wallLabels, detailCache, requestLock: controls.requestLock,
-    isPickingBlocked: () => mapView.isActive() || seating.isMoving() || photoCamera.isActive() || orb.isActive(),
+    isPickingBlocked: () => mapView.isActive() || seating.isMoving() || photoCamera.isActive(),
     seating,
-    orbAction: { label: (painting) => orb.label(painting), toggle: (painting) => orb.toggle(painting) },
   });
   const mapView = createMapView({
     root,
@@ -171,7 +169,7 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
     wallMeshes: rooms.wallMeshes,
     setCeilingOpacity,
     getCurrentRoom: () => currentRoom,
-    canOpen: () => running && !zoom.isActive() && !seating.isMoving() && !photoCamera.isActive() && !orb.isActive(),
+    canOpen: () => running && !zoom.isActive() && !seating.isMoving() && !photoCamera.isActive(),
     onSelectRoom: (index) => {
       seating.clear();
       requestRoomFirst(index);
@@ -189,21 +187,18 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
     renderer: view.renderer,
     scene: view.scene,
     camera: view.camera,
-    canRaise: () => running && !zoom.isActive() && !mapView.isActive() && !seating.isMoving() && !orb.isActive(),
+    canRaise: () => running && !zoom.isActive() && !mapView.isActive() && !seating.isMoving(),
     getEraLabel: () => ERAS[Math.max(currentRoom, 0)].label,
     requestLock: controls.requestLock,
   });
-  // SPEC-18: the orb (O), the visitor's own five paintings. Walking pauses while it is open.
-  const orb = createOrb({
-    root,
-    hudContainer: root.querySelector("#gallery-hud"),
-    canOpen: () => running && !zoom.isActive() && !mapView.isActive() && !seating.isMoving() && !photoCamera.isActive(),
-    findPainting: (id) => paintings.getPickables().find((mesh) => mesh.userData.painting?.artwork.id === id)
-      ?.userData.painting ?? null,
-    zoomTo: (painting) => zoom.openOn(painting),
-    eraIdOf: (painting) => ERAS[painting.roomIndex]?.id ?? "",
-    eraLabel: (eraId) => ERAS.find((era) => era.id === eraId)?.label ?? "",
-    requestLock: controls.requestLock,
+  // Owner: no "Click to continue" after a painting, and any movement key re-captures the mouse
+  // (a key press counts as a user gesture; Esc itself never does, so it can't re-lock).
+  let wasZoomed = false;
+  document.addEventListener("keydown", (event) => {
+    if (!running || root.hidden || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (document.pointerLockElement === canvas || !controls.isMovementKey(event.code)) return;
+    if (zoom.isActive() || mapView.isActive() || photoCamera.isSheetOpen() || seating.isMoving()) return;
+    controls.requestLock();
   });
 
   /**
@@ -322,11 +317,17 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
     lastTime = time;
     if (!zoom.isActive() && !mapView.isActive()) {
       seating.update(dt);
-      if (!seating.isActive() && !orb.isActive() && !photoCamera.isSheetOpen()) controls.update(dt);
+      if (!seating.isActive() && !photoCamera.isSheetOpen()) controls.update(dt);
       const { x, z } = view.camera.position;
       visitors.update(dt, { x, z, yaw: controls.getYaw() }, currentRoom);
     }
     zoom.update(dt);
+    const zoomed = zoom.isActive();
+    if (wasZoomed && !zoomed && document.pointerLockElement !== canvas) {
+      controls.leaveZoom();
+      hud.leaveZoom();
+    }
+    wasZoomed = zoomed;
     mapView.update(dt);
     photoCamera.update(dt);
     if (!mapView.isActive()) trackRoom();
@@ -339,7 +340,6 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
 
   function pause() {
     photoCamera.lower();
-    orb.close();
     if (document.pointerLockElement === view.renderer.domElement) document.exitPointerLock();
     running = false;
     controls.pause();

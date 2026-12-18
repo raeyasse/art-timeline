@@ -225,7 +225,7 @@ function drawCamera(drawing, frame) {
  * @param {() => void} options.requestLock Re-captures the mouse (from a click).
  * @returns {{isActive:() => boolean, isSheetOpen:() => boolean, update:(dt:number) => void,
  *   lower:() => void, dispose:() => void}} isActive is true while the camera is up or the
- *   contact sheet is open (no zoom, map or orb then).
+ *   contact sheet is open (no zoom or map then).
  */
 export function createCamera({ root, hudContainer, renderer, scene, camera, canRaise, getEraLabel, requestLock }) {
   const canvas = renderer.domElement;
