@@ -28,6 +28,7 @@ import { createFurniture } from "./furniture.js";
 import { createSeating } from "./seating.js";
 import { createVisitors } from "./visitors.js";
 import { createCamera } from "./camera.js";
+import { createOrb } from "./orb.js";
 
 const MS_PER_SECOND = 1000;
 const NO_ROOM = -1;
@@ -157,8 +158,9 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   canvas.addEventListener("webglcontextrestored", () => paintings.onContextRestored());
   const zoom = createZoom({
     root, camera: view.camera, canvas, paintings, wallLabels, detailCache, requestLock: controls.requestLock,
-    isPickingBlocked: () => mapView.isActive() || seating.isMoving() || photoCamera.isActive(),
+    isPickingBlocked: () => mapView.isActive() || seating.isMoving() || photoCamera.isActive() || orb.isActive(),
     seating,
+    orbAction: { label: (painting) => orb.label(painting), toggle: (painting) => orb.toggle(painting) },
   });
   const mapView = createMapView({
     root,
@@ -169,7 +171,7 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
     wallMeshes: rooms.wallMeshes,
     setCeilingOpacity,
     getCurrentRoom: () => currentRoom,
-    canOpen: () => running && !zoom.isActive() && !seating.isMoving() && !photoCamera.isActive(),
+    canOpen: () => running && !zoom.isActive() && !seating.isMoving() && !photoCamera.isActive() && !orb.isActive(),
     onSelectRoom: (index) => {
       seating.clear();
       requestRoomFirst(index);
@@ -187,8 +189,20 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
     renderer: view.renderer,
     scene: view.scene,
     camera: view.camera,
-    canRaise: () => running && !zoom.isActive() && !mapView.isActive() && !seating.isMoving(),
+    canRaise: () => running && !zoom.isActive() && !mapView.isActive() && !seating.isMoving() && !orb.isActive(),
     getEraLabel: () => ERAS[Math.max(currentRoom, 0)].label,
+    requestLock: controls.requestLock,
+  });
+  // SPEC-18: the orb (O), the visitor's own five paintings. Walking pauses while it is open.
+  const orb = createOrb({
+    root,
+    hudContainer: root.querySelector("#gallery-hud"),
+    canOpen: () => running && !zoom.isActive() && !mapView.isActive() && !seating.isMoving() && !photoCamera.isActive(),
+    findPainting: (id) => paintings.getPickables().find((mesh) => mesh.userData.painting?.artwork.id === id)
+      ?.userData.painting ?? null,
+    zoomTo: (painting) => zoom.openOn(painting),
+    eraIdOf: (painting) => ERAS[painting.roomIndex]?.id ?? "",
+    eraLabel: (eraId) => ERAS.find((era) => era.id === eraId)?.label ?? "",
     requestLock: controls.requestLock,
   });
 
@@ -308,7 +322,7 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
     lastTime = time;
     if (!zoom.isActive() && !mapView.isActive()) {
       seating.update(dt);
-      if (!seating.isActive()) controls.update(dt);
+      if (!seating.isActive() && !orb.isActive()) controls.update(dt);
       const { x, z } = view.camera.position;
       visitors.update(dt, { x, z, yaw: controls.getYaw() }, currentRoom);
     }
@@ -325,6 +339,7 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
 
   function pause() {
     photoCamera.lower();
+    orb.close();
     if (document.pointerLockElement === view.renderer.domElement) document.exitPointerLock();
     running = false;
     controls.pause();

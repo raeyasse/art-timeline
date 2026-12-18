@@ -49,10 +49,11 @@ function toPoint(vector) {
  * @param {() => void} options.requestLock Requests pointer lock; called from the Back click.
  * @param {() => boolean} options.isPickingBlocked True while the map view or a seat transition owns the camera.
  * @param {ReturnType<typeof import("./seating.js").createSeating>} options.seating Bench interaction.
- * @returns {{update:(dt:number) => void, isActive:() => boolean, dispose:() => void}}
+ * @returns {{update:(dt:number) => void, isActive:() => boolean, openOn:(painting:object) => void, dispose:() => void}}
  */
 export function createZoom({
   root, camera, canvas, paintings, wallLabels, detailCache, requestLock, isPickingBlocked, seating,
+  orbAction = null,
 }) {
   const raycaster = new Raycaster();
   raycaster.far = PICK_DISTANCE;
@@ -66,7 +67,14 @@ export function createZoom({
   const outline = new LineSegments(outlineGeometry, outlineMaterial);
   outline.visible = false;
 
-  const panel = createInfoPanel(root, { onBack: handleBack });
+  // SPEC-18: the card's orb button acts on the painting being read.
+  const panel = createInfoPanel(root, {
+    onBack: handleBack,
+    orbAction: orbAction && {
+      label: () => orbAction.label(active),
+      toggle: () => orbAction.toggle(active),
+    },
+  });
 
   let state = IDLE;
   let hovered = null;
@@ -347,5 +355,15 @@ export function createZoom({
     outlineMaterial.dispose();
   }
 
-  return { update, isActive, dispose };
+  /**
+   * SPEC-18: zoom into a painting from wherever the visitor stands (the orb's slots). Back
+   * returns them to where they were.
+   * @param {object} painting A hung painting from paintings.js.
+   */
+  function openOn(painting) {
+    if (state !== IDLE || !painting) return;
+    zoomIn(painting);
+  }
+
+  return { update, isActive, openOn, dispose };
 }
