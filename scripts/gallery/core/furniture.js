@@ -98,7 +98,7 @@ export function benchToWorld({ center, axis }, u, v) {
   return axis === "x" ? { x: center.x + u, z: center.z + v } : { x: center.x + v, z: center.z - u };
 }
 
-/** Sit near the clicked part of the cushion, on the side the visitor approached from. */
+/** Sit near the clicked part of the cushion and face the wall on the visitor's approach side. */
 export function benchSeatAt(hit, visitor) {
   const placement = PLACEMENTS.find((bench) => {
     const { minX, maxX, minZ, maxZ } = benchRect(bench);
@@ -109,8 +109,11 @@ export function benchSeatAt(hit, visitor) {
   const along = axis === "x" ? hit.x - center.x : center.z - hit.z;
   const across = axis === "x" ? visitor.z - center.z : visitor.x - center.x;
   const end = BENCH_LENGTH / 2 - SEAT_EDGE_CLEARANCE;
-  const side = across < 0 ? -SEAT_SIDE_OFFSET : SEAT_SIDE_OFFSET;
-  return { ...benchToWorld(placement, Math.max(-end, Math.min(along, end)), side), y: SEATED_EYE_HEIGHT };
+  const side = across < 0 ? -1 : 1;
+  const position = benchToWorld(placement, Math.max(-end, Math.min(along, end)), side * SEAT_SIDE_OFFSET);
+  const outward = benchToWorld(placement, 0, side);
+  const yaw = Math.atan2(center.x - outward.x, center.z - outward.z);
+  return { position: { ...position, y: SEATED_EYE_HEIGHT }, yaw };
 }
 
 /**

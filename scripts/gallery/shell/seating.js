@@ -1,16 +1,15 @@
 // A short camera move between a bench and the visitor's standing position beside it.
 
-import { Euler, Quaternion, Vector3 } from "three";
-import { easeInOut } from "../core/zoom-math.js";
+import { Euler, Vector3 } from "three";
+import { easeInOut, nearestYaw } from "../core/zoom-math.js";
 
-const DURATION = 0.55;
-const SEATED_PITCH = -Math.PI / 18;
+const SIT_DURATION = 0.9;
+const STAND_DURATION = 0.55;
 const SEATED_CLASS = "is-seated";
 
 export function createSeating(root, camera) {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const rotation = new Euler(0, 0, 0, "YXZ");
-  const lastRotation = new Quaternion();
   let standingPosition = null;
   let transition = null;
 
@@ -20,46 +19,46 @@ export function createSeating(root, camera) {
     root.classList.remove(SEATED_CLASS);
   }
 
-  function moveTo(position, standingUp) {
+  function moveTo(position, yaw) {
+    const standingUp = yaw === undefined;
     const to = new Vector3(position.x, position.y, position.z);
     if (reducedMotion.matches) {
       camera.position.copy(to);
       if (standingUp) clear();
+      else camera.quaternion.setFromEuler(rotation.set(0, yaw, 0));
       return;
     }
     rotation.setFromQuaternion(camera.quaternion);
-    lastRotation.copy(camera.quaternion);
     transition = {
       from: camera.position.clone(), to, standingUp, elapsed: 0,
-      liftView: !standingUp && rotation.x < SEATED_PITCH,
-      fromPitch: rotation.x,
+      duration: standingUp ? STAND_DURATION : SIT_DURATION,
+      fromPitch: rotation.x, fromYaw: rotation.y,
+      toYaw: standingUp ? rotation.y : nearestYaw(rotation.y, yaw),
     };
   }
 
-  function sit(position) {
+  function sit({ position, yaw }) {
     standingPosition = camera.position.clone();
     root.classList.add(SEATED_CLASS);
-    moveTo(position, false);
+    moveTo(position, yaw);
   }
 
   function stand() {
     if (!standingPosition || transition?.standingUp) return;
     root.classList.remove(SEATED_CLASS);
-    moveTo(standingPosition, true);
+    moveTo(standingPosition);
   }
 
   function update(dt) {
     if (!transition) return;
     transition.elapsed += dt;
-    const time = Math.min(transition.elapsed / DURATION, 1);
+    const time = Math.min(transition.elapsed / transition.duration, 1);
     const progress = easeInOut(time);
     camera.position.lerpVectors(transition.from, transition.to, progress);
-    // Ease up from looking at the cushion. Mouse input immediately takes over the view.
-    if (transition.liftView && !camera.quaternion.equals(lastRotation)) transition.liftView = false;
-    if (transition.liftView) {
-      rotation.x = transition.fromPitch + (SEATED_PITCH - transition.fromPitch) * progress;
-      camera.quaternion.setFromEuler(rotation);
-      lastRotation.copy(camera.quaternion);
+    if (!transition.standingUp) {
+      const pitch = transition.fromPitch * (1 - progress);
+      const yaw = transition.fromYaw + (transition.toYaw - transition.fromYaw) * progress;
+      camera.quaternion.setFromEuler(rotation.set(pitch, yaw, 0));
     }
     if (time < 1) return;
     if (transition.standingUp) clear();

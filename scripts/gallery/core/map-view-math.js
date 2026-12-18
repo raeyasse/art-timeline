@@ -2,7 +2,7 @@
 // Coordinates: meters, +Y up, north is −Z. Yaw 0 looks along −Z; pitch −π/2 looks straight down.
 
 import { CEILING_HEIGHT, DOORWAYS, ROOMS, WALL_THICKNESS } from "./floor-plan.js";
-import { lerpPose } from "./zoom-math.js";
+import { lerpPose, nearestYaw } from "./zoom-math.js";
 
 /** Visitor eye height in meters. Must match EYE_HEIGHT in shell/scene.js. */
 export const EYE_HEIGHT = 1.6;
@@ -19,7 +19,6 @@ const HALF_THICKNESS = WALL_THICKNESS / 2;
 /** Distance inside a room from the doorway's wall centerline. */
 const ENTRY_DISTANCE = 1.2;
 const DEGREES_TO_RADIANS = Math.PI / 180;
-const FULL_TURN = Math.PI * 2;
 
 /** @typedef {{x:number,y:number,z:number}} Point */
 /** @typedef {{position:Point, yaw:number, pitch:number}} View Camera position and angles in radians. */
@@ -160,11 +159,6 @@ function pointAlong({ points }, distance) {
     remaining -= segment;
   }
   return { ...points.at(-1) };
-}
-
-/** `yaw` plus whole turns, so that going there from `fromYaw` is at most half a turn. */
-function nearestYaw(fromYaw, yaw) {
-  return yaw - Math.round((yaw - fromYaw) / FULL_TURN) * FULL_TURN;
 }
 
 /**

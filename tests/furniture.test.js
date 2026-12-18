@@ -131,12 +131,12 @@ test("benchToWorld maps the bench's length onto its room axis", () => {
   assert.deepEqual(benchToWorld(alongZ, 1, 0.25), { x: alongZ.center.x + 0.25, z: alongZ.center.z - 1 });
 });
 
-test("a bench can be sat on from either side, near the clicked part of the cushion", () => {
+test("a bench seat faces the approach-side wall from either side of the cushion", () => {
   for (const placement of furniturePlacements()) {
     const hit = benchToWorld(placement, 0.5, 0);
     for (const side of [-1, 1]) {
       const visitor = benchToWorld(placement, 0.5, side);
-      const seat = benchSeatAt(hit, visitor);
+      const { position: seat, yaw } = benchSeatAt(hit, visitor);
       const across = placement.axis === "x" ? "z" : "x";
       const along = placement.axis;
       close(seat[along], hit[along]);
@@ -144,6 +144,8 @@ test("a bench can be sat on from either side, near the clicked part of the cushi
       assert.equal(Math.sign(offset), side);
       assert.ok(Math.abs(offset) < BENCH_WIDTH / 2);
       assert.ok(seat.y > SEAT_TOP && seat.y < 1.6);
+      close(-Math.sin(yaw), across === "x" ? side : 0);
+      close(-Math.cos(yaw), across === "z" ? side : 0);
     }
   }
 });
@@ -152,7 +154,7 @@ test("bench seats stay inside the cushion ends and misses have no seat", () => {
   const placement = furniturePlacements()[0];
   const visitor = benchToWorld(placement, 0, 1);
   const end = benchToWorld(placement, BENCH_LENGTH / 2, 0);
-  assert.ok(benchSeatAt(end, visitor).x < end.x);
+  assert.ok(benchSeatAt(end, visitor).position.x < end.x);
   assert.equal(benchSeatAt(visitor, visitor), null);
 });
 

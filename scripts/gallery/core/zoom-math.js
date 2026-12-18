@@ -51,6 +51,12 @@ export function easeInOut(t) {
   return k * k * (3 - 2 * k);
 }
 
+/** The equivalent target yaw within half a turn of the current heading. */
+export function nearestYaw(fromYaw, yaw) {
+  const fullTurn = Math.PI * 2;
+  return yaw - Math.round((yaw - fromYaw) / fullTurn) * fullTurn;
+}
+
 /** Half the view height at 1 m. */
 function halfTangent(fovDegrees) {
   return Math.tan((fovDegrees * Math.PI) / 360);
