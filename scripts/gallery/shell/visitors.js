@@ -1,203 +1,173 @@
-// Visitors (SPEC-16, ADR-016): faceted low-poly people in the gallery palette, built in code.
-// Every body part is one InstancedMesh shared by all visitors (about a dozen draw calls in all);
-// core/visitors.js decides where they go, this module poses and draws them.
+// Visitors (SPEC-16 v2, owner feedback): a small crowd of model figures with real walk and idle
+// animations (Quaternius "Ultimate Modular" men and women, CC0), all in one matte alabaster
+// material so they read as museum scale figures. No real-time shadows: a soft blob under each.
+// core/visitors.js decides where they go; this module loads, animates and draws them.
 
 import {
-  Color, CylinderGeometry, Group, IcosahedronGeometry, InstancedMesh, MeshStandardMaterial, Object3D, Vector3,
+  AnimationMixer, Box3, CanvasTexture, DynamicDrawUsage, InstancedMesh, MeshBasicMaterial,
+  MeshStandardMaterial, Object3D, PlaneGeometry, SRGBColorSpace, Vector3,
 } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { ROOMS, collisionWalls } from "../core/floor-plan.js";
 import { benchWalls } from "../core/furniture.js";
 import {
-  HAIR_STYLES, VISITOR_RADIUS, benchSeats, planVisitors, playerFocus, stepVisitor, viewingSpots,
+  MODELS, VISITOR_RADIUS, WALK_SPEED, benchRects, planVisitors, playerFocus, stepVisitor, viewingSpots,
 } from "../core/visitors.js";
-import { createInstanceBake, setInstanceBake, useBakedLight } from "./lighting.js";
+import { createConstantBake, setConstantBake, useBakedLight } from "./lighting.js";
 
-/** Rooms with visitors until the owner approves the look (SPEC-16 AC2); ?visitors=all shows every room. */
-const FIRST_LOOK_ROOMS = [0];
+const MODEL_URL = (name) => `models/visitors/${name}.glb`;
 const SEED = 1874;
-const ROUGHNESS = 0.92;
-/** Proportions at a height of 1.72 m; each visitor is scaled by height and build. */
-const BASE_HEIGHT = 1.72;
-const HIP = 0.92;
-const THIGH = 0.46;
-const SHIN = 0.46;
-const TORSO = 0.56;
-const UPPER_ARM = 0.3;
-const FOREARM = 0.28;
-const SHOULDER_WIDTH = 0.19;
-const HIP_WIDTH = 0.085;
-const HEAD_RADIUS = 0.105;
-const SEAT_HEIGHT = 0.47;
-const WALK_SWING = 0.42;
-const ARM_SWING = 0.32;
-const BOB = 0.018;
-/** The bake normal of a standing figure: mostly up, a little sideways (bodies are vertical). */
+/** Matte alabaster: one material for every figure (owner). */
+const ALABASTER = 0xd8d1c5;
+const ROUGHNESS = 0.82;
+/** Figures are scaled to this height, then by each visitor's small `scale`. */
+const HEIGHT = 1.72;
+const WALK_CLIP = "Walk";
+const IDLE_CLIP = "Idle_Neutral";
+/** The Walk clip's own pace in m/s, so feet don't slide; its play speed follows the visitor's. */
+const CLIP_WALK_SPEED = 1.05;
+/** How fast walk and idle cross-fade (weight per second). */
+const BLEND_RATE = 4;
+/** Re-bake each figure's light this often (seconds); it changes slowly as they walk. */
+const BAKE_EVERY = 0.4;
 const BAKE_NORMAL = new Vector3(0, 0.6, 0.8).normalize();
+/** Blob shadow under each figure. */
+const BLOB_SIZE = 0.95;
+const BLOB_OPACITY = 0.42;
+const BLOB_Y = 0.012;
 /** A world-space collision square per visitor for the player, inset like the bench walls. */
 const BLOCK_HALF = VISITOR_RADIUS * 0.6;
 
-function faceted(geometry) {
-  return geometry.toNonIndexed();
-}
-
-/** One shared material per part kind; colours come per instance. */
-function createMaterial() {
-  return useBakedLight(new MeshStandardMaterial({ roughness: ROUGHNESS, metalness: 0, flatShading: true }));
-}
-
-/** Part kinds: geometry (pivot at the top for limbs), instances per visitor. */
-function createParts() {
-  const limb = (top, bottom, length) => {
-    const geometry = faceted(new CylinderGeometry(top, bottom, length, 5));
-    geometry.translate(0, -length / 2, 0);
-    return geometry;
-  };
-  return {
-    thigh: { geometry: limb(0.068, 0.055, THIGH), perVisitor: 2 },
-    shin: { geometry: limb(0.052, 0.04, SHIN), perVisitor: 2 },
-    torso: { geometry: faceted(new CylinderGeometry(0.17, 0.13, TORSO, 6)).translate(0, TORSO / 2, 0), perVisitor: 1 },
-    skirt: { geometry: faceted(new CylinderGeometry(0.15, 0.25, 0.5, 7)).translate(0, -0.25, 0), perVisitor: 1 },
-    upperArm: { geometry: limb(0.048, 0.042, UPPER_ARM), perVisitor: 2 },
-    forearm: { geometry: limb(0.04, 0.034, FOREARM), perVisitor: 2 },
-    head: { geometry: faceted(new IcosahedronGeometry(HEAD_RADIUS, 0)), perVisitor: 1 },
-    short: { geometry: faceted(new IcosahedronGeometry(HEAD_RADIUS * 1.08, 0)).scale(1, 0.62, 1).translate(0, 0.035, -0.008), perVisitor: 1 },
-    bob: { geometry: faceted(new CylinderGeometry(0.12, 0.13, 0.17, 7)).translate(0, 0.0, -0.012), perVisitor: 1 },
-    bun: { geometry: faceted(new IcosahedronGeometry(0.06, 0)).translate(0, 0.07, -0.11), perVisitor: 1 },
-    long: { geometry: faceted(new CylinderGeometry(0.115, 0.13, 0.34, 7)).translate(0, -0.08, -0.03), perVisitor: 1 },
-  };
+/** A soft round shadow, dark in the middle and fading out. */
+function blobTexture() {
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  gradient.addColorStop(0, "rgba(0,0,0,1)");
+  gradient.addColorStop(0.45, "rgba(0,0,0,0.55)");
+  gradient.addColorStop(1, "rgba(0,0,0,0)");
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, size, size);
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  return texture;
 }
 
 /**
- * The visitors of the gallery.
+ * The visitors of the gallery. The models load in the background; until then there are none.
  * @param {import("three").Scene} scene
- * @param {{rooms?:number[]}} [options] Rooms to populate (FIRST_LOOK_ROOMS by default).
+ * @param {{enabled?:boolean}} [options] `enabled: false` (?visitors=0) leaves the gallery empty.
  * @returns {{update:(dt:number, player:{x:number,z:number,yaw:number}, playerRoom:number) => void,
  *   getObstacles:() => {start:{x:number,z:number}, end:{x:number,z:number}}[],
  *   setOpacity:(opacity:number) => void, dispose:() => void}}
  */
-export function createVisitors(scene, { rooms = FIRST_LOOK_ROOMS } = {}) {
-  let visitors = planVisitors(SEED, rooms);
+export function createVisitors(scene, { enabled = true } = {}) {
+  let visitors = enabled ? planVisitors(SEED) : [];
   const walls = [...collisionWalls(), ...benchWalls()];
-  const spots = new Map(ROOMS.map((room) => [room.index, viewingSpots(room.index)]));
-  const seats = new Map(ROOMS.map((room) => [room.index, benchSeats(room.index)]));
-  const group = new Group();
-  const parts = createParts();
-  const meshes = {};
-  const bakes = {};
-  const materials = [];
-  for (const [name, { geometry, perVisitor }] of Object.entries(parts)) {
-    const material = createMaterial();
-    materials.push(material);
-    const capacity = Math.max(1, visitors.length * perVisitor);
-    const mesh = new InstancedMesh(geometry, material, capacity);
-    mesh.frustumCulled = false;
-    bakes[name] = createInstanceBake(geometry, capacity);
-    meshes[name] = mesh;
-    group.add(mesh);
-  }
-  scene.add(group);
+  const roomIndices = ROOMS.map((room) => room.index);
+  const spots = new Map(roomIndices.map((index) => [index, viewingSpots(index)]));
+  const benches = new Map(roomIndices.map((index) => [index, benchRects(index)]));
 
-  const color = new Color();
+  const material = useBakedLight(new MeshStandardMaterial({ color: ALABASTER, roughness: ROUGHNESS, metalness: 0 }));
+  const blobMaterial = new MeshBasicMaterial({
+    map: blobTexture(), transparent: true, opacity: BLOB_OPACITY, depthWrite: false,
+  });
+  const blobGeometry = new PlaneGeometry(BLOB_SIZE, BLOB_SIZE).rotateX(-Math.PI / 2);
+  const blobs = new InstancedMesh(blobGeometry, blobMaterial, Math.max(visitors.length, 1));
+  blobs.instanceMatrix.setUsage(DynamicDrawUsage);
+  blobs.count = 0;
+  blobs.frustumCulled = false;
+  scene.add(blobs);
+
+  /** Per visitor once loaded: the figure, its mixer and actions, and its bake attributes. */
+  let figures = [];
+  let disposed = false;
+  let bakeTimer = 0;
   const dummy = new Object3D();
-  const body = new Object3D();
-  const joint = new Object3D();
-  const point = new Vector3();
 
-  /** Colours and the baked room light, once per visitor (they never leave their room). */
-  function paint() {
-    visitors.forEach((visitor, i) => {
-      const { look } = visitor;
-      const legs = look.outfit === "trousers" ? look.bottom : look.skin;
-      const colours = {
-        thigh: legs, shin: legs, torso: look.top, skirt: look.outfit === "coat" ? look.top : look.bottom,
-        upperArm: look.top, forearm: look.outfit === "coat" ? look.top : look.skin, head: look.skin,
-        short: look.hair, bob: look.hair, bun: look.hair, long: look.hair,
-      };
-      point.set(visitor.x, 1.2, visitor.z);
-      for (const [name, { perVisitor }] of Object.entries(parts)) {
-        for (let k = 0; k < perVisitor; k += 1) {
-          const index = i * perVisitor + k;
-          meshes[name].setColorAt(index, color.set(colours[name]));
-          setInstanceBake(bakes[name], index, point, BAKE_NORMAL);
-        }
-      }
+  async function load() {
+    const loader = new GLTFLoader();
+    const models = new Map(await Promise.all(MODELS.map(async (name) => [name, await loader.loadAsync(MODEL_URL(name))])));
+    if (disposed) return;
+    figures = visitors.map((visitor) => {
+      const gltf = models.get(visitor.model);
+      const root = cloneSkinned(gltf.scene);
+      const bakes = [];
+      root.traverse((node) => {
+        if (!node.isMesh) return;
+        node.geometry = node.geometry.clone();
+        bakes.push(createConstantBake(node.geometry));
+        node.material = material;
+        node.castShadow = false;
+        node.receiveShadow = false;
+        node.frustumCulled = false;
+      });
+      const box = new Box3().setFromObject(root);
+      const height = box.max.y - box.min.y || HEIGHT;
+      root.scale.setScalar((HEIGHT / height) * visitor.scale);
+      const mixer = new AnimationMixer(root);
+      const clip = (name) => gltf.animations.find((animation) => animation.name === name);
+      const walk = mixer.clipAction(clip(WALK_CLIP));
+      const idle = mixer.clipAction(clip(IDLE_CLIP));
+      walk.play();
+      idle.play();
+      walk.time = (visitor.id * 0.37) % walk.getClip().duration;
+      idle.time = (visitor.id * 0.53) % idle.getClip().duration;
+      const walking = visitor.mode === "walking" ? 1 : 0;
+      walk.setEffectiveWeight(walking);
+      idle.setEffectiveWeight(1 - walking);
+      scene.add(root);
+      return { root, mixer, walk, idle, blend: walking, bakes };
     });
-    for (const mesh of Object.values(meshes)) if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    blobs.count = figures.length;
+    bakeTimer = 0;
+  }
+  if (visitors.length > 0) {
+    load().catch((error) => console.warn("Gallery: could not load the visitors.", error));
   }
 
-  /** Place one part relative to the body: at `offset`, turned by `pitch` about its own x axis. */
-  function place(name, index, offset, pitch = 0, scale = 1) {
-    joint.position.copy(offset);
-    joint.rotation.set(pitch, 0, 0);
-    joint.scale.setScalar(scale);
-    joint.updateMatrix();
-    dummy.matrix.multiplyMatrices(body.matrix, joint.matrix);
-    meshes[name].setMatrixAt(index, dummy.matrix);
+  function place(visitor, figure, dt) {
+    figure.root.position.set(visitor.x, 0, visitor.z);
+    figure.root.rotation.y = visitor.yaw;
+    const target = visitor.mode === "walking" && visitor.speed > 0.1 ? 1 : 0;
+    figure.blend += Math.max(-dt * BLEND_RATE, Math.min(dt * BLEND_RATE, target - figure.blend));
+    figure.walk.setEffectiveWeight(figure.blend);
+    figure.idle.setEffectiveWeight(1 - figure.blend);
+    figure.walk.timeScale = Math.max(0.6, Math.min(1.3, (visitor.speed || WALK_SPEED) / CLIP_WALK_SPEED));
+    figure.mixer.update(dt);
   }
 
-  const offset = new Vector3();
-  function pose(visitor, i) {
-    const { look } = visitor;
-    const s = look.height / BASE_HEIGHT;
-    const sitting = visitor.mode === "sitting";
-    const walking = visitor.mode === "walking";
-    const swing = walking ? Math.sin(visitor.phase) : 0;
-    const hip = sitting ? SEAT_HEIGHT : HIP * s + (walking ? Math.abs(Math.cos(visitor.phase)) * BOB : 0);
-    body.position.set(visitor.x, 0, visitor.z);
-    body.rotation.set(0, visitor.yaw, 0);
-    body.scale.set(look.build, 1, look.build);
-    body.updateMatrix();
-
-    for (let side = 0; side < 2; side += 1) {
-      const sign = side === 0 ? -1 : 1;
-      const thighPitch = sitting ? -Math.PI / 2 : sign * swing * WALK_SWING;
-      place("thigh", i * 2 + side, offset.set(sign * HIP_WIDTH, hip, 0), thighPitch, s);
-      // The knee: end of the thigh.
-      const kneeY = hip - Math.cos(thighPitch) * THIGH * s;
-      const kneeZ = -Math.sin(thighPitch) * THIGH * s;
-      const shinPitch = sitting ? 0 : Math.min(0, thighPitch) * 0.6;
-      place("shin", i * 2 + side, offset.set(sign * HIP_WIDTH, kneeY, kneeZ), shinPitch, s);
-      const shoulderY = hip + TORSO * s - 0.05 * s;
-      const armPitch = sitting ? -0.35 : -sign * swing * ARM_SWING;
-      place("upperArm", i * 2 + side, offset.set(sign * SHOULDER_WIDTH * s, shoulderY, 0), armPitch, s);
-      const elbowY = shoulderY - Math.cos(armPitch) * UPPER_ARM * s;
-      const elbowZ = -Math.sin(armPitch) * UPPER_ARM * s;
-      place("forearm", i * 2 + side, offset.set(sign * SHOULDER_WIDTH * s, elbowY, elbowZ), armPitch - (sitting ? 0.9 : 0.15), s);
-    }
-    place("torso", i, offset.set(0, hip - 0.02, 0), 0, s);
-    const skirtScale = look.outfit === "trousers" ? 0 : s;
-    place("skirt", i, offset.set(0, hip + 0.06 * s, 0), sitting ? -0.5 : 0, skirtScale);
-    const headY = hip + TORSO * s + HEAD_RADIUS * s * 1.15;
-    place("head", i, offset.set(0, headY, 0), 0, s);
-    for (const style of HAIR_STYLES) place(style, i, offset.set(0, headY, 0), 0, style === look.hairStyle ? s : 0);
-  }
-
-  function writePoses() {
-    visitors.forEach(pose);
-    for (const mesh of Object.values(meshes)) mesh.instanceMatrix.needsUpdate = true;
-  }
-
-  paint();
-  writePoses();
-
-  /**
-   * Move everyone on by `dt`. Visitors give way to the player and leave the painting they look at.
-   * @param {number} dt Seconds.
-   * @param {{x:number, z:number, yaw:number}} player Camera position and yaw (controls.getYaw()).
-   * @param {number} playerRoom Room the player is in, or -1.
-   */
   function update(dt, player, playerRoom) {
+    if (figures.length === 0) return;
     const focusSlot = playerRoom >= 0 ? playerFocus(player, spots.get(playerRoom) ?? []) : -1;
     visitors = visitors.map((visitor, k) => stepVisitor(visitor, dt, {
-      walls, player, focusRoom: playerRoom, focusSlot, spots, seats,
-      others: visitors.filter((other, j) => j !== k && other.roomIndex === visitor.roomIndex),
+      walls, player, focusRoom: playerRoom, focusSlot, spots, benches,
+      others: visitors.filter((_, j) => j !== k),
     }));
-    writePoses();
+    bakeTimer -= dt;
+    const rebake = bakeTimer <= 0;
+    if (rebake) bakeTimer = BAKE_EVERY;
+    visitors.forEach((visitor, k) => {
+      const figure = figures[k];
+      place(visitor, figure, dt);
+      if (rebake) {
+        for (const bake of figure.bakes) setConstantBake(bake, { x: visitor.x, y: 1.2, z: visitor.z }, BAKE_NORMAL);
+      }
+      dummy.position.set(visitor.x, BLOB_Y, visitor.z);
+      dummy.updateMatrix();
+      blobs.setMatrixAt(k, dummy.matrix);
+    });
+    blobs.instanceMatrix.needsUpdate = true;
   }
 
-  /** A small square per standing or walking visitor, so the player can't walk through them. */
+  /** Each visitor is a small square the player can't walk through (like the bench walls). */
   function getObstacles() {
-    return visitors.filter((v) => v.mode !== "sitting").flatMap(({ x, z }) => {
+    if (figures.length === 0) return [];
+    return visitors.flatMap(({ x, z }) => {
       const a = { x: x - BLOCK_HALF, z: z - BLOCK_HALF };
       const b = { x: x + BLOCK_HALF, z: z - BLOCK_HALF };
       const c = { x: x + BLOCK_HALF, z: z + BLOCK_HALF };
@@ -206,25 +176,26 @@ export function createVisitors(scene, { rooms = FIRST_LOOK_ROOMS } = {}) {
     });
   }
 
-  /** Fade with the ceilings in the map view (like the furniture); 0 hides them. */
+  /** Fade with the ceilings in the map view. */
   function setOpacity(opacity) {
-    const transparent = opacity < 1;
-    group.visible = opacity > 0;
-    for (const material of materials) {
-      material.opacity = opacity;
-      if (material.transparent === transparent) continue;
-      material.transparent = transparent;
-      material.needsUpdate = true;
-    }
+    material.transparent = opacity < 1;
+    material.opacity = opacity;
+    blobMaterial.opacity = BLOB_OPACITY * opacity;
   }
 
   function dispose() {
-    scene.remove(group);
-    for (const mesh of Object.values(meshes)) {
-      mesh.geometry.dispose();
-      mesh.material.dispose();
-      mesh.dispose();
+    disposed = true;
+    for (const figure of figures) {
+      figure.mixer.stopAllAction();
+      scene.remove(figure.root);
+      figure.root.traverse((node) => node.isMesh && node.geometry.dispose());
     }
+    figures = [];
+    scene.remove(blobs);
+    blobGeometry.dispose();
+    blobMaterial.map.dispose();
+    blobMaterial.dispose();
+    material.dispose();
   }
 
   return { update, getObstacles, setOpacity, dispose };

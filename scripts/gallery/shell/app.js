@@ -100,9 +100,8 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   const view = createScene(root.querySelector("#gallery-canvas"), ROOMS, spawnPoint(), perf);
   const rooms = createRooms(view.scene, ERAS);
   const furniture = createFurniture(view.scene);
-  // SPEC-16: the first room only until the owner approves the look; ?visitors=all shows every room.
-  const visitors = createVisitors(view.scene, new URLSearchParams(search).get("visitors") === "all"
-    ? { rooms: ROOMS.map((room) => room.index) } : {});
+  // SPEC-16 v2: a small crowd of model figures in every room; ?visitors=0 leaves the gallery empty.
+  const visitors = createVisitors(view.scene, { enabled: new URLSearchParams(search).get("visitors") !== "0" });
   const seating = createSeating(root, view.camera);
   const setCeilingOpacity = (opacity) => {
     rooms.setCeilingOpacity(opacity);
