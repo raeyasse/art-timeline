@@ -135,6 +135,17 @@ The 2D timeline existed before this project; it was built while learning REST AP
 | D31 | Coordinator linked to the owner's PC folder; pushes are blocked from that sandbox, and an attempt to save via the owner's Chrome was blocked by auto mode | Owner's Claude Code tab pushes and merges; coordinator prepares branches in the folder |
 | D32 | Debug switches (PR #48): `area=0` gave 60 fps, others no gain | Bake the laylight (SPEC-14, ADR-015) |
 
+## Phase 11 — Round 8 ideas (owner presents, coordinator checks, then executes)
+
+| # | Owner idea | Outcome |
+|---|---|---|
+| D33 | Screenshot camera with a film roll of 5–10 | Coordinator explained browser storage (IndexedDB, no login, per browser), the WebGL capture timing and branding (no Kodak logo); owner chose a waist-level medium-format camera (from reference photos), square photos, 10 exposures, "Roll full", delete in the contact sheet |
+| D34 | NPC visitors | Coordinator sketched three styles and a Sims-DS comparison; owner chose low-poly, muted to the gallery palette, livelier (2–3 per room); built in code, no Blender |
+| D35 | Bring back v1's orb | Owner dropped the blob (it broke clicks) and chose a 5-slot personal collection |
+| D36 | Reading card: Gestalt check | Coordinator found uneven proximity, the date off the title line, the description styled like metadata and a heavy Back; owner approved the regrouped mock |
+| D37 | Country dial (Ethiopia, Nigeria, Mexico, Egypt, Kazakhstan, Canada, Lithuania) | Coordinator ran live counts on AIC, then tested the Met (image CORS blocked, search retired); dial dropped (ADR-016) |
+| D38 | Randomizer → "go down the list of masterpieces" | Highlight counts per era showed the Renaissance rooms can't fill a wall with highlights; owner chose rehang on demand down the whole ranked list |
+
 ## AI mistakes, failures & corrections (running list for README §4)
 | # | Phase | What the AI did wrong / misleading | How it was caught | Outcome |
 |---|---|---|---|---|
