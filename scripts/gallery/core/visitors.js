@@ -1,4 +1,4 @@
-// Visitors (SPEC-16 v2, owner feedback): a small crowd of model figures (Quaternius, CC0) who walk
+// Visitors (SPEC-16 v2, owner feedback): a small crowd of model figures (Quaternius, CC0) who stroll
 // between paintings and stop to look. This module is the pure part: who they are, where they may
 // stand, how they route round benches and how they move each frame. shell/visitors.js draws them.
 
@@ -14,8 +14,8 @@ const SPOT_CLEARANCE = 0.8;
 export const VISITOR_RADIUS = 0.28;
 /** Routes keep this far from a bench's edge. */
 export const BENCH_MARGIN = 0.55;
-/** Walking speed (m/s): calm. */
-export const WALK_SPEED = 0.95;
+/** Walking speed (m/s): a slow, relaxed museum walk (owner). */
+export const WALK_SPEED = 0.75;
 /** Visitors keep at least this far from the player. */
 export const PLAYER_SPACE = 1.2;
 const ARRIVE_DISTANCE = 0.15;
