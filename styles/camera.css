@@ -1,0 +1,234 @@
+/* Camera mode (SPEC-17): the waist-level viewfinder, its button and the contact sheet.
+   Every selector is scoped under #gallery-root. */
+
+/* The camera button sits left of the sound button, same size and style. */
+#gallery-root .gallery-camera-button {
+  position: absolute;
+  bottom: 28px;
+  right: 88px;
+  box-sizing: content-box;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(242, 236, 224, 0.35);
+  border-radius: 50%;
+  background: rgba(16, 16, 16, 0.72);
+  color: #f2ece0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#gallery-root .gallery-camera-button:hover {
+  background: rgba(242, 236, 224, 0.16);
+}
+
+#gallery-root .gallery-camera-button:focus-visible {
+  outline: 2px solid #f2ece0;
+  outline-offset: 3px;
+}
+
+#gallery-root .gallery-camera-button svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3;
+}
+
+/* While the camera is up the HUD and crosshair step aside. */
+#gallery-root.is-camera #gallery-hud,
+#gallery-root.is-camera #gallery-crosshair {
+  visibility: hidden;
+}
+
+#gallery-root .gallery-camera {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+#gallery-root .gallery-camera[hidden] {
+  display: none;
+}
+
+#gallery-root .gallery-camera-body {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
+#gallery-root .gallery-camera-flash {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+}
+
+#gallery-root .gallery-camera-flash.is-firing {
+  animation: gallery-camera-flash 260ms ease-out;
+}
+
+@keyframes gallery-camera-flash {
+  from { opacity: 0.85; }
+  to { opacity: 0; }
+}
+
+/* Exposure counter, a small readout in the corner of the ground glass. */
+#gallery-root .gallery-camera-counter {
+  position: absolute;
+  transform: translateX(-100%);
+  padding: 3px 10px;
+  border: 1px solid rgba(242, 236, 224, 0.28);
+  border-radius: 3px;
+  background: rgba(13, 12, 11, 0.62);
+  color: #e9e3d6;
+  font: 500 0.82rem/1.3 'Jost', sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+#gallery-root .gallery-camera-counter.is-full {
+  color: #e0a48f;
+  border-color: rgba(224, 164, 143, 0.5);
+}
+
+#gallery-root .gallery-camera-counter.is-nudged {
+  animation: gallery-camera-nudge 320ms ease-in-out;
+}
+
+@keyframes gallery-camera-nudge {
+  25% { transform: translateX(calc(-100% - 5px)); }
+  75% { transform: translateX(calc(-100% + 5px)); }
+}
+
+#gallery-root .gallery-camera-note:empty {
+  display: none;
+}
+
+#gallery-root .gallery-camera-note {
+  position: absolute;
+  left: 50%;
+  max-width: 34ch;
+  margin: 0;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: 3px;
+  background: rgba(13, 12, 11, 0.62);
+  color: rgba(242, 236, 224, 0.85);
+  font-size: 0.78rem;
+  text-align: center;
+}
+
+/* Contact sheet: a dark mat with the roll's frames. */
+#gallery-root .gallery-contact-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 22px;
+  padding: 40px;
+  background: rgba(12, 11, 10, 0.94);
+  overflow-y: auto;
+}
+
+#gallery-root .gallery-contact-sheet[hidden] {
+  display: none;
+}
+
+#gallery-root .gallery-contact-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  width: min(1040px, 100%);
+}
+
+#gallery-root .gallery-contact-title {
+  margin: 0;
+  font: italic 400 1.9rem/1.1 'Cormorant Garamond', serif;
+}
+
+#gallery-root .gallery-contact-back,
+#gallery-root .gallery-contact-action {
+  padding: 4px 12px;
+  border: 1px solid rgba(242, 236, 224, 0.3);
+  border-radius: 3px;
+  background: transparent;
+  color: #f2ece0;
+  font: 400 0.82rem/1.4 'Jost', sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+#gallery-root .gallery-contact-back:hover,
+#gallery-root .gallery-contact-action:hover {
+  background: rgba(242, 236, 224, 0.12);
+}
+
+#gallery-root .gallery-contact-action.is-danger {
+  border-color: rgba(224, 140, 120, 0.6);
+  color: #f0b3a3;
+}
+
+#gallery-root .gallery-contact-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 18px;
+  width: min(1040px, 100%);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#gallery-root .gallery-contact-item {
+  position: relative;
+  display: grid;
+  gap: 8px;
+}
+
+#gallery-root .gallery-contact-photo {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 6px solid #f2ece0;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+#gallery-root .gallery-contact-number {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  color: #f2ece0;
+  font-size: 0.72rem;
+  text-shadow: 0 0 3px #000;
+}
+
+#gallery-root .gallery-contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+#gallery-root .gallery-contact-question {
+  font-size: 0.82rem;
+}
+
+#gallery-root .gallery-contact-empty {
+  margin: 0;
+  color: rgba(242, 236, 224, 0.7);
+}
+
+@media (max-width: 900px) {
+  #gallery-root .gallery-contact-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
