@@ -26,6 +26,7 @@ import { createZoom } from "./zoom.js";
 import { createMapView } from "./map-view.js";
 import { createFurniture } from "./furniture.js";
 import { createSeating } from "./seating.js";
+import { createVisitors } from "./visitors.js";
 
 const MS_PER_SECOND = 1000;
 const NO_ROOM = -1;
@@ -98,10 +99,14 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   const view = createScene(root.querySelector("#gallery-canvas"), ROOMS, spawnPoint(), perf);
   const rooms = createRooms(view.scene, ERAS);
   const furniture = createFurniture(view.scene);
+  // SPEC-16: the first room only until the owner approves the look; ?visitors=all shows every room.
+  const visitors = createVisitors(view.scene, new URLSearchParams(search).get("visitors") === "all"
+    ? { rooms: ROOMS.map((room) => room.index) } : {});
   const seating = createSeating(root, view.camera);
   const setCeilingOpacity = (opacity) => {
     rooms.setCeilingOpacity(opacity);
     furniture.setOpacity(opacity);
+    visitors.setOpacity(opacity);
   };
 
   const hud = createHud(root.querySelector("#gallery-hud"), root.querySelector("#gallery-crosshair"), {
@@ -115,6 +120,7 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   const cornerMap = createCornerMap(root.querySelector("#gallery-hud"), ROOMS, DOORWAYS, view.camera);
   const controls = createControls(view.camera, view.renderer.domElement, [...collisionWalls(), ...benchWalls()], {
     onLockChange: hud.setLocked,
+    getObstacles: visitors.getObstacles,
     onMove: () => {
       if (running && !zoom.isActive() && !mapView.isActive()) seating.stand();
     },
@@ -291,6 +297,8 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
     if (!zoom.isActive() && !mapView.isActive()) {
       seating.update(dt);
       if (!seating.isActive()) controls.update(dt);
+      const { x, z } = view.camera.position;
+      visitors.update(dt, { x, z, yaw: controls.getYaw() }, currentRoom);
     }
     zoom.update(dt);
     mapView.update(dt);
