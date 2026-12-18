@@ -3,6 +3,8 @@
 // fetch is injected so tests can mock it.
 
 import { plainText, selectArtworks } from "./artwork-selection.js";
+import { eraPageUrl } from "./eras.js";
+import { nationalityLine } from "./rehang.js";
 
 const IIIF_BASE = "https://www.artic.edu/iiif/2";
 const API_BASE = "https://api.artic.edu/api/v1";
@@ -55,6 +57,7 @@ export function normalizeArtwork(raw) {
     id: raw.id,
     title: textOr(raw.title, UNKNOWN_TITLE),
     artist: textOr(raw.artist_title, UNKNOWN_ARTIST),
+    nationality: nationalityLine(raw.artist_display),
     date: textOr(raw.date_start, UNKNOWN_DATE),
     imageId: raw.image_id,
     artworkType: typeof raw.artwork_type_title === "string" ? raw.artwork_type_title : "",
@@ -84,6 +87,22 @@ function cachedRequest(cache, key, load) {
 }
 
 /**
+ * One page of an era's ranked list (SPEC-15 rehang), cached per era and page.
+ * @param {{id:string,url:string}} era An entry of ERAS.
+ * @param {{page?:number, fetchFn?:typeof fetch, cache?:Map<string, Promise<object>>, max?:number}} [options]
+ * @returns {Promise<{artworks:Artwork[], totalPages:number}>}
+ */
+export function fetchEraPage(era, { page = 1, fetchFn = fetch, cache = new Map(), max = DEFAULT_MAX_ARTWORKS } = {}) {
+  const key = page > 1 ? `${era.id}:${page}` : era.id;
+  return cachedRequest(cache, key, async () => {
+    const body = await fetchJson(eraPageUrl(era, page), fetchFn);
+    const records = Array.isArray(body?.data) ? body.data : [];
+    const totalPages = Number.isInteger(body?.pagination?.total_pages) ? body.pagination.total_pages : 1;
+    return { artworks: selectArtworks(records.map(normalizeArtwork), max), totalPages };
+  });
+}
+
+/**
  * Fetch an era's artworks with its search URL (one request per era id per session).
  * @param {{id:string,url:string}} era An entry of ERAS.
  * @param {object} [options]
@@ -95,12 +114,8 @@ function cachedRequest(cache, key, load) {
  * @returns {Promise<Artwork[]>} The room's selection (see selectArtworks), at most `max`.
  * @throws {Error} "AIC request failed: <status>" on a non-2xx response.
  */
-export function fetchEraArtworks(era, { fetchFn = fetch, cache = new Map(), max = DEFAULT_MAX_ARTWORKS } = {}) {
-  return cachedRequest(cache, era.id, async () => {
-    const body = await fetchJson(era.url, fetchFn);
-    const records = Array.isArray(body?.data) ? body.data : [];
-    return selectArtworks(records.map(normalizeArtwork), max);
-  });
+export async function fetchEraArtworks(era, options = {}) {
+  return (await fetchEraPage(era, options)).artworks;
 }
 
 /**

@@ -1,14 +1,19 @@
 // The reading card (SPEC-10, ADR-013): a wall label lifted off the wall into free space beside
 // the painting. It carries its real text all the way, blurred while small. Real HTML; all text is
-// set with textContent only (NFR-5, NFR-9).
+// set with textContent only (NFR-5, NFR-9). SPEC-15: grouped like a museum label — who and what,
+// the story, then a footer with the credit and a quiet Back.
+
+import { titleDate } from "../core/rehang.js";
 
 const TITLE_ID = "label-card-title";
 const LOADING_DETAIL = Object.freeze({ medium: "Loading medium…", origin: "Loading place…" });
 const UNAVAILABLE_DETAIL = Object.freeze({ medium: "Details unavailable", origin: "" });
 const MEDIUM_LABEL = "Medium: ";
 const ORIGIN_LABEL = "Place of origin: ";
+const NATIONALITY_LABEL = "Nationality and dates: ";
 const CREDIT_TEXT = "Art Institute of Chicago";
-const BACK_TEXT = "Back";
+const BACK_TEXT = "← Back";
+const ESC_TEXT = "Esc";
 const BACK_HINT = "Back to the gallery (Esc)";
 const SETTLED_CLASS = "is-settled";
 const ENTERING_CLASS = "is-entering";
@@ -52,7 +57,7 @@ function setValue(value, text, crossfade) {
  * resting rect, show() on every frame of a glide and settle() at the end of the opening one.
  * @param {HTMLElement} container The #gallery-root element.
  * @param {{onBack:() => void}} callbacks `onBack` runs when the Back button is activated.
- * @returns {{open:(artwork:{title:string,artist:string,date:string,description:string}, detail:Promise<{medium:string,origin:string}>) => void,
+ * @returns {{open:(artwork:{title:string,artist:string,nationality?:string,date:string,description:string}, detail:Promise<{medium:string,origin:string}>) => void,
  *   place:(area:import("../core/wall-labels.js").ScreenRect, mode:"beside"|"below") => void,
  *   getRest:() => import("../core/wall-labels.js").ScreenRect,
  *   show:(frame:{rect:import("../core/wall-labels.js").ScreenRect, opacity:number}, text:{stretch:number, blur:number}) => void,
@@ -68,17 +73,26 @@ export function createInfoPanel(container, { onBack }) {
   const origin = createDetail("label-card-origin", ORIGIN_LABEL);
   const title = createElement("h2", "label-card-title");
   title.id = TITLE_ID;
-  const date = createElement("p", "label-card-date");
+  const titleText = createElement("span", "label-card-title-text");
+  const date = createElement("span", "label-card-date");
+  title.append(titleText, date);
   const medium = createDetail("label-card-medium", MEDIUM_LABEL);
   const description = createElement("p", "label-card-description");
   const credit = createElement("p", "label-card-credit", CREDIT_TEXT);
   const back = createElement("button", "label-card-back", BACK_TEXT);
   back.type = "button";
   back.setAttribute("aria-label", BACK_HINT);
+  const escKey = createElement("kbd", "label-card-key", ESC_TEXT);
+  escKey.setAttribute("aria-hidden", "true");
+  back.append(escKey);
+  const who = createElement("div", "label-card-group");
+  who.append(artist, origin.line, title, medium.line);
   const text = createElement("div", "label-card-text");
-  text.append(artist, origin.line, title, date, medium.line, description, credit);
+  text.append(who, description);
+  const footer = createElement("div", "label-card-footer");
+  footer.append(credit, back);
   const content = createElement("div", "label-card-content");
-  content.append(text, back);
+  content.append(text, footer);
 
   card.append(content);
   container.append(card);
@@ -90,6 +104,8 @@ export function createInfoPanel(container, { onBack }) {
   let area = null;
   let isBelow = false;
   let rest = { left: 0, top: 0, width: 0, height: 0 };
+  /** The artist's nationality and dates from the search, if AIC had them (preferred over place). */
+  let nationality = "";
 
   /** The text's height decides the card's, so measure it again whenever the text changes. */
   function measure() {
@@ -102,8 +118,9 @@ export function createInfoPanel(container, { onBack }) {
 
   function showDetail(detail) {
     setValue(medium.value, detail.medium, isPainted);
-    setValue(origin.value, detail.origin, isPainted);
-    origin.line.hidden = detail.origin === "";
+    const originText = nationality || detail.origin;
+    setValue(origin.value, originText, isPainted);
+    origin.line.hidden = originText === "";
     measure();
   }
 
@@ -114,9 +131,11 @@ export function createInfoPanel(container, { onBack }) {
   function open(artwork, detail) {
     request += 1;
     const current = request;
-    title.textContent = artwork.title;
+    titleText.textContent = artwork.title;
+    date.textContent = titleDate(artwork.date);
     artist.textContent = artwork.artist;
-    date.textContent = artwork.date;
+    nationality = artwork.nationality ?? "";
+    origin.line.firstElementChild.textContent = nationality ? NATIONALITY_LABEL : ORIGIN_LABEL;
     description.textContent = artwork.description;
     description.hidden = artwork.description === "";
     card.classList.remove(SETTLED_CLASS);

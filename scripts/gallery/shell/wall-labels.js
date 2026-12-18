@@ -131,7 +131,7 @@ function loadFonts({ title, artist, date, medium = "", origin = "" }) {
  * @returns {{add:(painting:{slot:object, placement:object}) => void,
  *   getRect:(painting:object) => import("../core/wall-labels.js").LabelRect|null,
  *   lift:(painting:object) => void, setText:(painting:object, text:object) => void, land:() => void,
- *   dispose:() => void}}
+ *   hide:(painting:object) => void, forget:(painting:object) => void, dispose:() => void}}
  *   `add` hangs a label once a painting's size is final; `getRect` is null before that. `lift`
  *   takes a label off the wall and returns the previous one to nonsense text; `setText` draws the
  *   lifted label's {title, artist, date, medium?, origin?}; `land` puts it back.
@@ -197,14 +197,33 @@ export function createWallLabels(scene, capacity) {
     });
   }
 
+  /** Place (or move, after a rehang: SPEC-15) the label of a painting at its final size. */
   function add(painting) {
-    if (labels.has(painting) || labels.size >= capacity) return;
-    const rect = labelRect(painting.slot, painting.placement);
-    const label = { index: cards.count, shadowIndex: shadows.add(), rect };
-    setInstanceBake(cardBake, label.index, rect.center, facing(rect));
-    cards.count += 1;
-    labels.set(painting, label);
+    let label = labels.get(painting);
+    if (!label) {
+      if (labels.size >= capacity) return;
+      label = { index: cards.count, shadowIndex: shadows.add(), rect: null };
+      cards.count += 1;
+      labels.set(painting, label);
+    }
+    label.rect = labelRect(painting.slot, painting.placement);
+    setInstanceBake(cardBake, label.index, label.rect.center, facing(label.rect));
     writeLabel(label, !(isLifted && painting === active));
+    updateOverlay();
+  }
+
+  /** Hide the label of a painting a rehang left out; a rehung painting's old text is dropped too. */
+  function hide(painting) {
+    const label = labels.get(painting);
+    if (label) writeLabel(label, false);
+    forget(painting);
+  }
+
+  /** The painting shows a different artwork now, so its real text no longer belongs on the wall. */
+  function forget(painting) {
+    if (painting !== active || isLifted) return;
+    active = null;
+    textVersion += 1;
     updateOverlay();
   }
 
@@ -264,5 +283,5 @@ export function createWallLabels(scene, capacity) {
     labels.clear();
   }
 
-  return { add, getRect, lift, setText, land, dispose };
+  return { add, hide, forget, getRect, lift, setText, land, dispose };
 }

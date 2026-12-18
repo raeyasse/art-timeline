@@ -7,7 +7,8 @@
 // SPEC-10: each painting gets its wall label at the same moment; zoom lifts it into a card.
 // SPEC-09a: benches and rugs; the benches collide, and all of it fades with the ceilings.
 
-import { fetchEraArtworks } from "../core/aic-api.js";
+import { fetchEraPage } from "../core/aic-api.js";
+import { REHANG_STORAGE_KEY, nextPage, pageFromStore, storeWithPage } from "../core/rehang.js";
 import { parsePerfFlags } from "../core/perf-flags.js";
 import { ERAS } from "../core/eras.js";
 import { collisionWalls, DOORWAYS, neighbours, roomIndexAt, ROOMS, slotCapacity, spawnPoint } from "../core/floor-plan.js";
@@ -32,6 +33,23 @@ const MAX_CONCURRENT_FETCHES = 2;
 const ROOM_FETCHING = "fetching";
 const ROOM_LOADED = "loaded";
 const ROOM_FAILED = "failed";
+
+/** The remembered rehang pages (SPEC-15), or null if storage is unavailable. */
+function readRehangStore() {
+  try {
+    return localStorage.getItem(REHANG_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeRehangStore(value) {
+  try {
+    localStorage.setItem(REHANG_STORAGE_KEY, value);
+  } catch {
+    // Storage unavailable: the page lasts for this visit only.
+  }
+}
 
 /** Session cache for fetchEraArtworks: era id → promise of artworks. One per page load. */
 const eraCache = new Map();
@@ -88,7 +106,12 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
 
   const hud = createHud(root.querySelector("#gallery-hud"), root.querySelector("#gallery-crosshair"), {
     onExit: handleExit,
+    onRehang: () => rehang(),
   });
+  /** Page of each room's ranked list (SPEC-15) and how many pages AIC reports for it. */
+  const pages = new Map(ERAS.map((era, index) => [index, pageFromStore(readRehangStore(), era.id)]));
+  const totalPages = new Map();
+  const getPage = (index) => pages.get(index) ?? 1;
   const cornerMap = createCornerMap(root.querySelector("#gallery-hud"), ROOMS, DOORWAYS, view.camera);
   const controls = createControls(view.camera, view.renderer.domElement, [...collisionWalls(), ...benchWalls()], {
     onLockChange: hud.setLocked,
@@ -107,9 +130,15 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   const paintings = createPaintings(view.scene, ERAS, {
     eraCache,
     pickBlockers: [...rooms.wallMeshes, ...furniture.benchPickables],
+    getPage,
     onSized: (painting) => {
       view.pictureLights.add(painting);
       wallLabels.add(painting);
+      wallLabels.forget(painting);
+    },
+    onHidden: (painting) => {
+      view.pictureLights.hide(painting);
+      wallLabels.hide(painting);
     },
     onLoadingChange: (loadingRooms) => {
       paintingRoomsLoading = loadingRooms;
@@ -173,8 +202,9 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   function fetchRoom(index) {
     roomStatus.set(index, ROOM_FETCHING);
     fetchingRooms += 1;
-    fetchEraArtworks(ERAS[index], { cache: eraCache, max: slotCapacity(index) }).then(
-      () => {
+    fetchEraPage(ERAS[index], { cache: eraCache, max: slotCapacity(index), page: getPage(index) }).then(
+      (result) => {
+        totalPages.set(index, result.totalPages);
         roomStatus.set(index, ROOM_LOADED);
         paintings.loadRoom(index);
         finishFetch();
@@ -211,6 +241,35 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   function queueRoomsFrom(index) {
     pendingRooms = loadOrder(index, ROOMS.length, neighbours).filter((i) => !roomStatus.has(i));
     fetchNextRooms();
+  }
+
+  let rehanging = false;
+  /**
+   * SPEC-15: hang the next page of the current room's ranked list (one live search). A failure
+   * keeps the current hang and shows the room's error chip, whose Retry tries again.
+   */
+  async function rehang() {
+    const index = currentRoom;
+    if (index === NO_ROOM || rehanging || roomStatus.get(index) !== ROOM_LOADED) return;
+    rehanging = true;
+    const page = nextPage(getPage(index), totalPages.get(index) ?? 1);
+    try {
+      const result = await fetchEraPage(ERAS[index], { cache: eraCache, max: slotCapacity(index), page });
+      totalPages.set(index, result.totalPages);
+      const target = result.artworks.length > 0 ? page : 1;
+      pages.set(index, target);
+      writeRehangStore(storeWithPage(readRehangStore(), ERAS[index].id, target));
+      hud.clearRoomError(index);
+      if (result.artworks.length > 0) await paintings.rehangRoom(index, result.artworks);
+    } catch (error) {
+      console.warn(`Gallery: could not rehang ${ERAS[index].label}.`, error);
+      hud.showRoomError(index, ERAS[index].label, () => {
+        hud.clearRoomError(index);
+        rehang();
+      });
+    } finally {
+      rehanging = false;
+    }
   }
 
   let currentRoom = NO_ROOM;
