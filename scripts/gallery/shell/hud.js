@@ -23,7 +23,7 @@ const TOGGLE_KEY = "h";
 const REHANG_KEY = "r";
 const VISIBLE_CLASS = "is-visible";
 /** Hints and the controls list are hidden in these views (see styles/gallery.css), so H does nothing there. */
-const HIDING_CLASSES = ["is-zoomed", "is-map-view"];
+const HIDING_CLASSES = ["is-zoomed", "is-map-view", "is-camera"];
 const MOVEMENT_CODES = new Set([
   "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
 ]);
@@ -35,6 +35,7 @@ const CONTROLS = [
   { key: "H", word: "hide" },
   { key: "N", word: "sound" },
   { key: "R", word: "rehang" },
+  { key: "C", word: "camera" },
   { key: "CLICK", word: "inspect" },
 ];
 

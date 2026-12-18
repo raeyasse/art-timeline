@@ -27,6 +27,7 @@ import { createMapView } from "./map-view.js";
 import { createFurniture } from "./furniture.js";
 import { createSeating } from "./seating.js";
 import { createVisitors } from "./visitors.js";
+import { createCamera } from "./camera.js";
 
 const MS_PER_SECOND = 1000;
 const NO_ROOM = -1;
@@ -156,7 +157,7 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   canvas.addEventListener("webglcontextrestored", () => paintings.onContextRestored());
   const zoom = createZoom({
     root, camera: view.camera, canvas, paintings, wallLabels, detailCache, requestLock: controls.requestLock,
-    isPickingBlocked: () => mapView.isActive() || seating.isMoving(),
+    isPickingBlocked: () => mapView.isActive() || seating.isMoving() || photoCamera.isActive(),
     seating,
   });
   const mapView = createMapView({
@@ -168,7 +169,7 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
     wallMeshes: rooms.wallMeshes,
     setCeilingOpacity,
     getCurrentRoom: () => currentRoom,
-    canOpen: () => running && !zoom.isActive() && !seating.isMoving(),
+    canOpen: () => running && !zoom.isActive() && !seating.isMoving() && !photoCamera.isActive(),
     onSelectRoom: (index) => {
       seating.clear();
       requestRoomFirst(index);
@@ -178,6 +179,17 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
       hud.leaveMap();
       tryLock();
     },
+  });
+  // SPEC-17: camera mode (C). While it is up there is no painting zoom and no map; walking goes on.
+  const photoCamera = createCamera({
+    root,
+    hudContainer: root.querySelector("#gallery-hud"),
+    renderer: view.renderer,
+    scene: view.scene,
+    camera: view.camera,
+    canRaise: () => running && !zoom.isActive() && !mapView.isActive() && !seating.isMoving(),
+    getEraLabel: () => ERAS[Math.max(currentRoom, 0)].label,
+    requestLock: controls.requestLock,
   });
 
   /**
@@ -302,6 +314,7 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
     }
     zoom.update(dt);
     mapView.update(dt);
+    photoCamera.update(dt);
     if (!mapView.isActive()) trackRoom();
     paintings.flushUploads();
     cornerMap.setHidden(zoom.isActive() || mapView.isActive());
@@ -311,6 +324,7 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   }
 
   function pause() {
+    photoCamera.lower();
     if (document.pointerLockElement === view.renderer.domElement) document.exitPointerLock();
     running = false;
     controls.pause();
