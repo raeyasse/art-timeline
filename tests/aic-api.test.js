@@ -6,6 +6,7 @@ import {
   detailUrl,
   normalizeArtwork,
   fetchEraArtworks,
+  fetchEraPage,
   fetchArtworkDetail,
 } from "../scripts/gallery/core/aic-api.js";
 
@@ -85,6 +86,7 @@ test("normalizeArtwork maps a full record", () => {
     id: 1001,
     title: "Work 1",
     artist: "Artist 1",
+    nationality: "",
     date: "1650",
     imageId: "img-1",
     artworkType: "Painting",
@@ -290,4 +292,32 @@ test("fetchArtworkDetail rejects invalid ids without fetching", async () => {
   const fetchFn = mockFetch([jsonResponse({ data: RAW_DETAIL })]);
   await assert.rejects(fetchArtworkDetail("1/../x", { fetchFn, cache: new Map() }), TypeError);
   assert.equal(fetchFn.calls.length, 0);
+});
+
+// SPEC-15: nationality and pages for the rehang control
+
+test("normalizeArtwork takes the nationality line from artist_display", () => {
+  const result = normalizeArtwork(rawArtwork(1, { artist_display: "Artist 1\nDutch, 1606–1669" }));
+  assert.equal(result.nationality, "Dutch, 1606–1669");
+});
+
+test("fetchEraPage asks for the page and reports the total pages", async () => {
+  const urls = [];
+  const fetchFn = async (url) => {
+    urls.push(url);
+    return jsonResponse({ data: [rawArtwork(1)], pagination: { total_pages: 7 } });
+  };
+  const cache = new Map();
+  const first = await fetchEraPage(ERA, { fetchFn, cache });
+  const third = await fetchEraPage(ERA, { fetchFn, cache, page: 3 });
+  assert.equal(first.totalPages, 7);
+  assert.equal(third.artworks.length, 1);
+  assert.deepEqual(urls, [ERA.url, `${ERA.url}&page=3`]);
+  await fetchEraPage(ERA, { fetchFn, cache, page: 3 });
+  assert.equal(urls.length, 2, "pages are cached separately");
+});
+
+test("fetchEraPage treats a missing total as one page", async () => {
+  const fetchFn = async () => jsonResponse({ data: [] });
+  assert.equal((await fetchEraPage(ERA, { fetchFn, cache: new Map() })).totalPages, 1);
 });

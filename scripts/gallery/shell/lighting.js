@@ -338,19 +338,22 @@ function createLightDecals(strength, peak, renderOrder, capacity) {
 }
 
 /** Append one instance and upload it. */
-function addInstance(mesh, matrix) {
-  mesh.setMatrixAt(mesh.count, matrix);
-  mesh.count += 1;
+function setInstance(mesh, index, matrix) {
+  mesh.setMatrixAt(index, matrix);
   mesh.instanceMatrix.needsUpdate = true;
 }
+
+/** A zero-scale matrix: the instance is kept but draws nothing. */
+const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 
 /**
  * Picture lights, their glowing strips, and the light they throw on the wall (fan), on the painting
  * (wash) and on the frame's top edge (catch), in one draw call each. Starts empty; call add() per painting.
  * @param {import("three").Scene} scene Target scene.
  * @returns {{add:(painting:{slot:import("../core/floor-plan.js").Slot,
- *   placement:import("../core/frame-profiles.js").PaintingLayout}) => void, dispose:() => void}}
- *   `add` hangs a light above a painting; call it once, when the painting's size is final.
+ *   placement:import("../core/frame-profiles.js").PaintingLayout}) => void, hide:(painting:object) => void,
+ *   dispose:() => void}}
+ *   `add` hangs (or, after a rehang, moves) a painting's light once its size is final; `hide` empties it.
  */
 export function createPictureLights(scene) {
   const capacity = ROOMS.reduce((sum, { index }) => sum + slotCapacity(index), 0);
@@ -368,14 +371,34 @@ export function createPictureLights(scene) {
   const meshes = [fixtures, strips, fans, washes, catches];
   scene.add(...meshes);
 
-  function add({ slot, placement }) {
-    if (fans.count >= capacity) return;
+  /** Painting → its instance index (SPEC-15: a rehung painting moves its light instead of adding one). */
+  const indices = new Map();
+
+  /** Place (or move) the light of one painting at its final size. */
+  function add(painting) {
+    const { slot, placement } = painting;
+    let index = indices.get(painting);
+    if (index === undefined) {
+      if (fans.count >= capacity) return;
+      index = fans.count;
+      indices.set(painting, index);
+      fixtures.count += PARTS_PER_FIXTURE;
+      for (const mesh of [strips, fans, washes, catches]) mesh.count += 1;
+    }
     const rect = outerRect(placement);
-    for (const part of pictureLightParts(slot, rect)) addInstance(fixtures, cylinderMatrix(part));
-    addInstance(strips, wallMatrix(lightStrip(slot, rect), slot.rotationY));
-    addInstance(fans, wallMatrix(lightFan(slot, rect), slot.rotationY));
-    addInstance(washes, wallMatrix(canvasWash(slot, rect), slot.rotationY));
-    addInstance(catches, wallMatrix(frameCatch(slot, rect), slot.rotationY));
+    pictureLightParts(slot, rect).forEach((part, k) => setInstance(fixtures, index * PARTS_PER_FIXTURE + k, cylinderMatrix(part)));
+    setInstance(strips, index, wallMatrix(lightStrip(slot, rect), slot.rotationY));
+    setInstance(fans, index, wallMatrix(lightFan(slot, rect), slot.rotationY));
+    setInstance(washes, index, wallMatrix(canvasWash(slot, rect), slot.rotationY));
+    setInstance(catches, index, wallMatrix(frameCatch(slot, rect), slot.rotationY));
+  }
+
+  /** Hide the light of a painting a rehang left out (its slot is empty). */
+  function hide(painting) {
+    const index = indices.get(painting);
+    if (index === undefined) return;
+    for (let k = 0; k < PARTS_PER_FIXTURE; k += 1) setInstance(fixtures, index * PARTS_PER_FIXTURE + k, HIDDEN);
+    for (const mesh of [strips, fans, washes, catches]) setInstance(mesh, index, HIDDEN);
   }
 
   function dispose() {
@@ -388,5 +411,5 @@ export function createPictureLights(scene) {
     }
   }
 
-  return { add, dispose };
+  return { add, hide, dispose };
 }

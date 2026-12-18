@@ -36,7 +36,7 @@ test("each era's dates label matches its years (BUG-02)", () => {
 });
 
 test("era URLs request the artwork fields the gallery uses, 40 at a time (SPEC-13)", () => {
-  const suffix = "&fields=id,title,date_start,artist_title,image_id,artwork_type_title,is_boosted,short_description&limit=40";
+  const suffix = "&fields=id,title,date_start,artist_title,artist_display,image_id,artwork_type_title,is_boosted,short_description&limit=40";
   ERAS.forEach((era) => assert.ok(era.url.endsWith(suffix), era.id));
 });
 

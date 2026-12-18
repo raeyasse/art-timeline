@@ -19,6 +19,8 @@ const RETRY_TEXT = "Retry";
 const BACK_TEXT = "Back";
 const CONTROLS_LABEL = "Controls";
 const TOGGLE_KEY = "h";
+/** SPEC-15: hang the next set in the room you are in. */
+const REHANG_KEY = "r";
 const VISIBLE_CLASS = "is-visible";
 /** Hints and the controls list are hidden in these views (see styles/gallery.css), so H does nothing there. */
 const HIDING_CLASSES = ["is-zoomed", "is-map-view"];
@@ -32,6 +34,7 @@ const CONTROLS = [
   { key: "ESC", word: "release" },
   { key: "H", word: "hide" },
   { key: "N", word: "sound" },
+  { key: "R", word: "rehang" },
   { key: "CLICK", word: "inspect" },
 ];
 
@@ -172,7 +175,8 @@ function createHints(container, root) {
  * Build the HUD inside `container`.
  * @param {HTMLElement} container HUD container inside #gallery-root.
  * @param {HTMLElement} crosshair Crosshair element (shown only while looking around).
- * @param {{onExit:() => void}} callbacks `onExit` runs when the visitor clicks "← Exit". Looking
+ * @param {{onExit:() => void, onRehang?:() => void}} callbacks `onExit` runs when the visitor clicks
+ *   "← Exit"; `onRehang` when they press R outside zoom and the map view. Looking
  *   around with a canvas click is the caller's job.
  * @returns {{setRoom:(index:number, roomCount:number, eraLabel:string) => void,
  *   setLoading:(loading:boolean) => void, setLocked:(locked:boolean) => void, arrive:() => void,
@@ -180,7 +184,7 @@ function createHints(container, root) {
  *   showRoomError:(index:number, eraLabel:string, onRetry:() => void) => void,
  *   clearRoomError:(index:number) => void, dispose:() => void}}
  */
-export function createHud(container, crosshair, { onExit }) {
+export function createHud(container, crosshair, { onExit, onRehang = () => {} }) {
   const exitButton = createButton("gallery-exit");
   exitButton.setAttribute("aria-label", EXIT_LABEL);
   // While the mouse is captured the cursor is hidden, so Exit can't be clicked: show Esc beside it.
@@ -267,6 +271,7 @@ export function createHud(container, crosshair, { onExit }) {
     if (HIDING_CLASSES.some((name) => root.classList.contains(name))) return;
     if (entry.walking && MOVEMENT_CODES.has(event.code)) hints.moved();
     if (!event.repeat && event.key.toLowerCase() === TOGGLE_KEY) hints.toggleList();
+    if (!event.repeat && event.key.toLowerCase() === REHANG_KEY) onRehang();
   };
   document.addEventListener("keydown", handleKeyDown);
 

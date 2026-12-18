@@ -72,83 +72,116 @@
   }
 }
 
+/* SPEC-15: grouped like a museum label. Within a group lines sit close (2–6 px); between groups
+   the gap is larger (26 px), so the eye reads three blocks: who and what, the story, the footer. */
 #gallery-root .label-card p {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: 0.82rem;
   line-height: 1.45;
-  color: #5f574c;
+  color: #6e655d;
   overflow-wrap: anywhere;
 }
 
 #gallery-root .label-card .label-card-artist {
-  font-size: 1.05rem;
+  font-size: 0.95rem;
   font-weight: 500;
-  color: #2a2520;
+  color: #2f2925;
+}
+
+#gallery-root .label-card .label-card-origin {
+  margin-top: 2px;
 }
 
 #gallery-root .label-card-title {
-  margin: 14px 0 10px;
+  margin: 14px 0 0;
+  color: #221d1a;
   font-family: 'Cormorant Garamond', serif;
-  font-size: 2rem;
+  font-size: 1.85rem;
   font-style: italic;
   font-weight: 400;
-  line-height: 1.12;
+  line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
+/* The date follows the title on the same line, in the sans. */
+#gallery-root .label-card-date {
+  color: #4b433c;
+  font-family: 'Jost', sans-serif;
+  font-size: 0.95rem;
+  font-style: normal;
+}
+
+#gallery-root .label-card .label-card-medium {
+  margin-top: 6px;
+}
+
+/* The story: body text, darker and roomier than the facts above it. */
 #gallery-root .label-card .label-card-description {
-  margin-top: 12px;
+  margin-top: 26px;
+  color: #463f38;
+  font-size: 0.95rem;
+  line-height: 1.65;
 }
 
-/* Thin gold rule above the credit. */
-#gallery-root .label-card .label-card-credit {
-  margin-top: 18px;
-  font-size: 0.82rem;
-}
-
-#gallery-root .label-card-credit::before {
-  content: "";
-  display: block;
-  width: 48px;
-  height: 1px;
-  margin-bottom: 12px;
-  background: #b8975a;
-}
-
-/* Outside the scrolling text, so it is always in view. */
-#gallery-root .label-card-back {
+/* Footer: gold hairline, credit on the left, Back on the right. Outside the scrolling text. */
+#gallery-root .label-card-footer {
+  display: flex;
   flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 26px 28px 22px;
+  padding-top: 12px;
+  border-top: 0.5px solid #c9a14f;
+}
+
+#gallery-root .label-card .label-card-credit {
+  font-size: 0.75rem;
+}
+
+/* A quiet text link with a small Esc key; it appears once the card has settled. */
+#gallery-root .label-card-back {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: #2f2925;
+  font: inherit;
+  font-size: 0.82rem;
+  cursor: pointer;
   opacity: 0;
   transition: opacity 0.25s ease;
-  align-self: flex-start;
-  margin: 18px 28px 24px;
-  padding: 9px 20px;
-  border: 1px solid #7a6f60;
-  border-radius: 999px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 0.8rem;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  cursor: pointer;
 }
 
-/* A wall label has no button, so Back appears once the card has settled. */
 #gallery-root .label-card.is-settled .label-card-back {
   opacity: 1;
 }
 
 #gallery-root .label-card-back:hover {
-  background: rgba(42, 37, 32, 0.08);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 #gallery-root .label-card-back:focus-visible {
-  outline: 2px solid #2a2520;
-  outline-offset: 3px;
+  outline: 1px solid #6e655d;
+  outline-offset: 4px;
+  border-radius: 2px;
 }
 
-/* Below the painting the card is a low, wide strip with Back at its right end. */
+#gallery-root .label-card-key {
+  padding: 0 4px;
+  border: 0.5px solid #b9ad94;
+  border-radius: 3px;
+  color: #6e655d;
+  font-family: inherit;
+  font-size: 0.68rem;
+  line-height: 1.4;
+}
+
+/* Below the painting the card is a low, wide strip with the footer at its right end. */
 #gallery-root .label-card.is-below .label-card-content {
   flex-direction: row;
 }
@@ -159,17 +192,20 @@
 }
 
 #gallery-root .label-card.is-below .label-card-title {
-  margin: 4px 0;
-  font-size: 1.6rem;
+  margin-top: 4px;
+  font-size: 1.5rem;
 }
 
-#gallery-root .label-card.is-below .label-card-credit {
-  margin-top: 10px;
+#gallery-root .label-card.is-below .label-card-description {
+  margin-top: 12px;
 }
 
-#gallery-root .label-card.is-below .label-card-back {
+#gallery-root .label-card.is-below .label-card-footer {
+  flex-direction: column;
+  align-items: flex-end;
   align-self: flex-end;
   margin: 18px 26px 18px 20px;
+  border-top: 0;
 }
 
 /* Read by screen readers only. */

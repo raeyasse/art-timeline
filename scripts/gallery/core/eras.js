@@ -15,7 +15,7 @@
 
 const SEARCH_BASE = "https://api.artic.edu/api/v1/artworks/search?params=";
 const SEARCH_FIELDS =
-  "&fields=id,title,date_start,artist_title,image_id,artwork_type_title,is_boosted,short_description&limit=40";
+  "&fields=id,title,date_start,artist_title,artist_display,image_id,artwork_type_title,is_boosted,short_description&limit=40";
 /** AIC artwork type ids: Painting, Drawing and Watercolor. */
 const FLAT_TYPE_IDS = Object.freeze([1, 14]);
 /** AIC's highlighted works first, then its own relevance order. */
@@ -36,6 +36,16 @@ export function eraSearchUrl(startYear, endYear) {
   ];
   const params = { query: { bool: { filter } }, sort: SEARCH_SORT };
   return SEARCH_BASE + encodeURIComponent(JSON.stringify(params)) + SEARCH_FIELDS;
+}
+
+/**
+ * The search URL for one page of an era's ranked list (SPEC-15 rehang). Page 1 is era.url.
+ * @param {{url:string}} era An entry of ERAS.
+ * @param {number} page 1-based page.
+ * @returns {string}
+ */
+export function eraPageUrl(era, page) {
+  return page > 1 ? `${era.url}&page=${page}` : era.url;
 }
 
 /** @param {string} id @param {string} label @param {number} startYear @param {number} endYear @param {string} description @returns {Readonly<Era>} */

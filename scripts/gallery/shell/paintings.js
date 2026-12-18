@@ -32,6 +32,8 @@ const PLACEHOLDER_FONT = "300 40px 'Jost', Arial, sans-serif";
 const PLACEHOLDER_TEXT = "Image unavailable";
 /** Maximum painting texture uploads / frame rebuilds per animation frame to prevent micro-stutters. */
 const MAX_UPLOADS_PER_FRAME = 2;
+/** SPEC-15 rehang: pictures fade out, swap, and fade back in as each new image arrives. */
+const REHANG_FADE_MS = 450;
 
 /** Close any live ImageBitmap backing a texture before disposing GPU resources. */
 function disposeTexture(texture) {
@@ -140,11 +142,11 @@ function loadImageTexture(url, shared, onLoad, onError) {
  */
 async function loadRoomPaintings({ scene, era, roomIndex, eraCache, shared, isDisposed }) {
   const capacity = slotCapacity(roomIndex);
-  const artworks = await fetchEraArtworks(era, { cache: eraCache, max: capacity });
+  const artworks = await fetchEraArtworks(era, { cache: eraCache, max: capacity, page: shared.getPage(roomIndex) });
   if (isDisposed()) return;
   const slots = hangingSlots(roomIndex, Math.min(capacity, artworks.length));
   const loads = slots.map((slot, k) => {
-    const painting = createPainting(slot, artworks[k], era, shared);
+    const painting = createPainting(slot, artworks[k], era, shared, roomIndex);
     scene.add(painting.group);
     shared.paintings.push(painting);
     shared.pickables.push(painting.picture);
@@ -154,7 +156,7 @@ async function loadRoomPaintings({ scene, era, roomIndex, eraCache, shared, isDi
 }
 
 /** Frame + picture plane at slot size with a neutral loading color. */
-function createPainting(slot, artwork, era, shared) {
+function createPainting(slot, artwork, era, shared, roomIndex) {
   const group = new Group();
   group.position.set(slot.x, slot.y, slot.z);
   group.rotation.y = slot.rotationY;
@@ -168,6 +170,7 @@ function createPainting(slot, artwork, era, shared) {
     style: ERA_STYLES[era.id].frameStyle, placement: null,
     zoomTexture: null, zoomRequest: 0, baseMap: null, baseColor: LOADING_COLOR,
     shadowIndex: shared.shadows.add(),
+    roomIndex, hang: 0, fade: null,
   };
   picture.userData.painting = painting;
   setPaintingSize(painting, slot.maxWidth / slot.maxHeight, shared);
@@ -176,19 +179,22 @@ function createPainting(slot, artwork, era, shared) {
 
 /** Load one image and enqueue its GPU upload/frame resize so frames stay smooth. */
 function loadTexture(painting, url, shared, isDisposed) {
+  // A rehang bumps painting.hang; images requested for an older hang are dropped.
+  const hang = painting.hang;
+  const isStale = () => isDisposed() || painting.hang !== hang;
   return new Promise((resolve) => {
     loadImageTexture(
       url,
       shared,
       (texture) => {
-        if (isDisposed()) {
+        if (isStale()) {
           disposeTexture(texture);
           resolve();
           return;
         }
         shared.uploadQueue.push({
           apply: () => {
-            if (isDisposed()) {
+            if (isStale()) {
               disposeTexture(texture);
               return;
             }
@@ -199,20 +205,22 @@ function loadTexture(painting, url, shared, isDisposed) {
             painting.material.needsUpdate = true;
             setPaintingSize(painting, aspect, shared);
             shared.onSized(painting);
+            if (painting.hang > 0) fadePicture(painting, 1);
           },
           cancel: () => disposeTexture(texture),
         });
         resolve();
       },
       () => {
-        if (!isDisposed()) {
+        if (!isStale()) {
           shared.uploadQueue.push({
             apply: () => {
-              if (isDisposed()) return;
+              if (isStale()) return;
               painting.material.map = shared.placeholder;
               painting.material.color.setHex(LOADED_COLOR);
               painting.material.needsUpdate = true;
               shared.onSized(painting);
+              if (painting.hang > 0) fadePicture(painting, 1);
             },
             cancel: () => {},
           });
@@ -221,6 +229,29 @@ function loadTexture(painting, url, shared, isDisposed) {
       },
     );
   });
+}
+
+/** Start fading a picture to opacity `to` (0 or 1); flushUploads() steps it. */
+function fadePicture(painting, to) {
+  const { material } = painting;
+  if (!material.transparent) {
+    material.transparent = true;
+    material.needsUpdate = true;
+  }
+  painting.fade = { from: material.opacity, to, start: performance.now() };
+}
+
+/** Step one picture's fade; opaque again once fully faded in. */
+function stepFade(painting, now) {
+  const { fade, material } = painting;
+  const t = Math.min(1, (now - fade.start) / REHANG_FADE_MS);
+  material.opacity = fade.from + (fade.to - fade.from) * t;
+  if (t < 1) return;
+  painting.fade = null;
+  if (fade.to === 1) {
+    material.transparent = false;
+    material.needsUpdate = true;
+  }
 }
 
 /**
@@ -232,13 +263,18 @@ function loadTexture(painting, url, shared, isDisposed) {
  * @param {(loadingRooms:number) => void} options.onLoadingChange Called with the number of rooms still loading.
  * @param {(painting:object) => void} [options.onSized] Called once per painting when its final size is known
  *   (texture loaded, or the placeholder shown after a failure); read `painting.placement` or getPlacement().
+ * @param {(roomIndex:number) => number} [options.getPage] Page of the era's ranked list a room hangs (SPEC-15).
+ * @param {(painting:object) => void} [options.onHidden] Called when a rehang leaves a slot empty.
  * @param {import("three").Mesh[]} options.pickBlockers Wall meshes with `userData.painting` = null: a pick
  *   that hits one first finds no painting, so paintings can't be picked through walls.
- * @returns {{loadRoom:(index:number) => void, flushUploads:() => void, onContextRestored:() => void,
+ * @returns {{loadRoom:(index:number) => void, rehangRoom:(index:number, artworks:object[]) => Promise<void>,
+ *   flushUploads:() => void, onContextRestored:() => void,
  *   getPickables:() => import("three").Mesh[], getPlacement:(painting:object) => object,
  *   swapTexture:(painting:object) => void, restoreTexture:(painting:object) => void, dispose:() => void}}
  */
-export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBlockers, onSized = () => {} }) {
+export function createPaintings(scene, eras, {
+  eraCache, onLoadingChange, pickBlockers, onSized = () => {}, getPage = () => 1, onHidden = () => {},
+}) {
   let disposed = false;
   const requested = new Set();
   const loading = new Set();
@@ -257,6 +293,7 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBl
     frames: createFrames(),
     shadows: createFrameShadows(scene, ROOMS.reduce((sum, room) => sum + slotCapacity(room.index), 0)),
     onSized,
+    getPage,
     placeholder: createPlaceholderTexture(),
     paintings: [],
     pickables: [...pickBlockers],
@@ -286,6 +323,8 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBl
 
   /** Drain up to MAX_UPLOADS_PER_FRAME queued texture applications per animation frame. */
   function flushUploads() {
+    const now = performance.now();
+    for (const painting of shared.paintings) if (painting.fade) stepFade(painting, now);
     let count = 0;
     while (count < MAX_UPLOADS_PER_FRAME && shared.uploadQueue.length > 0) {
       shared.uploadQueue.shift().apply();
@@ -360,6 +399,48 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBl
     return shared.pickables;
   }
 
+  /**
+   * SPEC-15: hang `artworks` in a room that is already hung. Its pictures fade out, then each slot
+   * takes the next artwork and fades back in when its image arrives; slots left over are hidden.
+   * @param {number} index Room index.
+   * @param {object[]} artworks The room's new selection (fetchEraArtworks).
+   * @returns {Promise<void>} Resolves once the new images have been requested.
+   */
+  function rehangRoom(index, artworks) {
+    const room = shared.paintings.filter((painting) => painting.roomIndex === index);
+    for (const painting of room) fadePicture(painting, 0);
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        if (disposed) {
+          resolve();
+          return;
+        }
+        room.forEach((painting, k) => {
+          painting.hang += 1;
+          restoreTexture(painting);
+          disposeTexture(painting.texture);
+          painting.texture = null;
+          painting.material.map = null;
+          painting.material.color.setHex(LOADING_COLOR);
+          painting.material.needsUpdate = true;
+          const artwork = artworks[k];
+          const pickIndex = shared.pickables.indexOf(painting.picture);
+          if (!artwork) {
+            painting.group.visible = false;
+            if (pickIndex !== -1) shared.pickables.splice(pickIndex, 1);
+            onHidden(painting);
+            return;
+          }
+          painting.artwork = artwork;
+          painting.group.visible = true;
+          if (pickIndex === -1) shared.pickables.push(painting.picture);
+          loadTexture(painting, iiifUrl(artwork.imageId, IMAGE_SIZE), shared, isDisposed);
+        });
+        resolve();
+      }, REHANG_FADE_MS);
+    });
+  }
+
   /** Final outer rect of a painting (see the function JSDoc). */
   function getPlacement(painting) {
     return painting.placement;
@@ -425,5 +506,7 @@ export function createPaintings(scene, eras, { eraCache, onLoadingChange, pickBl
     shared.placeholder.dispose();
   }
 
-  return { loadRoom, flushUploads, onContextRestored, getPickables, getPlacement, swapTexture, restoreTexture, dispose };
+  return {
+    loadRoom, rehangRoom, flushUploads, onContextRestored, getPickables, getPlacement, swapTexture, restoreTexture, dispose,
+  };
 }
