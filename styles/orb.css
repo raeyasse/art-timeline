@@ -1,11 +1,11 @@
 /* The orb (SPEC-18): its gold ring button, the veil and the turning ring of five slots.
    Every selector is scoped under #gallery-root. */
 
-/* A small, softly glowing gold ring, left of the camera button. */
+/* A small, softly glowing gold ring, left of the film button. */
 #gallery-root .gallery-orb-button {
   position: absolute;
   bottom: 28px;
-  right: 144px;
+  right: 200px;
   box-sizing: content-box;
   width: 42px;
   height: 42px;

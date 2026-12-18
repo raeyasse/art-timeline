@@ -322,7 +322,7 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
     lastTime = time;
     if (!zoom.isActive() && !mapView.isActive()) {
       seating.update(dt);
-      if (!seating.isActive() && !orb.isActive()) controls.update(dt);
+      if (!seating.isActive() && !orb.isActive() && !photoCamera.isSheetOpen()) controls.update(dt);
       const { x, z } = view.camera.position;
       visitors.update(dt, { x, z, yaw: controls.getYaw() }, currentRoom);
     }
