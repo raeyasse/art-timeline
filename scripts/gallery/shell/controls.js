@@ -103,7 +103,8 @@ export function createControls(camera, canvas, walls, { onLockChange, onMove, ge
 
   const arrive = () => send("arrive");
   const leaveMap = () => send("leaveMap");
+  const leaveZoom = () => send("leaveZoom");
   const pause = () => send("pause");
 
-  return { requestLock, arrive, leaveMap, pause, update, getYaw, dispose };
+  return { requestLock, arrive, leaveMap, leaveZoom, pause, update, getYaw, dispose, isMovementKey: (code) => MOVEMENT_CODES.has(code) };
 }

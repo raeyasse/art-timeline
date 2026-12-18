@@ -1,10 +1,9 @@
 // The reading card (SPEC-10, ADR-013): a wall label lifted off the wall into free space beside
 // the painting. It carries its real text all the way, blurred while small. Real HTML; all text is
 // set with textContent only (NFR-5, NFR-9). SPEC-15: grouped like a museum label — who and what,
-// the story, then a footer with the credit and a quiet Back. SPEC-18: "Add to orb" in the footer.
+// the story, then a footer with the credit and a quiet Back.
 
 import { titleDate } from "../core/rehang.js";
-import { ORB_TEXT } from "../core/orb.js";
 
 const TITLE_ID = "label-card-title";
 const LOADING_DETAIL = Object.freeze({ medium: "Loading medium…", origin: "Loading place…" });
@@ -57,16 +56,14 @@ function setValue(value, text, crossfade) {
  * Build the (hidden) reading card inside `container`. The caller moves it: call place() for its
  * resting rect, show() on every frame of a glide and settle() at the end of the opening one.
  * @param {HTMLElement} container The #gallery-root element.
- * @param {{onBack:() => void, orbAction?:{label:() => string, toggle:() => string}|null}} callbacks
- *   `onBack` runs when the Back button is activated; with `orbAction` the footer gets the orb
- *   button, whose text comes from label() on open and from toggle() on each click.
+ * @param {{onBack:() => void}} callbacks `onBack` runs when the Back button is activated.
  * @returns {{open:(artwork:{title:string,artist:string,nationality?:string,date:string,description:string}, detail:Promise<{medium:string,origin:string}>) => void,
  *   place:(area:import("../core/wall-labels.js").ScreenRect, mode:"beside"|"below") => void,
  *   getRest:() => import("../core/wall-labels.js").ScreenRect,
  *   show:(frame:{rect:import("../core/wall-labels.js").ScreenRect, opacity:number}, text:{stretch:number, blur:number}) => void,
  *   settle:() => void, startClose:() => void, close:() => void, dispose:() => void}}
  */
-export function createInfoPanel(container, { onBack, orbAction = null }) {
+export function createInfoPanel(container, { onBack }) {
   const card = createElement("aside", "label-card");
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-labelledby", TITLE_ID);
@@ -93,21 +90,7 @@ export function createInfoPanel(container, { onBack, orbAction = null }) {
   const text = createElement("div", "label-card-text");
   text.append(who, description);
   const footer = createElement("div", "label-card-footer");
-  const actions = createElement("div", "label-card-actions");
-  const orbButton = createElement("button", "label-card-orb");
-  orbButton.type = "button";
-  const showOrb = (text) => {
-    orbButton.textContent = text;
-    orbButton.classList.toggle("is-in-orb", text.endsWith("✓"));
-    orbButton.disabled = text === ORB_TEXT.full;
-  };
-  const handleOrb = () => showOrb(orbAction.toggle());
-  if (orbAction) {
-    orbButton.addEventListener("click", handleOrb);
-    actions.append(orbButton);
-  }
-  actions.append(back);
-  footer.append(credit, actions);
+  footer.append(credit, back);
   const content = createElement("div", "label-card-content");
   content.append(text, footer);
 
@@ -164,7 +147,6 @@ export function createInfoPanel(container, { onBack, orbAction = null }) {
     card.hidden = false;
     text.scrollTop = 0;
     showDetail(LOADING_DETAIL);
-    if (orbAction) showOrb(orbAction.label());
     back.focus({ preventScroll: true });
     detail.then(
       (loaded) => {
@@ -222,7 +204,6 @@ export function createInfoPanel(container, { onBack, orbAction = null }) {
   function dispose() {
     request += 1;
     back.removeEventListener("click", onBack);
-    orbButton.removeEventListener("click", handleOrb);
     card.remove();
   }
 

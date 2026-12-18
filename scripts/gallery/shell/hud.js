@@ -4,7 +4,7 @@
 
 import { initialEntry, nextEntry } from "../core/hud-layout.js";
 import {
-  HINTS, HINT_FADE_MS, HINT_SHOW_MS, doneDelay, initialHints, nextHints,
+  CONTROLS_SHOW_MS, HINTS, HINT_FADE_MS, HINT_SHOW_MS, doneDelay, initialHints, nextHints,
 } from "../core/hints.js";
 import {
   SOUND_CHANGE_EVENT, SOUND_KEY, SOUND_TOGGLE_EVENT, isSoundOn, soundLabel,
@@ -23,7 +23,7 @@ const TOGGLE_KEY = "h";
 const REHANG_KEY = "r";
 const VISIBLE_CLASS = "is-visible";
 /** Hints and the controls list are hidden in these views (see styles/gallery.css), so H does nothing there. */
-const HIDING_CLASSES = ["is-zoomed", "is-map-view", "is-camera", "is-orb"];
+const HIDING_CLASSES = ["is-zoomed", "is-map-view", "is-camera"];
 const MOVEMENT_CODES = new Set([
   "KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight",
 ]);
@@ -36,7 +36,6 @@ const CONTROLS = [
   { key: "N", word: "sound" },
   { key: "R", word: "rehang" },
   { key: "C", word: "camera" },
-  { key: "O", word: "orb" },
   { key: "CLICK", word: "inspect" },
 ];
 
@@ -153,14 +152,23 @@ function createHints(container, root) {
   });
   observer.observe(root, { attributes: true, attributeFilter: ["class"] });
 
-  const toggleList = () => list.classList.toggle(VISIBLE_CLASS);
+  /** H shows the controls list; it fades by itself after CONTROLS_SHOW_MS, or on H again. */
+  let listTimer = null;
+  const toggleList = () => {
+    clearTimeout(listTimer);
+    if (list.classList.toggle(VISIBLE_CLASS)) {
+      listTimer = setTimeout(() => list.classList.remove(VISIBLE_CLASS), CONTROLS_SHOW_MS);
+    }
+  };
 
   function arrive() {
+    clearTimeout(listTimer);
     list.classList.remove(VISIBLE_CLASS);
     send("arrive");
   }
 
   function dispose() {
+    clearTimeout(listTimer);
     clearTimeout(expireTimer);
     clearTimeout(swapTimer);
     clearTimeout(deferred);
@@ -266,6 +274,8 @@ export function createHud(container, crosshair, { onExit, onRehang = () => {} })
 
   /** The visitor left the map view: no hint, even though the lock may still be off. */
   const leaveMap = () => send("leaveMap");
+  /** The visitor came back from a painting: no hint, even though the lock may still be off. */
+  const leaveZoom = () => send("leaveZoom");
 
   const handleKeyDown = (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || root.hidden) return;
@@ -307,7 +317,7 @@ export function createHud(container, crosshair, { onExit, onRehang = () => {} })
     errorChips.clear();
   }
 
-  return { setRoom, setLoading, setLocked, arrive, leaveMap, showRoomError, clearRoomError, dispose };
+  return { setRoom, setLoading, setLocked, arrive, leaveMap, leaveZoom, showRoomError, clearRoomError, dispose };
 }
 
 /**

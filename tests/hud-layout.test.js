@@ -33,3 +33,7 @@ test("an unlocked click only starts mouse-look; it never opens a painting", () =
   assert.equal(canOpenPainting({ ...click, hovering: false }), false);
   assert.equal(canOpenPainting({ ...click, inMapView: true }), false);
 });
+
+test("back from a painting: walking at once, no Click to continue (owner)", () => {
+  assert.deepEqual(entry("arrive", "lock", "unlock", "leaveZoom"), { walking: true, hint: false });
+});

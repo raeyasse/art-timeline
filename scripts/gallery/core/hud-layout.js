@@ -6,6 +6,9 @@ const ENTRY = {
   lock: { walking: true, hint: false },
   unlock: { walking: false, hint: true },
   leaveMap: { walking: true, hint: false },
+  // Owner: back from a painting (Esc or Back) the visitor walks on at once, with no
+  // "Click to continue"; the first movement key or click captures the mouse again.
+  leaveZoom: { walking: true, hint: false },
   pause: { walking: false, hint: false },
 };
 
@@ -21,7 +24,7 @@ export function initialEntry() {
  * Whether WASD walks and "Click to continue" shows, after an event. Walking does not need the
  * pointer lock on arrival or after the map view; losing the lock otherwise (Esc) pauses it.
  * @param {{walking:boolean, hint:boolean}} state
- * @param {"arrive"|"lock"|"unlock"|"leaveMap"|"pause"} event
+ * @param {"arrive"|"lock"|"unlock"|"leaveMap"|"leaveZoom"|"pause"} event
  * @returns {{walking:boolean, hint:boolean}}
  */
 export function nextEntry(state, event) {

@@ -212,12 +212,25 @@ function saveSoundPreference() {
   }
 }
 
+/** Play now; if the browser refuses, try again on the next key press or click. */
+function playAudio() {
+  landingAudio.play().catch(() => {
+    const retry = () => {
+      document.removeEventListener('keydown', retry, true);
+      document.removeEventListener('pointerdown', retry, true);
+      if (soundOn) landingAudio.play().catch(() => {});
+    };
+    document.addEventListener('keydown', retry, true);
+    document.addEventListener('pointerdown', retry, true);
+  });
+}
+
 function applySound() {
   document.documentElement.dataset.sound = soundOn ? 'on' : 'off';
   landingMuteBtn?.classList.toggle('muted', !soundOn);
   landingMuteBtn?.setAttribute('aria-pressed', String(!soundOn));
   landingMuteBtn?.setAttribute('aria-label', soundOn ? 'Turn sound off' : 'Turn sound on');
-  if (soundOn && audioStarted) landingAudio.play().catch(() => {});
+  if (soundOn && audioStarted) playAudio();
   else landingAudio.pause();
   document.dispatchEvent(new CustomEvent('sound:change', { detail: { on: soundOn } }));
 }
@@ -231,7 +244,15 @@ function toggleSound() {
 document.addEventListener('click', () => {
   if (audioStarted) return;
   audioStarted = true;
-  if (soundOn) landingAudio.play().catch(() => {});
+  if (soundOn) playAudio();
+});
+
+// Owner: N in the gallery should start the music at once. The file loads only when asked
+// (preload="none"), so start buffering on entry; a later N then plays without a wait.
+document.addEventListener('landing:enter', () => {
+  if (landingAudio.readyState > 0 || !landingAudio.paused) return;
+  landingAudio.preload = 'auto';
+  landingAudio.load();
 });
 
 landingMuteBtn?.addEventListener('click', (e) => {

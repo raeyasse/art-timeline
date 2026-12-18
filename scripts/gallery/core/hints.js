@@ -16,6 +16,8 @@ export const HINT_SHOW_MS = 6000;
 export const HINT_MIN_MS = 2500;
 /** Fade out, then in, when one hint gives way to the next (matches styles/gallery.css). */
 export const HINT_FADE_MS = 700;
+/** The controls list (H) fades by itself after this long (owner). */
+export const CONTROLS_SHOW_MS = 8000;
 
 /**
  * How long to wait before an action may end the hint on screen.
