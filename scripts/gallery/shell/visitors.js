@@ -1,6 +1,7 @@
 // Visitors (SPEC-16 v2, owner feedback): a small crowd of model figures with real walk and idle
-// animations (Quaternius "Ultimate Modular" men and women, CC0), all in one matte alabaster
-// material so they read as museum scale figures. No real-time shadows: a soft blob under each.
+// animations (Quaternius "Ultimate Modular" men and women, CC0), recoloured in the gallery's muted
+// palette (charcoal, olive, oxblood, navy, camel, stone) and baked into vertex colours, so each
+// figure is one matte material. No real-time shadows: a soft blob under each.
 // core/visitors.js decides where they go; this module loads, animates and draws them.
 
 import {
@@ -18,15 +19,21 @@ import { createConstantBake, setConstantBake, useBakedLight } from "./lighting.j
 
 const MODEL_URL = (name) => `models/visitors/${name}.glb`;
 const SEED = 1874;
-/** Matte alabaster: one material for every figure (owner). */
-const ALABASTER = 0xd8d1c5;
-const ROUGHNESS = 0.82;
+const ROUGHNESS = 0.85;
 /** Figures are scaled to this height, then by each visitor's small `scale`. */
 const HEIGHT = 1.72;
 const WALK_CLIP = "Walk";
 const IDLE_CLIP = "Idle_Neutral";
-/** The Walk clip's own pace in m/s, so feet don't slide; its play speed follows the visitor's. */
-const CLIP_WALK_SPEED = 1.05;
+/**
+ * Each model's Walk pace in m/s at full weight (measured from the foot sweep: the women's clip
+ * 1.0, the men's 1.25), so the play speed follows the visitor's and feet don't slide.
+ */
+const CLIP_WALK_SPEED = { "woman-dress": 1.0, "woman-casual": 1.0, "man-suit": 1.25, "man-hoodie": 1.25 };
+/**
+ * The Walk clip never plays at full weight: a share of Idle under it shortens the stride and the
+ * arm swing into a relaxed museum stroll (owner: no jogging). Pace scales with it.
+ */
+const WALK_WEIGHT = 0.78;
 /** How fast walk and idle cross-fade (weight per second). */
 const BLEND_RATE = 4;
 /** Re-bake each figure's light this often (seconds); it changes slowly as they walk. */
@@ -72,7 +79,7 @@ export function createVisitors(scene, { enabled = true } = {}) {
   const spots = new Map(roomIndices.map((index) => [index, viewingSpots(index)]));
   const benches = new Map(roomIndices.map((index) => [index, benchRects(index)]));
 
-  const material = useBakedLight(new MeshStandardMaterial({ color: ALABASTER, roughness: ROUGHNESS, metalness: 0 }));
+  const material = useBakedLight(new MeshStandardMaterial({ vertexColors: true, roughness: ROUGHNESS, metalness: 0 }));
   const blobMaterial = new MeshBasicMaterial({
     map: blobTexture(), transparent: true, opacity: BLOB_OPACITY, depthWrite: false,
   });
@@ -118,10 +125,10 @@ export function createVisitors(scene, { enabled = true } = {}) {
       walk.time = (visitor.id * 0.37) % walk.getClip().duration;
       idle.time = (visitor.id * 0.53) % idle.getClip().duration;
       const walking = visitor.mode === "walking" ? 1 : 0;
-      walk.setEffectiveWeight(walking);
-      idle.setEffectiveWeight(1 - walking);
+      walk.setEffectiveWeight(walking * WALK_WEIGHT);
+      idle.setEffectiveWeight(1 - walking * WALK_WEIGHT);
       scene.add(root);
-      return { root, mixer, walk, idle, blend: walking, bakes };
+      return { root, mixer, walk, idle, blend: walking, bakes, pace: CLIP_WALK_SPEED[visitor.model] * WALK_WEIGHT };
     });
     blobs.count = figures.length;
     bakeTimer = 0;
@@ -135,9 +142,10 @@ export function createVisitors(scene, { enabled = true } = {}) {
     figure.root.rotation.y = visitor.yaw;
     const target = visitor.mode === "walking" && visitor.speed > 0.1 ? 1 : 0;
     figure.blend += Math.max(-dt * BLEND_RATE, Math.min(dt * BLEND_RATE, target - figure.blend));
-    figure.walk.setEffectiveWeight(figure.blend);
-    figure.idle.setEffectiveWeight(1 - figure.blend);
-    figure.walk.timeScale = Math.max(0.6, Math.min(1.3, (visitor.speed || WALK_SPEED) / CLIP_WALK_SPEED));
+    figure.walk.setEffectiveWeight(figure.blend * WALK_WEIGHT);
+    figure.idle.setEffectiveWeight(1 - figure.blend * WALK_WEIGHT);
+    // Never faster than the clip was made: no jogging.
+    figure.walk.timeScale = Math.max(0.5, Math.min(1, (visitor.speed || WALK_SPEED) / figure.pace));
     figure.mixer.update(dt);
   }
 
