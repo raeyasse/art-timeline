@@ -192,6 +192,12 @@ Five rooms in a straight line along −Z, entered from the Renaissance end:
 - **Decision:** bake the laylight's diffuse light into the static surfaces with an exact rectangle form factor (SPEC-14); keep the fill, emissive panels, reflections and picture-light decals. `?debug&bake=0` keeps the old lights for an A/B check until the owner approves.
 - **Consequences:** close to free per frame; a short bake at load; the laylight's glossy highlight on floors becomes the general environment reflection.
 
+### ADR-016 — Round 8: a livelier gallery, still live and static
+- **Context:** The owner wanted the gallery to feel alive and personal: visitors in the rooms, a camera, a personal collection (v1's orbit), a cleaner reading card, fresh art. Live AIC fetching stays the core idea (no snapshots, no scheduled jobs).
+- **Data checks (live, Dec 18 2026):** a country dial was dropped. With public domain, paintings or drawings and an image, AIC has Ethiopia 1, Egypt 4, and Nigeria, Mexico, Kazakhstan, Canada and Lithuania 0. The Met's API was ruled out: its image server refuses cross-origin use (images can't be WebGL textures without a relay), its old search was retired on 2026-10-01, and the new search's filters didn't hold (non-public-domain objects without images came back). AIC highlights per era: 6, 9, 19, 17, 19, 47, so rehang goes down the whole ranked list rather than highlights only.
+- **Decisions (owner):** rehang on demand (R, the room you're in, page remembered); visitors in refined low-poly with Sims-like variety in the gallery palette, built in code, 2–3 per room; camera in waist-level medium-format style with square photos and a 10-exposure roll in IndexedDB ("Roll full", delete in the contact sheet, download); the orb as a 5-slot personal collection without the blob; reading card regrouped like a museum label.
+- **Consequences:** browser storage only (no accounts, per browser and device; downloads are the permanent copy); more HUD (bottom-right cluster: orb, camera, sound); visitors need instancing to keep 60 fps.
+
 ## 7. Technologies
 
 | Tech | Version | Purpose |

@@ -213,4 +213,26 @@ Decisions in ADR-015. Merged outside lanes: #45 media (coordinator), #46 Gemini 
 
 | Lane | Spec | Status | PR | Notes |
 |---|---|---|---|---|
-| W | 14 | not started | | |
+| W | 14 | merged | #50 | 60 fps on the owner's M1 |
+
+---
+
+# Round 8 — a livelier gallery (lanes X, Y, Z, O)
+
+Decisions in ADR-016. Since round 7, merged outside lanes (coordinator in the owner's folder): hint text, centred controls then contextual hints, sound button and N, Esc on Exit, bench seating, referrer fix (#51–#58). Tag: `v2.2-classic-gallery`.
+
+| Lane | Spec | Branch | Model | Wave | Owns (may edit) |
+|---|---|---|---|---|---|
+| X | 15 card + rehang | `feature/card-and-rehang` | Sonnet | 1 | `shell/info-panel.js`, `styles/info-panel.css`, `core/{eras,aic-api,artwork-selection,rehang}.js` + tests, `shell/paintings.js`, `shell/hud.js` (R), `shell/app.js` (wiring) |
+| Y | 16 visitors | `feature/visitors` | Opus | 1 | `core/visitors.js` + test, `shell/visitors.js`, `shell/controls.js` and `core/collision.js` (circles only), `shell/app.js` (wiring) |
+| Z | 17 camera | `feature/camera` | Opus | 2 | `core/{camera-roll,viewfinder}.js` + tests, `shell/camera.js`, `styles/camera.css`, `shell/hud.js` (C), `shell/scene.js` (FOV, capture), `shell/app.js`, `index.html` (link) |
+| O | 18 orb | `feature/orb` | Sonnet | 2 (after Z) | `core/orb.js` + test, `shell/orb.js`, `styles/orb.css`, `shell/info-panel.js` (footer button), `shell/hud.js` (O), `shell/zoom.js` (`openOn`), `shell/app.js`, `index.html` (link) |
+
+Merge order: X, then Y (rebase), then Z, then O (rebase).
+
+| Lane | Spec | Status | PR | Notes |
+|---|---|---|---|---|
+| X | 15 | not started | | |
+| Y | 16 | not started | | |
+| Z | 17 | not started | | |
+| O | 18 | not started | | |
