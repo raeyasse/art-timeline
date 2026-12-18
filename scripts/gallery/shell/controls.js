@@ -22,12 +22,14 @@ const COLLISION_RADIUS = VISITOR_RADIUS + COLLISION_PADDING;
  * @param {import("three").PerspectiveCamera} camera Camera to move (its y stays at eye height).
  * @param {HTMLCanvasElement} canvas Renderer canvas (pointer lock target).
  * @param {Array<{start:{x:number,z:number}, end:{x:number,z:number}}>} walls Wall centerlines from collisionWalls().
- * @param {{onLockChange:(locked:boolean) => void, onMove:() => void}} callbacks Pointer lock changes and movement input.
+ * @param {{onLockChange:(locked:boolean) => void, onMove:() => void,
+ *   getObstacles?:() => Array<{start:{x:number,z:number}, end:{x:number,z:number}}>}} callbacks Pointer
+ *   lock changes and movement input; `getObstacles` adds moving segments (visitors, SPEC-16) each frame.
  * @returns {{requestLock:() => void, arrive:() => void, leaveMap:() => void, pause:() => void,
  *   update:(dt:number) => void, getYaw:() => number, dispose:() => void}}
  *   `arrive` and `leaveMap` let the visitor walk at once, `pause` stops them; `getYaw` returns the camera's yaw in radians (0 faces −Z), unaffected by pitch.
  */
-export function createControls(camera, canvas, walls, { onLockChange, onMove }) {
+export function createControls(camera, canvas, walls, { onLockChange, onMove, getObstacles = () => [] }) {
   const controls = new PointerLockControls(camera, canvas);
   const keys = new Set();
   const view = new Euler(0, 0, 0, YAW_ORDER);
@@ -78,7 +80,8 @@ export function createControls(camera, canvas, walls, { onLockChange, onMove }) 
     view.setFromQuaternion(camera.quaternion, YAW_ORDER);
     const velocity = velocityFromKeys(keys, view.y);
     const target = stepPosition(camera.position, velocity, dt);
-    const resolved = resolveMovement(camera.position, target, walls, COLLISION_RADIUS);
+    const obstacles = getObstacles();
+    const resolved = resolveMovement(camera.position, target, obstacles.length ? walls.concat(obstacles) : walls, COLLISION_RADIUS);
     camera.position.x = resolved.x;
     camera.position.z = resolved.z;
   }
