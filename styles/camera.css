@@ -396,7 +396,7 @@
   display: none;
 }
 
-/* Lightbox: the photo large, in its black frame, over a blurred copy of itself. */
+/* Lightbox: the photo large, in its black frame, over a glow in its own colour. */
 #gallery-root .gallery-roll-lightbox {
   position: absolute;
   inset: 0;
@@ -404,30 +404,17 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: #0d0c0b;
+  background: radial-gradient(circle at center, var(--roll-glow) 0%, #0d0c0c 80%);
+  transition: --roll-glow 700ms ease;
   animation: gallery-roll-in 200ms ease-out;
 }
 
-/* Owner: a rich colour glow from the photo, with a soft vignette that darkens bright ceilings at
-   the edges. */
-#gallery-root .gallery-roll-ambient {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: blur(35px) brightness(0.78) saturate(1.1);
-  transform: scale(1.1);
-  pointer-events: none;
-}
-
-#gallery-root .gallery-roll-lightbox::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: radial-gradient(circle, transparent 40%, rgba(0, 0, 0, 0.45) 100%);
-  pointer-events: none;
+/* Owner: a radial glow in the photo's own dominant colour (set by camera-roll-view.js as
+   --roll-glow), fading to near-black at the edges; it eases from photo to photo. */
+@property --roll-glow {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: hsl(28 35% 22%);
 }
 
 #gallery-root :is(.gallery-roll-stage, .gallery-roll-nav, .gallery-roll-tools) {

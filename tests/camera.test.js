@@ -5,6 +5,7 @@ import {
   FOV_MAX, FOV_MIN, MAX_CAPTURE_PIXEL_RATIO, MIN_PHOTO_SIZE, WINDOW_SHARE,
   captureRect, capturePixelRatio, squareWindow, zoomFov,
 } from "../scripts/gallery/core/viewfinder.js";
+import { GLOW_FALLBACK, glowColor, rgbToHsl, sampleGlowColor, toneGlow } from "../scripts/gallery/core/glow.js";
 import {
   ROLL_DB, ROLL_SIZE, ROLL_TITLE, canShoot, counterText, indexAfterDelete, photoFileName, rollCountText, stepIndex,
 } from "../scripts/gallery/core/camera-roll.js";
@@ -77,4 +78,34 @@ test("the roll's name and its count line", () => {
   assert.equal(rollCountText(0), "No photos yet");
   assert.equal(rollCountText(1), "1 of 10 exposures");
   assert.equal(rollCountText(10), "10 of 10 exposures");
+});
+
+test("the glow colour comes from below the ceiling, weighted toward colourful pixels", () => {
+  // 4x4 image: top row bright white (ceiling), the rest a burgundy wall with one grey pixel.
+  const width = 4;
+  const height = 4;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < width * height; i += 1) {
+    const top = i < width;
+    const grey = i === 15;
+    data.set(top ? [255, 255, 255, 255] : grey ? [128, 128, 128, 255] : [120, 30, 40, 255], i * 4);
+  }
+  const { r, g, b } = sampleGlowColor(data, width, height);
+  assert.ok(r > g * 2 && r > b * 2, `expected a red, got ${r},${g},${b}`);
+  assert.ok(r < 200, "the white ceiling is skipped");
+});
+
+test("rgb to hsl, and the glow is toned into a rich, dark range", () => {
+  assert.deepEqual(rgbToHsl({ r: 255, g: 0, b: 0 }), { h: 0, s: 100, l: 50 });
+  assert.deepEqual(rgbToHsl({ r: 128, g: 128, b: 128 }), { h: 0, s: 0, l: 50.2 });
+  const neon = toneGlow({ h: 120, s: 100, l: 60 });
+  assert.deepEqual(neon, { h: 120, s: 55, l: 28 });
+  const mud = toneGlow({ h: 30, s: 5, l: 5 });
+  assert.deepEqual(mud, { h: 30, s: 35, l: 18 });
+  assert.equal(glowColor({ h: 352.4, s: 44.6, l: 22.2 }), "hsl(352 45% 22%)");
+});
+
+test("an empty or fully transparent sample falls back to a warm neutral", () => {
+  assert.deepEqual(sampleGlowColor(new Uint8ClampedArray(0), 0, 0), GLOW_FALLBACK);
+  assert.deepEqual(sampleGlowColor(new Uint8ClampedArray(16), 2, 2), GLOW_FALLBACK);
 });
