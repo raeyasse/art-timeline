@@ -42,9 +42,9 @@ IDs are referenced by specs (`docs/specs/`) and tests (`docs/test-plan.md`).
 | FR-35 | The reading card shows the artwork's short description when AIC has one. | Could |
 | FR-36 | The reading card is grouped like a museum label: artist and nationality, title with date, medium; the description; credit and a quiet Back with an Esc hint. | Should |
 | FR-37 | R rehangs the current room with the next set from AIC's ranked list (highlights first), live, remembered per era. | Could |
-| FR-38 | Low-poly visitors (2–3 per room) wander, admire paintings and sit, never blocking the visitor's painting or path, at 60 fps on the reference device. | Could |
+| FR-38 | ~~Low-poly visitors (2–3 per room) wander, admire paintings and sit, never blocking the visitor's painting or path, at 60 fps on the reference device.~~ Dropped by the owner (2026-12-19): the quiet, empty gallery fits better. | Won't |
 | FR-39 | A waist-level camera mode takes square photos onto a 10-exposure roll kept in the browser, with download and delete. | Could |
-| FR-40 | The orb holds up to 5 paintings the visitor collects; clicking one returns to it. | Could |
+| FR-40 | ~~The orb holds up to 5 paintings the visitor collects; clicking one returns to it.~~ Dropped by the owner (2026-12-18). | Won't |
 | FR-32 | Each doorway names the room it leads to in gilt lettering inscribed in the frieze (no plaque) and has an overdoor cornice. | Should |
 
 ## 2. Non-functional requirements

@@ -26,7 +26,6 @@ import { createZoom } from "./zoom.js";
 import { createMapView } from "./map-view.js";
 import { createFurniture } from "./furniture.js";
 import { createSeating } from "./seating.js";
-import { createVisitors } from "./visitors.js";
 import { createCamera } from "./camera.js";
 
 const MS_PER_SECOND = 1000;
@@ -100,13 +99,10 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   const view = createScene(root.querySelector("#gallery-canvas"), ROOMS, spawnPoint(), perf);
   const rooms = createRooms(view.scene, ERAS);
   const furniture = createFurniture(view.scene);
-  // SPEC-16 v2: a small crowd of model figures in every room; ?visitors=0 leaves the gallery empty.
-  const visitors = createVisitors(view.scene, { enabled: new URLSearchParams(search).get("visitors") !== "0" });
   const seating = createSeating(root, view.camera);
   const setCeilingOpacity = (opacity) => {
     rooms.setCeilingOpacity(opacity);
     furniture.setOpacity(opacity);
-    visitors.setOpacity(opacity);
   };
 
   const hud = createHud(root.querySelector("#gallery-hud"), root.querySelector("#gallery-crosshair"), {
@@ -120,7 +116,6 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   const cornerMap = createCornerMap(root.querySelector("#gallery-hud"), ROOMS, DOORWAYS, view.camera);
   const controls = createControls(view.camera, view.renderer.domElement, [...collisionWalls(), ...benchWalls()], {
     onLockChange: hud.setLocked,
-    getObstacles: visitors.getObstacles,
     onMove: () => {
       if (running && !zoom.isActive() && !mapView.isActive()) seating.stand();
     },
@@ -317,8 +312,6 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
     if (!zoom.isActive() && !mapView.isActive()) {
       seating.update(dt);
       if (!seating.isActive() && !photoCamera.isSheetOpen()) controls.update(dt);
-      const { x, z } = view.camera.position;
-      visitors.update(dt, { x, z, yaw: controls.getYaw() }, currentRoom);
     }
     zoom.update(dt);
     const zoomed = zoom.isActive();
