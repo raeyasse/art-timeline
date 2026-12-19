@@ -103,24 +103,26 @@
   overflow-wrap: anywhere;
 }
 
-/* The date follows the title on the same line, in the sans. */
+/* The date follows the title on the same line: the same serif, upright (owner). */
 #gallery-root .label-card-date {
   color: #4b433c;
-  font-family: 'Jost', sans-serif;
-  font-size: 0.95rem;
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 0.86em;
   font-style: normal;
+  font-weight: 400;
 }
 
 #gallery-root .label-card .label-card-medium {
   margin-top: 6px;
 }
 
-/* The story: body text, darker and roomier than the facts above it. */
+/* The story: regular weight in a warm charcoal for contrast on the cream (owner). */
 #gallery-root .label-card .label-card-description {
   margin-top: 26px;
-  color: #463f38;
+  color: #35302b;
   font-size: 0.95rem;
-  line-height: 1.65;
+  font-weight: 400;
+  line-height: 1.58;
 }
 
 /* Footer: gold hairline, credit on the left, Back on the right. Outside the scrolling text. */
@@ -130,13 +132,16 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin: 26px 28px 22px;
-  padding-top: 12px;
+  margin: 24px 28px 0;
+  padding: 14px 0 18px;
   border-top: 0.5px solid #c9a14f;
 }
 
+/* Credit and Back share one line height, so they sit on the same axis. */
 #gallery-root .label-card .label-card-credit {
-  font-size: 0.75rem;
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
 }
 
 /* Owner: the star sits before Back, a thin gold-ruled pill that fills when starred. */
@@ -180,18 +185,18 @@
   outline-offset: 3px;
 }
 
-/* A quiet text link with a small Esc key; it appears once the card has settled. */
+/* A borderless text action, "← Back · Esc", muted; it appears once the card has settled. */
 #gallery-root .label-card-back {
   display: inline-flex;
   flex: none;
   align-items: center;
-  gap: 8px;
-  padding: 2px 0;
+  padding: 0;
   border: 0;
   background: none;
-  color: #2f2925;
+  color: #5c534b;
   font: inherit;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
   cursor: pointer;
   opacity: 0;
   transition: opacity 0.25s ease;
@@ -202,24 +207,27 @@
 }
 
 #gallery-root .label-card-back:hover {
+  color: #2f2925;
   text-decoration: underline;
+  text-decoration-thickness: 0.5px;
   text-underline-offset: 3px;
 }
 
-#gallery-root .label-card-back:focus-visible {
-  outline: 1px solid #6e655d;
-  outline-offset: 4px;
-  border-radius: 2px;
+/* Focus (the card focuses Back when it opens): the hover underline, never a box around it. */
+#gallery-root .label-card-back:focus {
+  outline: none;
 }
 
-#gallery-root .label-card-key {
-  padding: 0 4px;
-  border: 0.5px solid #b9ad94;
-  border-radius: 3px;
-  color: #6e655d;
-  font-family: inherit;
-  font-size: 0.68rem;
-  line-height: 1.4;
+#gallery-root .label-card-back:focus-visible {
+  color: #2f2925;
+  text-decoration: underline;
+  text-decoration-thickness: 0.5px;
+  text-underline-offset: 3px;
+}
+
+#gallery-root .label-card-esc {
+  white-space: pre;
+  color: #8a8076;
 }
 
 /* Below the painting the card is a low, wide strip with the footer at its right end. */

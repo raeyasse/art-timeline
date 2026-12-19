@@ -84,9 +84,10 @@ export function createInfoPanel(container, { onBack, starAction = null }) {
   const back = createElement("button", "label-card-back", BACK_TEXT);
   back.type = "button";
   back.setAttribute("aria-label", BACK_HINT);
-  const escKey = createElement("kbd", "label-card-key", ESC_TEXT);
-  escKey.setAttribute("aria-hidden", "true");
-  back.append(escKey);
+  // Owner: plain text, no key cap: "← Back · Esc".
+  const escHint = createElement("span", "label-card-esc", ` · ${ESC_TEXT}`);
+  escHint.setAttribute("aria-hidden", "true");
+  back.append(escHint);
   const who = createElement("div", "label-card-group");
   who.append(artist, origin.line, title, medium.line);
   const text = createElement("div", "label-card-text");
@@ -166,7 +167,7 @@ export function createInfoPanel(container, { onBack, starAction = null }) {
     text.scrollTop = 0;
     showDetail(LOADING_DETAIL);
     if (starAction) showStar(starAction.label());
-    back.focus({ preventScroll: true });
+    back.focus({ preventScroll: true, focusVisible: false });
     detail.then(
       (loaded) => {
         if (current === request) showDetail(loaded);
