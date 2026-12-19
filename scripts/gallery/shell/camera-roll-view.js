@@ -2,11 +2,16 @@
 // framed prints over the blurred gallery, with icon buttons to download or delete each one, and a
 // lightbox that shows a photo large over a blurred copy of itself, with previous / next (on screen
 // and with the arrow keys). Deleting is instant. Text is set with textContent only.
+// Owner: the lightbox's backdrop is a radial glow in the photo's own dominant colour (sampled on a
+// 16x16 canvas, skipping the ceiling), toned dark and rich, and it eases between photos.
 
 import { ROLL_TITLE, indexAfterDelete, photoFileName, rollCountText, stepIndex } from "../core/camera-roll.js";
+import { GLOW_FALLBACK, glowPalette, rgbToHsl, sampleGlowColor } from "../core/glow.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const ESC_TEXT = "Esc";
+/** The photo is shrunk to this many pixels a side to find its colour. */
+const SAMPLE_SIZE = 16;
 /** Line icons on a 24-unit grid, drawn with currentColor. */
 const ICONS = {
   back: ["M19 12H5", "M11 6l-6 6 6 6"],
@@ -102,8 +107,10 @@ export function createRollView({ root, onDelete, onBack }) {
   lightbox.setAttribute("role", "dialog");
   lightbox.setAttribute("aria-label", "Photo");
   lightbox.hidden = true;
-  const ambient = element("img", "gallery-roll-ambient");
-  ambient.alt = "";
+  const sampler = document.createElement("canvas");
+  sampler.width = SAMPLE_SIZE;
+  sampler.height = SAMPLE_SIZE;
+  const samplerContext = sampler.getContext("2d", { willReadFrequently: true });
   const stage = element("figure", "gallery-roll-stage");
   const photo = element("img", "gallery-roll-photo");
   const caption = element("figcaption", "gallery-roll-caption");
@@ -115,7 +122,7 @@ export function createRollView({ root, onDelete, onBack }) {
   const lightboxClose = iconButton("gallery-roll-tool", "close", "Close (Esc)");
   let lightboxDownload = downloadLink("gallery-roll-tool", "#", "photo.jpg");
   tools.append(lightboxDownload, lightboxDelete, lightboxClose);
-  lightbox.append(ambient, stage, previous, next, tools);
+  lightbox.append(stage, previous, next, tools);
   root.append(view, lightbox);
 
   function revoke() {
@@ -170,8 +177,8 @@ export function createRollView({ root, onDelete, onBack }) {
     }
     current = index;
     const url = urls[index];
-    ambient.src = url;
     photo.src = url;
+    if (photo.complete && photo.naturalWidth > 0) glowFrom(photo);
     photo.alt = `Photo ${index + 1}, ${shots[index].era}`;
     caption.textContent = `${shots[index].era} · ${index + 1} / ${shots.length}`;
     const link = downloadLink("gallery-roll-tool", url, fileName(shots[index], index));
@@ -183,6 +190,24 @@ export function createRollView({ root, onDelete, onBack }) {
     lightbox.hidden = false;
     if (wasHidden) lightboxClose.focus({ preventScroll: true });
   }
+
+  /** The photo's dominant colour, toned for a dark gallery, as the glow behind it. */
+  function glowFrom(image) {
+    let rgb = GLOW_FALLBACK;
+    try {
+      samplerContext.clearRect(0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+      samplerContext.drawImage(image, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE);
+      rgb = sampleGlowColor(samplerContext.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data, SAMPLE_SIZE, SAMPLE_SIZE);
+    } catch {
+      // Not drawable yet or not readable: keep the neutral glow.
+    }
+    const { halo, glow, deep } = glowPalette(rgbToHsl(rgb));
+    lightbox.style.setProperty("--roll-halo", halo);
+    lightbox.style.setProperty("--roll-glow", glow);
+    lightbox.style.setProperty("--roll-deep", deep);
+  }
+
+  photo.addEventListener("load", () => glowFrom(photo));
 
   function hideLightbox() {
     if (lightbox.hidden) return;
