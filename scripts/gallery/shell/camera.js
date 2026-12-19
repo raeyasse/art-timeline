@@ -1,12 +1,13 @@
 // Camera mode (SPEC-17, ADR-016): a waist-level, square-format camera. C raises it; C or Esc lowers
-// it. Scroll zooms, click or Space shoots exactly the square window, F opens the contact sheet.
-// The film button (left of the camera button) opens the contact sheet from anywhere in the gallery.
+// it. Scroll zooms, click or Space shoots exactly the square window, F opens the Camera Roll.
+// The photos button (left of the camera button) opens the Camera Roll from anywhere in the gallery.
 // Photos go on a 10-exposure roll in IndexedDB; if storage is blocked they live until the page closes.
 // The viewfinder is drawn in SVG (no images, no brand names); the HUD hides while the camera is up.
 
-import { ROLL_DB, canShoot, counterText, photoFileName } from "../core/camera-roll.js";
+import { ROLL_DB, canShoot, counterText } from "../core/camera-roll.js";
 import { captureRect, capturePixelRatio, squareWindow, zoomFov } from "../core/viewfinder.js";
 import { isSoundOn } from "../core/sound.js";
+import { createRollView } from "./camera-roll-view.js";
 
 const CAMERA_KEY = "c";
 const SHEET_KEY = "f";
@@ -20,9 +21,9 @@ const JPEG_QUALITY = 0.9;
 const FLASH_MS = 260;
 const NOT_KEPT_TEXT = "Photos can't be saved in this browser mode: they'll be gone when you leave.";
 const BUTTON_LABEL = "Camera (C)";
-const FILM_LABEL = "Your photos";
+const FILM_LABEL = "Camera Roll";
 const BACK_TO_CAMERA = "Back to camera";
-const BACK_TO_GALLERY = "Back to the gallery";
+const BACK_TO_GALLERY = "Back to gallery";
 const EMPTY_WITH_CAMERA = "No photos yet. Click to shoot.";
 const EMPTY_IN_GALLERY = "No photos yet. Press C to raise the camera.";
 
@@ -225,7 +226,7 @@ function drawCamera(drawing, frame) {
  * @param {() => void} options.requestLock Re-captures the mouse (from a click).
  * @returns {{isActive:() => boolean, isSheetOpen:() => boolean, update:(dt:number) => void,
  *   lower:() => void, dispose:() => void}} isActive is true while the camera is up or the
- *   contact sheet is open (no zoom or map then).
+ *   Camera Roll is open (no zoom or map then).
  */
 export function createCamera({ root, hudContainer, renderer, scene, camera, canRaise, getEraLabel, requestLock }) {
   const canvas = renderer.domElement;
@@ -248,18 +249,17 @@ export function createCamera({ root, hudContainer, renderer, scene, camera, canR
     svg("circle", { cx: 12, cy: 13, r: 3.6 }),
   );
   cameraButton.append(icon);
-  // Film button: a strip of film with sprocket holes, and how many photos are on the roll.
+  // Photos button (owner: a film strip didn't read): a stack of two photos, the front one with a
+  // mountain and sun, and how many photos are on the roll.
   const filmButton = button("gallery-film-button");
   filmButton.setAttribute("aria-label", FILM_LABEL);
   filmButton.title = FILM_LABEL;
   const film = svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
   film.append(
-    svg("rect", { x: 4, y: 3, width: 16, height: 18, rx: 1.5 }),
-    svg("rect", { x: 8, y: 7.5, width: 8, height: 9, rx: 0.5 }),
-    ...[5.5, 9.5, 13.5, 17.5].flatMap((y) => [
-      svg("rect", { x: 5.2, y, width: 1.4, height: 1.6, class: "hole" }),
-      svg("rect", { x: 17.4, y, width: 1.4, height: 1.6, class: "hole" }),
-    ]),
+    svg("path", { d: "M7.5 5.5h12v10" }),
+    svg("rect", { x: 4, y: 8.5, width: 12.5, height: 11, rx: 1 }),
+    svg("path", { d: "M4.6 17.6l3.6-3.6 2.7 2.7 1.8-1.8 3.2 3.2" }),
+    svg("circle", { cx: 12.7, cy: 11.9, r: 1.15 }),
   );
   const filmCount = element("span", "gallery-film-count");
   filmCount.setAttribute("aria-hidden", "true");
@@ -270,27 +270,21 @@ export function createCamera({ root, hudContainer, renderer, scene, camera, canR
   layer.hidden = true;
   const drawing = svg("svg", { class: "gallery-camera-body", "aria-hidden": "true" });
   const counter = button("gallery-camera-counter", "");
-  counter.title = "Contact sheet (F)";
+  counter.title = "Camera Roll (F)";
   const note = element("p", "gallery-camera-note");
   note.setAttribute("role", "status");
   const flash = element("div", "gallery-camera-flash");
   layer.append(drawing, flash, counter, note);
 
-  const sheet = element("div", "gallery-contact-sheet");
-  sheet.setAttribute("role", "dialog");
-  sheet.setAttribute("aria-label", "Contact sheet");
-  sheet.hidden = true;
-  const sheetHead = element("div", "gallery-contact-head");
-  const sheetTitle = element("h2", "gallery-contact-title", "Contact sheet");
-  const sheetBack = button("gallery-contact-back", BACK_TO_CAMERA);
-  sheetHead.append(sheetTitle, sheetBack);
-  const grid = element("ul", "gallery-contact-grid");
-  const empty = element("p", "gallery-contact-empty", EMPTY_WITH_CAMERA);
-  sheet.append(sheetHead, grid, empty);
-  root.append(layer, sheet);
-
-  /** Object URLs for the sheet's thumbnails, revoked when it closes. */
-  let urls = [];
+  const rollView = createRollView({
+    root,
+    onDelete: deleteShot,
+    onBack: () => {
+      closeSheet();
+      requestLock();
+    },
+  });
+  root.append(layer);
 
   function layout() {
     frame = squareWindow({ width: window.innerWidth, height: window.innerHeight });
@@ -381,76 +375,36 @@ export function createCamera({ root, hudContainer, renderer, scene, camera, canR
     showCount();
   }
 
-  function renderSheet() {
-    urls.forEach((url) => URL.revokeObjectURL(url));
-    urls = [];
-    grid.replaceChildren();
-    empty.hidden = photos.length > 0;
-    photos.forEach((photo, index) => {
-      if (!photo.blob) return;
-      const url = URL.createObjectURL(photo.blob);
-      urls.push(url);
-      const item = element("li", "gallery-contact-item");
-      const image = element("img", "gallery-contact-photo");
-      image.src = url;
-      image.alt = `Photo ${index + 1}, ${photo.era}`;
-      const number = element("span", "gallery-contact-number", String(index + 1));
-      const actions = element("div", "gallery-contact-actions");
-      const download = element("a", "gallery-contact-action", "Download");
-      download.href = url;
-      download.download = photoFileName(photo.era, new Date(photo.takenAt), index + 1);
-      const remove = button("gallery-contact-action", "Delete");
-      remove.addEventListener("click", () => confirmDelete(actions, photo));
-      actions.append(download, remove);
-      item.append(image, number, actions);
-      grid.append(item);
-    });
+  /** Delete a photo at once (owner: no confirm) and return what is left on the roll. */
+  async function deleteShot(photo) {
+    const roll = await rollReady;
+    try {
+      if (photo.id !== undefined) await roll.remove(photo.id);
+      photos = await roll.all();
+    } catch {
+      photos = photos.filter((p) => p !== photo);
+    }
+    showCount();
+    return photos;
   }
 
-  /** In-sheet confirm: "Delete this photo? Yes · No". */
-  function confirmDelete(actions, photo) {
-    const question = element("span", "gallery-contact-question", "Delete?");
-    const yes = button("gallery-contact-action is-danger", "Yes");
-    const no = button("gallery-contact-action", "No");
-    yes.addEventListener("click", async () => {
-      const roll = await rollReady;
-      try {
-        if (photo.id !== undefined) await roll.remove(photo.id);
-        photos = await roll.all();
-      } catch {
-        photos = photos.filter((p) => p !== photo);
-      }
-      showCount();
-      renderSheet();
-    });
-    no.addEventListener("click", renderSheet);
-    actions.replaceChildren(question, yes, no);
-    no.focus();
-  }
-
-  /** Open the contact sheet: from the raised camera (F, the counter) or the film button. */
+  /** Open the Camera Roll: from the raised camera (F, the counter) or the photos button. */
   function openSheet() {
     if (sheetOpen || (!active && !canRaise())) return;
     sheetOpen = true;
-    sheetBack.textContent = active ? BACK_TO_CAMERA : BACK_TO_GALLERY;
-    empty.textContent = active ? EMPTY_WITH_CAMERA : EMPTY_IN_GALLERY;
     if (document.pointerLockElement) {
       releasingForSheet = true;
       document.exitPointerLock();
     }
-    renderSheet();
-    sheet.hidden = false;
+    rollView.open(photos, active ? BACK_TO_CAMERA : BACK_TO_GALLERY, active ? EMPTY_WITH_CAMERA : EMPTY_IN_GALLERY);
     root.classList.add("is-contact-sheet");
-    sheetBack.focus();
   }
 
   function closeSheet() {
     if (!sheetOpen) return;
     sheetOpen = false;
-    sheet.hidden = true;
+    rollView.close();
     root.classList.remove("is-contact-sheet");
-    urls.forEach((url) => URL.revokeObjectURL(url));
-    urls = [];
   }
 
   /** Lock changes: losing the mouse (Esc) lowers the camera, unless the sheet took it. */
@@ -468,7 +422,7 @@ export function createCamera({ root, hudContainer, renderer, scene, camera, canR
     if (event.ctrlKey || event.metaKey || event.altKey || root.hidden || event.repeat) return;
     const key = event.key.toLowerCase();
     if (sheetOpen) {
-      if (event.key !== "Escape") return;
+      if (rollView.handleKey(event) || event.key !== "Escape") return;
       if (active) lower();
       else closeSheet();
       return;
@@ -508,10 +462,6 @@ export function createCamera({ root, hudContainer, renderer, scene, camera, canR
   });
   counter.addEventListener("click", openSheet);
   filmButton.addEventListener("click", openSheet);
-  sheetBack.addEventListener("click", () => {
-    closeSheet();
-    requestLock();
-  });
   document.addEventListener("keydown", handleKeyDown);
   document.addEventListener("pointerlockchange", handleLock);
   canvas.addEventListener("click", handleClick);
@@ -534,7 +484,7 @@ export function createCamera({ root, hudContainer, renderer, scene, camera, canR
     cameraButton.remove();
     filmButton.remove();
     layer.remove();
-    sheet.remove();
+    rollView.dispose();
   }
 
   return { isActive: () => active || sheetOpen, isSheetOpen: () => sheetOpen, update, lower, dispose };

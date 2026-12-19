@@ -1,4 +1,4 @@
-/* Camera mode (SPEC-17): the waist-level viewfinder, its button and the contact sheet.
+/* Camera mode (SPEC-17): the waist-level viewfinder, its buttons and the Camera Roll.
    Every selector is scoped under #gallery-root. */
 
 /* The camera button sits left of the sound button, same size and style. */
@@ -37,7 +37,7 @@
   stroke-width: 1.3;
 }
 
-/* The film button (your photos) sits left of the camera button; a small count shows the roll. */
+/* The photos button (Camera Roll) sits left of the camera button; a small count shows the roll. */
 #gallery-root .gallery-film-button {
   position: absolute;
   bottom: 28px;
@@ -71,11 +71,8 @@
   fill: none;
   stroke: currentColor;
   stroke-width: 1.3;
-}
-
-#gallery-root .gallery-film-button svg .hole {
-  fill: currentColor;
-  stroke: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
 }
 
 #gallery-root .gallery-film-count {
@@ -185,109 +182,295 @@
   text-align: center;
 }
 
-/* Contact sheet: a dark mat with the roll's frames. */
-#gallery-root .gallery-contact-sheet {
+/* Camera Roll (owner revision): thin black-framed prints over the softly blurred gallery. */
+#gallery-root.is-contact-sheet #gallery-hud,
+#gallery-root.is-contact-sheet #gallery-crosshair {
+  visibility: hidden;
+}
+
+#gallery-root .gallery-roll {
   position: absolute;
   inset: 0;
   z-index: 3;
   display: grid;
-  align-content: center;
+  grid-template-rows: auto 1fr;
+  align-content: start;
   justify-items: center;
-  gap: 22px;
-  padding: 40px;
-  background: rgba(12, 11, 10, 0.94);
+  gap: 28px;
+  padding: 32px 40px 48px;
   overflow-y: auto;
+  background: rgba(20, 18, 16, 0.42);
+  backdrop-filter: blur(22px) saturate(0.85);
+  -webkit-backdrop-filter: blur(22px) saturate(0.85);
+  color: #f2ece0;
+  animation: gallery-roll-in 220ms ease-out;
 }
 
-#gallery-root .gallery-contact-sheet[hidden] {
+#gallery-root .gallery-roll[hidden],
+#gallery-root .gallery-roll-lightbox[hidden],
+#gallery-root .gallery-roll-nav[hidden] {
   display: none;
 }
 
-#gallery-root .gallery-contact-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+@keyframes gallery-roll-in {
+  from { opacity: 0; }
+}
+
+#gallery-root .gallery-roll-head {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
   width: min(1040px, 100%);
 }
 
-#gallery-root .gallery-contact-title {
+#gallery-root .gallery-roll-heading {
+  text-align: center;
+}
+
+#gallery-root .gallery-roll-title {
   margin: 0;
-  font: italic 400 1.9rem/1.1 'Cormorant Garamond', serif;
+  font: italic 400 2.1rem/1.1 'Cormorant Garamond', serif;
 }
 
-#gallery-root .gallery-contact-back,
-#gallery-root .gallery-contact-action {
-  padding: 4px 12px;
-  border: 1px solid rgba(242, 236, 224, 0.3);
-  border-radius: 3px;
-  background: transparent;
+#gallery-root .gallery-roll-count {
+  margin: 4px 0 0;
+  color: rgba(242, 236, 224, 0.66);
+  font: 400 0.72rem/1.4 'Jost', sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+#gallery-root .gallery-roll-icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Back: a quiet arrow, label and Esc key, like the Exit pill. */
+#gallery-root .gallery-roll-back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 14px 6px 10px;
+  border: 1px solid rgba(242, 236, 224, 0.28);
+  border-radius: 999px;
+  background: rgba(16, 15, 13, 0.4);
   color: #f2ece0;
-  font: 400 0.82rem/1.4 'Jost', sans-serif;
-  text-decoration: none;
+  font: 400 0.84rem/1 'Jost', sans-serif;
   cursor: pointer;
+  transition: background 160ms ease, border-color 160ms ease;
 }
 
-#gallery-root .gallery-contact-back:hover,
-#gallery-root .gallery-contact-action:hover {
+#gallery-root .gallery-roll-back:hover {
   background: rgba(242, 236, 224, 0.12);
+  border-color: rgba(242, 236, 224, 0.5);
 }
 
-#gallery-root .gallery-contact-action.is-danger {
-  border-color: rgba(224, 140, 120, 0.6);
-  color: #f0b3a3;
+#gallery-root .gallery-roll-key {
+  padding: 1px 5px;
+  border: 0.5px solid rgba(242, 236, 224, 0.45);
+  border-radius: 3px;
+  font: 400 0.66rem/1.3 'Jost', sans-serif;
+  color: rgba(242, 236, 224, 0.75);
 }
 
-#gallery-root .gallery-contact-grid {
+#gallery-root .gallery-roll-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 18px;
+  align-content: start;
+  gap: 22px;
   width: min(1040px, 100%);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-#gallery-root .gallery-contact-item {
+#gallery-root .gallery-roll-item {
   position: relative;
-  display: grid;
-  gap: 8px;
 }
 
-#gallery-root .gallery-contact-photo {
+/* A print: the photo in a crisp, thin black frame. */
+#gallery-root .gallery-roll-print {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+#gallery-root .gallery-roll-thumb {
+  display: block;
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
-  border: 6px solid #f2ece0;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  border: 2px solid #0c0b0a;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  transition: transform 200ms ease, box-shadow 200ms ease;
 }
 
-#gallery-root .gallery-contact-number {
+#gallery-root .gallery-roll-print:is(:hover, :focus-visible) .gallery-roll-thumb {
+  transform: translateY(-3px);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
+}
+
+#gallery-root .gallery-roll-print:focus-visible {
+  outline: none;
+}
+
+#gallery-root .gallery-roll-print:focus-visible .gallery-roll-thumb {
+  outline: 1px solid #f2ece0;
+  outline-offset: 4px;
+}
+
+/* Download and delete appear on the print's corner on hover or focus. */
+#gallery-root .gallery-roll-actions {
   position: absolute;
-  top: 10px;
-  left: 12px;
-  color: #f2ece0;
-  font-size: 0.72rem;
-  text-shadow: 0 0 3px #000;
-}
-
-#gallery-root .gallery-contact-actions {
+  top: 8px;
+  right: 8px;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
   gap: 6px;
+  opacity: 0;
+  transition: opacity 160ms ease;
 }
 
-#gallery-root .gallery-contact-question {
-  font-size: 0.82rem;
+#gallery-root .gallery-roll-item:is(:hover, :focus-within) .gallery-roll-actions {
+  opacity: 1;
 }
 
-#gallery-root .gallery-contact-empty {
+#gallery-root .gallery-roll-action,
+#gallery-root .gallery-roll-tool,
+#gallery-root .gallery-roll-nav {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(242, 236, 224, 0.22);
+  border-radius: 50%;
+  background: rgba(14, 13, 12, 0.62);
+  color: #f2ece0;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+#gallery-root .gallery-roll-action {
+  width: 30px;
+  height: 30px;
+}
+
+#gallery-root .gallery-roll-action .gallery-roll-icon {
+  width: 15px;
+  height: 15px;
+}
+
+#gallery-root :is(.gallery-roll-action, .gallery-roll-tool, .gallery-roll-nav):hover {
+  background: rgba(242, 236, 224, 0.92);
+  color: #15130f;
+}
+
+#gallery-root :is(.gallery-roll-action, .gallery-roll-tool, .gallery-roll-nav):focus-visible,
+#gallery-root .gallery-roll-back:focus-visible {
+  outline: 1px solid #f2ece0;
+  outline-offset: 3px;
+}
+
+#gallery-root .gallery-roll-empty {
+  margin: 8vh 0 0;
+  color: rgba(242, 236, 224, 0.72);
+  font: italic 400 1.2rem/1.4 'Cormorant Garamond', serif;
+}
+
+#gallery-root .gallery-roll-empty[hidden] {
+  display: none;
+}
+
+/* Lightbox: the photo large, in its thin black frame, over a blurred copy of itself. */
+#gallery-root .gallery-roll-lightbox {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: #0d0c0b;
+  animation: gallery-roll-in 200ms ease-out;
+}
+
+#gallery-root .gallery-roll-ambient {
+  position: absolute;
+  inset: -8%;
+  width: 116%;
+  height: 116%;
+  object-fit: cover;
+  filter: blur(46px) saturate(1.1) brightness(0.62);
+  pointer-events: none;
+}
+
+#gallery-root .gallery-roll-stage {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 14px;
   margin: 0;
-  color: rgba(242, 236, 224, 0.7);
+}
+
+#gallery-root .gallery-roll-photo {
+  display: block;
+  width: min(74vh, 78vw);
+  aspect-ratio: 1;
+  object-fit: contain;
+  border: 2px solid #0a0908;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+#gallery-root .gallery-roll-caption {
+  color: rgba(242, 236, 224, 0.82);
+  font: 400 0.78rem/1.3 'Jost', sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.5);
+}
+
+#gallery-root .gallery-roll-nav {
+  position: absolute;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  transform: translateY(-50%);
+}
+
+#gallery-root .gallery-roll-nav.is-previous {
+  left: 32px;
+}
+
+#gallery-root .gallery-roll-nav.is-next {
+  right: 32px;
+}
+
+#gallery-root .gallery-roll-nav .gallery-roll-icon {
+  width: 22px;
+  height: 22px;
+}
+
+#gallery-root .gallery-roll-tools {
+  position: absolute;
+  top: 24px;
+  right: 28px;
+  display: flex;
+  gap: 10px;
+}
+
+#gallery-root .gallery-roll-tool {
+  width: 40px;
+  height: 40px;
 }
 
 @media (max-width: 900px) {
-  #gallery-root .gallery-contact-grid {
+  #gallery-root .gallery-roll-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

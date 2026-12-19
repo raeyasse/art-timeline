@@ -37,3 +37,38 @@ export function photoFileName(eraLabel, takenAt, number) {
   const date = `${takenAt.getFullYear()}-${pad(takenAt.getMonth() + 1)}-${pad(takenAt.getDate())}`;
   return `Reverie-${era}-${date}-${number}.jpg`;
 }
+
+/** What the photo viewer is called (owner: clearer than "contact sheet"). */
+export const ROLL_TITLE = "Camera Roll";
+
+/**
+ * The viewer's count line.
+ * @param {number} count Photos on the roll.
+ * @returns {string} e.g. "3 of 10 exposures", or "No photos yet".
+ */
+export function rollCountText(count) {
+  return count > 0 ? `${count} of ${ROLL_SIZE} exposures` : "No photos yet";
+}
+
+/**
+ * The lightbox's next or previous photo, wrapping at both ends.
+ * @param {number} index Current photo.
+ * @param {number} delta +1 next, -1 previous.
+ * @param {number} count Photos on the roll.
+ * @returns {number} The new index, or -1 when the roll is empty.
+ */
+export function stepIndex(index, delta, count) {
+  if (count <= 0) return -1;
+  return (((index + delta) % count) + count) % count;
+}
+
+/**
+ * Which photo the lightbox shows after the one at `index` is deleted.
+ * @param {number} index The deleted photo's position.
+ * @param {number} remaining Photos left on the roll.
+ * @returns {number} The photo that slid into its place, the new last one, or -1 to close.
+ */
+export function indexAfterDelete(index, remaining) {
+  if (remaining <= 0) return -1;
+  return Math.min(index, remaining - 1);
+}
