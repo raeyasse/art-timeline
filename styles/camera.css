@@ -75,6 +75,11 @@
   stroke-linecap: round;
 }
 
+#gallery-root .gallery-film-button svg .hole {
+  fill: currentColor;
+  stroke: none;
+}
+
 #gallery-root .gallery-film-count {
   position: absolute;
   top: -4px;

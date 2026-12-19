@@ -249,17 +249,19 @@ export function createCamera({ root, hudContainer, renderer, scene, camera, canR
     svg("circle", { cx: 12, cy: 13, r: 3.6 }),
   );
   cameraButton.append(icon);
-  // Photos button (owner: a film strip didn't read): a stack of two photos, the front one with a
-  // mountain and sun, and how many photos are on the roll.
+  // Camera Roll button (owner's pick): a horizontal negative strip with three frames and a row of
+  // sprocket holes above and below, and how many photos are on the roll.
   const filmButton = button("gallery-film-button");
   filmButton.setAttribute("aria-label", FILM_LABEL);
   filmButton.title = FILM_LABEL;
   const film = svg("svg", { viewBox: "0 0 24 24", "aria-hidden": "true" });
   film.append(
-    svg("path", { d: "M7.5 5.5h12v10" }),
-    svg("rect", { x: 4, y: 8.5, width: 12.5, height: 11, rx: 1 }),
-    svg("path", { d: "M4.6 17.6l3.6-3.6 2.7 2.7 1.8-1.8 3.2 3.2" }),
-    svg("circle", { cx: 12.7, cy: 11.9, r: 1.15 }),
+    svg("rect", { x: 2.5, y: 6, width: 19, height: 12, rx: 1 }),
+    svg("path", { d: "M2.5 8.6h19M2.5 15.4h19M8.8 8.6v6.8M15.2 8.6v6.8" }),
+    ...[4, 7, 10, 13, 16, 19].flatMap((x) => [
+      svg("rect", { x, y: 6.8, width: 1.2, height: 1, class: "hole" }),
+      svg("rect", { x, y: 16.2, width: 1.2, height: 1, class: "hole" }),
+    ]),
   );
   const filmCount = element("span", "gallery-film-count");
   filmCount.setAttribute("aria-hidden", "true");
