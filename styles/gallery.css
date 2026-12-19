@@ -379,3 +379,151 @@
   border: 1.5px solid rgba(242, 236, 224, 0.95);
   background: transparent;
 }
+
+/* Exit receipt (owner request): paper feeds out of a slot at the top, in printer steps, over the
+   dimmed, blurred gallery; Download, Leave and Keep exploring appear once it is out. */
+#gallery-root .gallery-receipt {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  justify-items: center;
+  gap: 20px;
+  padding: 28px 24px 32px;
+  background: rgba(12, 11, 10, 0.55);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  animation: gallery-receipt-dim 300ms ease-out;
+}
+
+#gallery-root .gallery-receipt[hidden] {
+  display: none;
+}
+
+@keyframes gallery-receipt-dim {
+  from { opacity: 0; }
+}
+
+#gallery-root .gallery-receipt-printer {
+  display: grid;
+  justify-items: center;
+  min-height: 0;
+}
+
+/* The printer's mouth: a dark slot the paper comes out of. */
+#gallery-root .gallery-receipt-slot {
+  position: relative;
+  z-index: 1;
+  width: 432px;
+  max-width: calc(100vw - 32px);
+  height: 16px;
+  border-radius: 8px;
+  background: linear-gradient(#2a2622, #0e0d0c);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), inset 0 -3px 4px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+#gallery-root .gallery-receipt-paper {
+  max-height: calc(100vh - 170px);
+  margin-top: -8px;
+  overflow: hidden;
+  filter: drop-shadow(0 14px 26px rgba(0, 0, 0, 0.45));
+}
+
+#gallery-root .gallery-receipt.is-printed .gallery-receipt-paper {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+#gallery-root .gallery-receipt-paper canvas {
+  display: block;
+  max-width: calc(100vw - 48px);
+  height: auto !important;
+}
+
+#gallery-root .gallery-receipt.is-printing .gallery-receipt-paper canvas {
+  animation: gallery-receipt-feed var(--feed-ms, 2600ms) steps(22, end) both;
+}
+
+@keyframes gallery-receipt-feed {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(0); }
+}
+
+#gallery-root .gallery-receipt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity 300ms ease, transform 300ms ease;
+}
+
+#gallery-root .gallery-receipt.is-printed .gallery-receipt-actions {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+#gallery-root .gallery-receipt-button {
+  padding: 9px 18px;
+  border: 1px solid rgba(242, 236, 224, 0.4);
+  border-radius: 999px;
+  background: rgba(16, 15, 13, 0.55);
+  color: #f2ece0;
+  font: 400 0.86rem/1 'Jost', sans-serif;
+  cursor: pointer;
+  transition: background 160ms ease;
+}
+
+#gallery-root .gallery-receipt-button:hover {
+  background: rgba(242, 236, 224, 0.14);
+}
+
+#gallery-root .gallery-receipt-button.is-primary {
+  border-color: #c9a14f;
+  background: #b8913f;
+  color: #fbf8f1;
+}
+
+#gallery-root .gallery-receipt-button.is-primary:hover {
+  background: #c69d4a;
+}
+
+#gallery-root .gallery-receipt-link {
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  color: rgba(242, 236, 224, 0.75);
+  font: 400 0.84rem/1 'Jost', sans-serif;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+#gallery-root :is(.gallery-receipt-button, .gallery-receipt-link):focus-visible {
+  outline: 1px solid #f2ece0;
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #gallery-root .gallery-receipt.is-printing .gallery-receipt-paper canvas {
+    animation: none;
+  }
+}
+
+/* Stars waiting for the exit receipt, beside Exit (owner request). */
+#gallery-root .gallery-exit-stars {
+  margin-left: 2px;
+  padding-left: 9px;
+  border-left: 1px solid rgba(242, 236, 224, 0.3);
+  color: #d9b46a;
+  font-variant-numeric: tabular-nums;
+}
+
+#gallery-root .gallery-exit-stars[hidden] {
+  display: none;
+}

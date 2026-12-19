@@ -200,7 +200,10 @@ export function createHud(container, crosshair, { onExit, onRehang = () => {} })
   // While the mouse is captured the cursor is hidden, so Exit can't be clicked: show Esc beside it.
   const escKey = createElement("kbd", "gallery-exit-key", ESC_TEXT);
   escKey.setAttribute("aria-hidden", "true");
-  exitButton.append(escKey, createElement("span", "gallery-exit-text", EXIT_TEXT));
+  // Owner request: how many paintings are starred for the exit receipt, beside Exit.
+  const starCount = createElement("span", "gallery-exit-stars");
+  starCount.hidden = true;
+  exitButton.append(escKey, createElement("span", "gallery-exit-text", EXIT_TEXT), starCount);
   const soundButton = createButton("gallery-sound");
   soundButton.append(createElement("span", "gallery-sound-note", "♪"));
   soundButton.firstChild.setAttribute("aria-hidden", "true");
@@ -247,6 +250,13 @@ export function createHud(container, crosshair, { onExit, onRehang = () => {} })
     roomChip.textContent = `Room ${index + 1} of ${roomCount} — ${eraLabel}`;
     if (arrivalRoom === null) arrivalRoom = index;
     else if (index !== arrivalRoom) hints.roomChanged();
+  }
+
+  /** Show "★ n" on the Exit pill while paintings are starred. */
+  function setStars(count) {
+    starCount.textContent = `★ ${count}`;
+    starCount.hidden = count === 0;
+    exitButton.setAttribute("aria-label", count > 0 ? `${EXIT_LABEL} (${count} starred, prints your receipt)` : EXIT_LABEL);
   }
 
   function setLoading(loading) {
@@ -317,7 +327,7 @@ export function createHud(container, crosshair, { onExit, onRehang = () => {} })
     errorChips.clear();
   }
 
-  return { setRoom, setLoading, setLocked, arrive, leaveMap, leaveZoom, showRoomError, clearRoomError, dispose };
+  return { setRoom, setStars, setLoading, setLocked, arrive, leaveMap, leaveZoom, showRoomError, clearRoomError, dispose };
 }
 
 /**

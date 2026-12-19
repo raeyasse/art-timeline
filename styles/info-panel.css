@@ -139,6 +139,47 @@
   font-size: 0.75rem;
 }
 
+/* Owner: the star sits before Back, a thin gold-ruled pill that fills when starred. */
+#gallery-root .label-card-actions {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 18px;
+}
+
+#gallery-root .label-card-star {
+  padding: 3px 11px;
+  border: 0.5px solid #c9a14f;
+  border-radius: 999px;
+  background: none;
+  color: #6b5426;
+  font: inherit;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.25s ease, background 0.2s ease, color 0.2s ease;
+}
+
+#gallery-root .label-card.is-settled .label-card-star {
+  opacity: 1;
+}
+
+#gallery-root .label-card-star:hover {
+  background: rgba(201, 161, 79, 0.12);
+}
+
+#gallery-root .label-card-star.is-starred {
+  background: #b8913f;
+  border-color: #b8913f;
+  color: #fbf8f1;
+}
+
+#gallery-root .label-card-star:focus-visible {
+  outline: 1px solid #6e655d;
+  outline-offset: 3px;
+}
+
 /* A quiet text link with a small Esc key; it appears once the card has settled. */
 #gallery-root .label-card-back {
   display: inline-flex;
