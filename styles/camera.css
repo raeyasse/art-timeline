@@ -294,7 +294,7 @@
   position: relative;
 }
 
-/* A print: the photo in a crisp, thin black frame. */
+/* A print: the photo in a black frame with softly rounded corners (owner's reference). */
 #gallery-root .gallery-roll-print {
   display: block;
   width: 100%;
@@ -309,7 +309,10 @@
   width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
-  border: 2px solid #0c0b0a;
+  box-sizing: border-box;
+  padding: 6px;
+  border-radius: 6px;
+  background: #0b0a0a;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
   transition: transform 200ms ease, box-shadow 200ms ease;
 }
@@ -388,7 +391,7 @@
   display: none;
 }
 
-/* Lightbox: the photo large, in its thin black frame, over a blurred copy of itself. */
+/* Lightbox: the photo large, in its black frame, over a bright blurred copy of itself. */
 #gallery-root .gallery-roll-lightbox {
   position: absolute;
   inset: 0;
@@ -406,7 +409,7 @@
   width: 116%;
   height: 116%;
   object-fit: cover;
-  filter: blur(46px) saturate(1.1) brightness(0.62);
+  filter: blur(40px) saturate(1.15) brightness(0.88);
   pointer-events: none;
 }
 
@@ -423,8 +426,11 @@
   width: min(74vh, 78vw);
   aspect-ratio: 1;
   object-fit: contain;
-  border: 2px solid #0a0908;
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), 0 4px 14px rgba(0, 0, 0, 0.35);
+  box-sizing: border-box;
+  padding: clamp(10px, 1.8vmin, 16px);
+  border-radius: 10px;
+  background: #0b0a0a;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.45), 0 4px 14px rgba(0, 0, 0, 0.3);
 }
 
 #gallery-root .gallery-roll-caption {
