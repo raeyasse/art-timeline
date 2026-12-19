@@ -404,17 +404,33 @@
   display: grid;
   place-items: center;
   overflow: hidden;
-  background: radial-gradient(circle at center, var(--roll-glow) 0%, #0d0c0c 80%);
-  transition: --roll-glow 700ms ease;
+  background:
+    radial-gradient(ellipse 34% 72% at 50% 47%, var(--roll-halo) 25%, transparent 100%),
+    radial-gradient(ellipse 72% 92% at 50% 48%, var(--roll-glow) 18%, var(--roll-deep) 62%, #0d0c0c 100%);
+  transition: --roll-halo 700ms ease, --roll-glow 700ms ease, --roll-deep 700ms ease;
   animation: gallery-roll-in 200ms ease-out;
 }
 
-/* Owner: a radial glow in the photo's own dominant colour (set by camera-roll-view.js as
-   --roll-glow), fading to near-black at the edges; it eases from photo to photo. */
+/* Owner: a glow in the photo's own dominant colour, matched to the owner's reference: a warm,
+   lighter halo hugging the frame over a wide ellipse of the glow that deepens, then fades to
+   near-black (colours from core/glow.js glowPalette, set by camera-roll-view.js); they ease from
+   photo to photo. */
+@property --roll-halo {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: hsl(34 24% 32%);
+}
+
 @property --roll-glow {
   syntax: "<color>";
   inherits: false;
   initial-value: hsl(28 35% 22%);
+}
+
+@property --roll-deep {
+  syntax: "<color>";
+  inherits: false;
+  initial-value: hsl(28 40% 9%);
 }
 
 #gallery-root :is(.gallery-roll-stage, .gallery-roll-nav, .gallery-roll-tools) {

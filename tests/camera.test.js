@@ -5,7 +5,7 @@ import {
   FOV_MAX, FOV_MIN, MAX_CAPTURE_PIXEL_RATIO, MIN_PHOTO_SIZE, WINDOW_SHARE,
   captureRect, capturePixelRatio, squareWindow, zoomFov,
 } from "../scripts/gallery/core/viewfinder.js";
-import { GLOW_FALLBACK, glowColor, rgbToHsl, sampleGlowColor, toneGlow } from "../scripts/gallery/core/glow.js";
+import { GLOW_FALLBACK, glowColor, glowPalette, rgbToHsl, sampleGlowColor, toneGlow } from "../scripts/gallery/core/glow.js";
 import {
   ROLL_DB, ROLL_SIZE, ROLL_TITLE, canShoot, counterText, indexAfterDelete, photoFileName, rollCountText, stepIndex,
 } from "../scripts/gallery/core/camera-roll.js";
@@ -108,4 +108,32 @@ test("rgb to hsl, and the glow is toned into a rich, dark range", () => {
 test("an empty or fully transparent sample falls back to a warm neutral", () => {
   assert.deepEqual(sampleGlowColor(new Uint8ClampedArray(0), 0, 0), GLOW_FALLBACK);
   assert.deepEqual(sampleGlowColor(new Uint8ClampedArray(16), 2, 2), GLOW_FALLBACK);
+});
+
+test("the glow palette: a warmer halo by the frame, a cooler glow, and a deep edge", () => {
+  const palette = glowPalette({ h: 2, s: 30, l: 40 });
+  assert.deepEqual(palette, {
+    halo: "hsl(6 35% 36%)",
+    glow: "hsl(354 52% 24%)",
+    deep: "hsl(354 57% 9%)",
+  });
+  const grey = glowPalette({ h: 40, s: 2, l: 80 });
+  assert.equal(grey.glow, "hsl(48 35% 24%)");
+});
+
+test("the glow takes the dominant hue of the middle band: walls, not the ceiling or the floor", () => {
+  // 8x8: top two rows white ceiling, middle four rows burgundy wall with a gilt frame pixel,
+  // bottom two rows brown parquet.
+  const width = 8;
+  const height = 8;
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const colour = y < 2 ? [240, 238, 232] : y >= 6 ? [150, 105, 60] : x === 3 && y === 3 ? [190, 150, 60] : [125, 45, 55];
+      data.set([...colour, 255], (y * width + x) * 4);
+    }
+  }
+  const hsl = rgbToHsl(sampleGlowColor(data, width, height));
+  assert.ok(hsl.h > 330 || hsl.h < 10, `expected a burgundy hue, got ${hsl.h}`);
+  assert.ok(hsl.s > 40, `expected a saturated colour, got ${hsl.s}`);
 });

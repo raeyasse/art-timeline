@@ -6,7 +6,7 @@
 // 16x16 canvas, skipping the ceiling), toned dark and rich, and it eases between photos.
 
 import { ROLL_TITLE, indexAfterDelete, photoFileName, rollCountText, stepIndex } from "../core/camera-roll.js";
-import { GLOW_FALLBACK, glowColor, rgbToHsl, sampleGlowColor, toneGlow } from "../core/glow.js";
+import { GLOW_FALLBACK, glowPalette, rgbToHsl, sampleGlowColor } from "../core/glow.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const ESC_TEXT = "Esc";
@@ -201,7 +201,10 @@ export function createRollView({ root, onDelete, onBack }) {
     } catch {
       // Not drawable yet or not readable: keep the neutral glow.
     }
-    lightbox.style.setProperty("--roll-glow", glowColor(toneGlow(rgbToHsl(rgb))));
+    const { halo, glow, deep } = glowPalette(rgbToHsl(rgb));
+    lightbox.style.setProperty("--roll-halo", halo);
+    lightbox.style.setProperty("--roll-glow", glow);
+    lightbox.style.setProperty("--roll-deep", deep);
   }
 
   photo.addEventListener("load", () => glowFrom(photo));
