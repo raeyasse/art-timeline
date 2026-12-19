@@ -424,9 +424,9 @@ export function createCamera({ root, hudContainer, renderer, scene, camera, canR
     if (event.ctrlKey || event.metaKey || event.altKey || root.hidden || event.repeat) return;
     const key = event.key.toLowerCase();
     if (sheetOpen) {
+      // Esc does what "← Back · Esc" does: back to the camera, or to the gallery.
       if (rollView.handleKey(event) || event.key !== "Escape") return;
-      if (active) lower();
-      else closeSheet();
+      closeSheet();
       return;
     }
     if (key === CAMERA_KEY) {

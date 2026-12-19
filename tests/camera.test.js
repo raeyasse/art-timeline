@@ -7,7 +7,8 @@ import {
 } from "../scripts/gallery/core/viewfinder.js";
 import { GLOW_FALLBACK, glowColor, glowPalette, rgbToHsl, sampleGlowColor, toneGlow } from "../scripts/gallery/core/glow.js";
 import {
-  ROLL_DB, ROLL_SIZE, ROLL_TITLE, canShoot, counterText, indexAfterDelete, photoFileName, rollCountText, stepIndex,
+  QUIET_AFTER_MS, ROLL_DB, ROLL_SIZE, ROLL_TITLE, WHEEL_STEP_DISTANCE, canShoot, counterText, indexAfterDelete,
+  photoFileName, stepIndex, wheelStep,
 } from "../scripts/gallery/core/camera-roll.js";
 
 test("the window is a centred square, 70% of the height on a wide screen", () => {
@@ -73,11 +74,8 @@ test("after a delete the lightbox shows the next photo, the last one, or closes"
   assert.equal(indexAfterDelete(0, 0), -1);
 });
 
-test("the roll's name and its count line", () => {
+test("the viewer's name", () => {
   assert.equal(ROLL_TITLE, "Camera Roll");
-  assert.equal(rollCountText(0), "No photos yet");
-  assert.equal(rollCountText(1), "1 of 10 exposures");
-  assert.equal(rollCountText(10), "10 of 10 exposures");
 });
 
 test("the glow colour comes from below the ceiling, weighted toward colourful pixels", () => {
@@ -136,4 +134,19 @@ test("the glow takes the dominant hue of the middle band: walls, not the ceiling
   const hsl = rgbToHsl(sampleGlowColor(data, width, height));
   assert.ok(hsl.h > 330 || hsl.h < 10, `expected a burgundy hue, got ${hsl.h}`);
   assert.ok(hsl.s > 40, `expected a saturated colour, got ${hsl.s}`);
+});
+
+test("a trackpad swipe or wheel turn steps one photo once it has travelled far enough", () => {
+  let state = { travel: 0 };
+  let result = wheelStep(state, 30);
+  assert.equal(result.step, 0);
+  result = wheelStep(result.state, 40);
+  assert.equal(result.step, 1);
+  assert.equal(result.state.travel, 0);
+  result = wheelStep({ travel: 0 }, -90);
+  assert.equal(result.step, -1);
+  result = wheelStep({ travel: 50 }, -20);
+  assert.equal(result.step, 0);
+  assert.equal(result.state.travel, -20);
+  assert.ok(WHEEL_STEP_DISTANCE > 0 && QUIET_AFTER_MS === 2500);
 });

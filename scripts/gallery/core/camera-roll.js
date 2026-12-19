@@ -38,17 +38,8 @@ export function photoFileName(eraLabel, takenAt, number) {
   return `Reverie-${era}-${date}-${number}.jpg`;
 }
 
-/** What the photo viewer is called (owner: clearer than "contact sheet"). */
+/** What the photo viewer is called (its accessible name and the button's label). */
 export const ROLL_TITLE = "Camera Roll";
-
-/**
- * The viewer's count line.
- * @param {number} count Photos on the roll.
- * @returns {string} e.g. "3 of 10 exposures", or "No photos yet".
- */
-export function rollCountText(count) {
-  return count > 0 ? `${count} of ${ROLL_SIZE} exposures` : "No photos yet";
-}
 
 /**
  * The lightbox's next or previous photo, wrapping at both ends.
@@ -71,4 +62,22 @@ export function stepIndex(index, delta, count) {
 export function indexAfterDelete(index, remaining) {
   if (remaining <= 0) return -1;
   return Math.min(index, remaining - 1);
+}
+
+/** The photo viewer's controls fade after this long without the mouse moving or a key (owner). */
+export const QUIET_AFTER_MS = 2500;
+/** A wheel or trackpad swipe steps one photo once it has travelled this far (pixels). */
+export const WHEEL_STEP_DISTANCE = 60;
+
+/**
+ * Turn wheel / trackpad movement into single photo steps. Travel builds up in one direction; a
+ * change of direction starts over; a step resets it.
+ * @param {{travel:number}} state
+ * @param {number} delta The event's dominant delta (deltaX, or deltaY for a plain wheel).
+ * @returns {{step:-1|0|1, state:{travel:number}}}
+ */
+export function wheelStep(state, delta) {
+  const travel = Math.sign(delta) === Math.sign(state.travel) ? state.travel + delta : delta;
+  if (Math.abs(travel) < WHEEL_STEP_DISTANCE) return { step: 0, state: { travel } };
+  return { step: travel > 0 ? 1 : -1, state: { travel: 0 } };
 }
