@@ -27,6 +27,8 @@ import { createMapView } from "./map-view.js";
 import { createFurniture } from "./furniture.js";
 import { createSeating } from "./seating.js";
 import { createCamera } from "./camera.js";
+import { createReceipt } from "./receipt.js";
+import { receiptModel, starButtonText, toggleStar } from "../core/receipt.js";
 
 const MS_PER_SECOND = 1000;
 const NO_ROOM = -1;
@@ -149,10 +151,24 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
   const canvas = view.renderer.domElement;
   canvas.addEventListener("webglcontextlost", (event) => event.preventDefault());
   canvas.addEventListener("webglcontextrestored", () => paintings.onContextRestored());
+  // Owner request: paintings starred on the reading card print on the exit receipt.
+  let stars = [];
+  let visitStartedAt = new Date();
+  const roomsVisited = new Set();
+  const receipt = createReceipt(root);
   const zoom = createZoom({
     root, camera: view.camera, canvas, paintings, wallLabels, detailCache, requestLock: controls.requestLock,
     isPickingBlocked: () => mapView.isActive() || seating.isMoving() || photoCamera.isActive(),
     seating,
+    starAction: {
+      label: (painting) => (painting ? starButtonText(stars, painting.artwork.id) : ""),
+      toggle: (painting) => {
+        if (!painting) return "";
+        stars = toggleStar(stars, painting.artwork, ERAS[painting.roomIndex]?.label ?? "");
+        hud.setStars(stars.length);
+        return starButtonText(stars, painting.artwork.id);
+      },
+    },
   });
   const mapView = createMapView({
     root,
@@ -299,6 +315,7 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
     const index = roomIndexAt(view.camera.position.x, view.camera.position.z);
     if (index === null || index === currentRoom) return;
     currentRoom = index;
+    roomsVisited.add(index);
     hud.setRoom(index, ROOMS.length, ERAS[index].label);
     queueRoomsFrom(index);
   }
@@ -347,9 +364,28 @@ export async function startGallery(root, { debug = false, search = "", onExit = 
     tryLock();
   }
 
-  function handleExit() {
+  /**
+   * Exit: with starred paintings the receipt prints first (owner request); Leave goes on to the
+   * landing page and starts a new visit, Keep exploring returns to the gallery.
+   */
+  async function handleExit() {
     mapView.cancel();
     pause();
+    if (stars.length > 0) {
+      const endedAt = new Date();
+      const model = receiptModel({
+        stars, startedAt: visitStartedAt, endedAt, roomsVisited: Math.max(roomsVisited.size, 1),
+        roomCount: ROOMS.length, visitNumber: Math.floor(endedAt.getTime() / 1000) % 1000000,
+      });
+      if ((await receipt.show(model, endedAt)) === "stay") {
+        resume();
+        return;
+      }
+      stars = [];
+      hud.setStars(0);
+      roomsVisited.clear();
+      visitStartedAt = new Date();
+    }
     onExit();
   }
 

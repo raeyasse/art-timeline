@@ -49,10 +49,13 @@ function toPoint(vector) {
  * @param {() => void} options.requestLock Requests pointer lock; called from the Back click.
  * @param {() => boolean} options.isPickingBlocked True while the map view or a seat transition owns the camera.
  * @param {ReturnType<typeof import("./seating.js").createSeating>} options.seating Bench interaction.
+ * @param {{label:(painting:object) => string, toggle:(painting:object) => string}|null} [options.starAction]
+ *   The card's star button for the painting being read (owner: stars for the exit receipt).
  * @returns {{update:(dt:number) => void, isActive:() => boolean, dispose:() => void}}
  */
 export function createZoom({
   root, camera, canvas, paintings, wallLabels, detailCache, requestLock, isPickingBlocked, seating,
+  starAction = null,
 }) {
   const raycaster = new Raycaster();
   raycaster.far = PICK_DISTANCE;
@@ -66,7 +69,14 @@ export function createZoom({
   const outline = new LineSegments(outlineGeometry, outlineMaterial);
   outline.visible = false;
 
-  const panel = createInfoPanel(root, { onBack: handleBack });
+  // Owner: the card's star acts on the painting being read.
+  const panel = createInfoPanel(root, {
+    onBack: handleBack,
+    starAction: starAction && {
+      label: () => starAction.label(active),
+      toggle: () => starAction.toggle(active),
+    },
+  });
 
   let state = IDLE;
   let hovered = null;
